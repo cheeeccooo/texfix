@@ -1464,6 +1464,8 @@ QString pageImageOf(const Project &project, const figures::Figure &figure, bool 
                 return dir + "/" + name;
         return {};
     }
+    static QMutex rendering;                           // le figure si ridisegnano insieme: le pagine di una fonte si fanno una volta
+    QMutexLocker lock(&rendering);
     QString source;
     for (QDirIterator it(project.path("fonti"), {figure.source}, QDir::Files, QDirIterator::Subdirectories); it.hasNext();)
         source = it.next();
@@ -1479,6 +1481,11 @@ QVariantList Workspace::figureItems() const
     if (!hasProject())
         return out;
     const QList<figures::Figure> all = figures::all(m_project);
+    QSet<QString> drawing;                             // in coda o a metà in «Ridisegno le figure»
+    if (drawingFigures()) {
+        QMutexLocker lock(&m_figureLock);
+        drawing = m_figuresDrawing;
+    }
     for (const Lesson &lesson : m_project.lessons()) {
         const QString text = files::read(m_project.path(lesson.file));
         QVariantList rows;
@@ -1501,7 +1508,7 @@ QVariantList Workspace::figureItems() const
                                 {"line", int(text.left(at).count('\n')) + 1}, {"render", figures::rendered(m_project, f.id)},
                                 {"original", figures::originalPath(m_project, f)}, {"pageImage", origin == "fonte" ? pageImageOf(m_project, f, false) : QString()},
                                 {"hasDrawing", f.state == "disegnata" || !figures::drawing(m_project, f.id).isEmpty()},
-                                {"box", box}, {"erase", erase}};
+                                {"box", box}, {"erase", erase}, {"drawing", drawing.contains(f.id)}};
         }
         if (rows.isEmpty())
             continue;
@@ -1516,40 +1523,131 @@ void Workspace::redoFigure(const QString &id, const QString &how, const QString 
 {
     if (!hasProject())
         return;
+    if (figures::find(m_project, id).id.isEmpty())   // un nome che il registro non ha non deve lasciarvi una voce vuota
+        return say(QStringLiteral("Non trovo la figura «%1».").arg(id));
+    if (drawingFigures()) {                            // il lavoro delle figure gira: questa si aggiunge e va insieme alle altre
+        {
+            QMutexLocker lock(&m_figureLock);
+            if (m_figuresDrawing.contains(id))
+                return;
+            m_figureQueue << FigureRedo{id, how, instruction};
+            m_figuresDrawing.insert(id);
+            m_figureWake.wakeAll();
+        }
+        emit treeChanged();
+        return;
+    }
     if (busy())
         return say(QStringLiteral("C'è già un lavoro in corso."));
     if (how != "ritaglia" && limited(QStringLiteral("Ridisegno la figura"), [this, id, how, instruction] { redoFigure(id, how, instruction); }, "figura:" + id))
         return;
     checkpoint(QStringLiteral("Modifiche a mano"));
-    const bool crop = how == "ritaglia";
-    startJob(crop ? QStringLiteral("Ritaglio la figura") : QStringLiteral("Ridisegno la figura"),
-             [this, id, crop, instruction, project = m_project, settings = m_settings, style = m_style](JobControl *control) {
-                 QString error;
-                 double cost = 0;
-                 try {
-                     const figures::Figure figure = figures::find(project, id);
-                     // la pagina della fonte, dalle fonti usate; per una figura dell'autore, la resa del suo codice
-                     QString page = pageImageOf(project, figure, true);
-                     if (figures::origin(project, figure) == "autore" && figures::original(project, figure, {}))
-                         page = figures::originalPath(project, figure);
-                     Model model(settings.quality, project.root(), control);
-                     error = crop ? figures::crop(project, figure, page) : figures::draw(project, settings, style, model, figure, page, instruction);
-                     figures::render(project, id);           // com'è venuta, per Rivedi figure
-                     cost = model.cost();
-                 } catch (const Stopped &) {
-                     error = QStringLiteral("Lavoro fermato.");
-                 } catch (const std::exception &e) {
-                     error = QString::fromUtf8(e.what());
-                 }
-                 return std::function<void()>([this, error, crop, cost] {
-                     checkpoint(crop ? QStringLiteral("Figura ritagliata") : QStringLiteral("Figura ridisegnata"));
-                     loadSettings();
-                     refreshTree();
-                     emit filesChanged();
-                     const QString paid = cost > 0 ? QStringLiteral(" Costo: %1 $.").arg(QLocale(QLocale::Italian).toString(cost, 'f', 2)) : QString();
-                     say(error.isEmpty() ? QStringLiteral("Figura inserita.") + paid : QStringLiteral("La figura non è stata inserita: %1").arg(error) + paid);
-                 });
-             });
+    {
+        QMutexLocker lock(&m_figureLock);
+        m_figureQueue = {FigureRedo{id, how, instruction}};
+        m_figuresDrawing = {id};
+        m_figuresDone = m_figuresFailed = 0;
+        m_figuresCost = 0;
+    }
+    startFigureJob();
+}
+
+// «Ridisegno le figure»: prende dalla coda finché ce n'è, al più tante insieme quante chiamate permette la velocità dei
+// lavori; ogni figura pronta si vede subito nella revisione. Il limite di utilizzo ferma il lavoro: ciò che non è finito
+// resta in coda e si rifà alla ripresa. Alla fine un passo solo della cronologia.
+void Workspace::startFigureJob()
+{
+    startJob(QStringLiteral("Ridisegno le figure"), [this, project = m_project, settings = m_settings, style = m_style](JobControl *control) {
+        QThreadPool pool;
+        pool.setMaxThreadCount(8);
+        int active = 0;
+        bool limit = false, stopped = false;
+        QMutexLocker lock(&m_figureLock);
+        for (;;) {
+            if (!stopped && control->stopped())
+                stopped = true;
+            if (active == 0 && (stopped || limit || m_figureQueue.isEmpty()))
+                break;
+            if (!stopped && !limit && !m_figureQueue.isEmpty() && active < Model::parallelCalls()) {
+                const FigureRedo item = m_figureQueue.takeFirst();
+                ++active;
+                pool.start([this, item, control, project, settings, style, &active, &limit] {
+                    QString error;
+                    double cost = 0;
+                    bool paused = false;
+                    try {
+                        const figures::Figure figure = figures::find(project, item.id);
+                        // la pagina della fonte, dalle fonti usate; per una figura dell'autore, la resa del suo codice
+                        QString page = pageImageOf(project, figure, true);
+                        if (figures::origin(project, figure) == "autore" && figures::original(project, figure, {}))
+                            page = figures::originalPath(project, figure);
+                        Model model(settings.quality, project.root(), control);
+                        error = item.how == "ritaglia" ? figures::crop(project, figure, page)
+                                                       : figures::draw(project, settings, style, model, figure, page, item.instruction);
+                        figures::render(project, item.id);   // com'è venuta, per Rivedi figure
+                        cost = model.cost();
+                    } catch (const LimitPause &) {
+                        paused = true;
+                    } catch (const Stopped &) {
+                        error = QStringLiteral("Lavoro fermato.");
+                    } catch (const std::exception &e) {
+                        error = QString::fromUtf8(e.what());
+                    }
+                    QMutexLocker done(&m_figureLock);
+                    --active;
+                    if (paused) {                      // si rifà alla ripresa
+                        limit = true;
+                        m_figureQueue.prepend(item);
+                    } else {
+                        m_figuresDrawing.remove(item.id);
+                        ++(error.isEmpty() ? m_figuresDone : m_figuresFailed);
+                        m_figuresCost += cost;
+                    }
+                    m_figureWake.wakeAll();
+                    done.unlock();
+                    if (!paused)
+                        QMetaObject::invokeMethod(this, [this, id = item.id, error] {
+                            if (!error.isEmpty() && error != QLatin1String("Lavoro fermato."))
+                                say(QStringLiteral("La figura %1 non è stata inserita: %2").arg(id, error));
+                            refreshTree();
+                            emit filesChanged();
+                        });
+                });
+            }
+            const int finished = m_figuresDone + m_figuresFailed, all = finished + active + int(m_figureQueue.size());
+            control->progress(all > 0 ? double(finished) / all : 0,
+                              QStringLiteral("%1 di %2 figure").arg(finished).arg(all));
+            m_figureWake.wait(&m_figureLock, 300);
+        }
+        if (stopped) {
+            m_figureQueue.clear();
+            m_figuresDrawing.clear();
+        }
+        const int done = m_figuresDone, failed = m_figuresFailed;
+        const double cost = m_figuresCost;
+        const bool more = !stopped && !limit && !m_figureQueue.isEmpty();
+        lock.unlock();
+        pool.waitForDone();
+        if (limit)
+            throw LimitPause();
+        return std::function<void()>([this, done, failed, cost, more, stopped] {
+            checkpoint(done + failed == 1 ? QStringLiteral("Figura ridisegnata") : QStringLiteral("Figure ridisegnate"));
+            loadSettings();
+            refreshTree();
+            emit filesChanged();
+            const QString paid = cost > 0 ? QStringLiteral(" Costo: %1 $.").arg(QLocale(QLocale::Italian).toString(cost, 'f', 2)) : QString();
+            if (stopped)
+                say(QStringLiteral("Lavoro fermato. Figure inserite: %1.").arg(done) + paid);
+            else if (done + failed > 1 || failed == 0)
+                say((done == 1 ? QStringLiteral("Figura inserita.") : QStringLiteral("Figure inserite: %1.").arg(done))
+                    + (failed > 0 ? QStringLiteral(" Non inserite: %1.").arg(failed) : QString()) + paid);
+            if (more)                                  // aggiunte proprio mentre il lavoro chiudeva
+                QTimer::singleShot(0, this, [this] {
+                    if (!busy())
+                        startFigureJob();
+                });
+        });
+    });
 }
 
 int Workspace::unadoptedFigures() const { return hasProject() ? figures::unadopted(m_project, m_style) : 0; }
@@ -1631,9 +1729,20 @@ void Workspace::acceptAllFigures(const QString &lesson, bool accepted)
 }
 
 // Disegno o ritaglio, per una figura che viene da una fonte: si torna all'ultimo disegno senza rifarlo.
+// una figura si può toccare senza altri lavori, o mentre si ridisegnano le altre
+bool Workspace::figureFree(const QString &id) const
+{
+    if (!busy())
+        return true;
+    if (!drawingFigures())
+        return false;
+    QMutexLocker lock(&m_figureLock);
+    return !m_figuresDrawing.contains(id);
+}
+
 void Workspace::useDrawing(const QString &id)
 {
-    if (!hasProject() || busy())
+    if (!hasProject() || !figureFree(id))
         return;
     checkpoint(QStringLiteral("Modifiche a mano"));
     const QString error = figures::useDrawing(m_project, id);
@@ -1647,7 +1756,7 @@ void Workspace::useDrawing(const QString &id)
 // Il ritaglio scelto a mano: riquadro e cancellino (in frazioni della pagina), poi si ritaglia di nuovo.
 void Workspace::cropFigure(const QString &id, const QVariantList &box, const QVariantList &erase)
 {
-    if (!hasProject() || busy())
+    if (!hasProject() || !figureFree(id))
         return;
     figures::Figure f = figures::find(m_project, id);
     if (f.id.isEmpty() || box.size() != 4)

@@ -709,7 +709,17 @@ private slots:
         QCOMPARE(figures::pending(p, "src/src1.tex"), 0);
 
         // la figura viene da una pagina: disegnata, poi ritagliata con il cancellino, poi di nuovo il disegno
+        // un disegno nuovo prende il posto del disegno, non della figura: \centering e la didascalia restano; l'involucro
+        // \resizebox del disegno di prima se ne va con lui
+        const QString fitted = "\\resizebox{\\linewidth}{!}{%\n" + drawn + "%\n}";
+        QVERIFY(figures::place(p, "src1-01", fitted).isEmpty());
         QVERIFY(figures::place(p, "src1-01", drawn).isEmpty());
+        {
+            const QString lesson = files::read(p.path("src/src1.tex"));
+            QVERIFY(lesson.contains("\\begin{figure} % img src1-01\n    \\centering\n    \\begin{tikzpicture}\n    \\draw (0,0) -- (1,1);\n"
+                                    "    \\end{tikzpicture}\n    \\caption{Una retta,\n    $y = x$.}\n\\end{figure}"));
+            QVERIFY(!lesson.contains("resizebox"));
+        }
         figures::Figure f = figures::find(p, "src1-01");
         f.state = "disegnata";
         f.source = "appunti.pdf";
@@ -731,11 +741,12 @@ private slots:
         QCOMPARE(figures::find(p, "src1-01").state, "ritagliata");
         QVERIFY(figures::find(p, "src1-01").decision.isEmpty());                       // cambiata: di nuovo da rivedere
         QVERIFY(files::read(p.path("src/src1.tex")).contains("\\includegraphics"));
+        QVERIFY(files::read(p.path("src/src1.tex")).contains("\\caption{Una retta,"));      // la didascalia resta anche al ritaglio
         QCOMPARE(figures::drawing(p, "src1-01"), drawn);                               // il disegno resta
         QVERIFY(figures::original(p, figures::find(p, "src1-01"), pagePath));
         QVERIFY(!figures::originalPath(p, figures::find(p, "src1-01")).isEmpty());
         QVERIFY(figures::useDrawing(p, "src1-01").isEmpty());
-        QCOMPARE(figures::code(p, "src1-01"), drawn);
+        QCOMPARE(figures::code(p, "src1-01"), "\\centering\n" + drawn + "\n\\caption{Una retta,\n$y = x$.}");
         QCOMPARE(figures::find(p, "src1-01").state, "disegnata");
     }
 

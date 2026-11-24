@@ -15,6 +15,9 @@
 #include <QThread>
 #include <QDateTime>
 #include <QJsonObject>
+#include <QMutex>
+#include <QSet>
+#include <QWaitCondition>
 #include <QTimer>
 #include <QVariantList>
 
@@ -220,9 +223,13 @@ public:
     Q_INVOKABLE void reopenLesson(const QString &lesson, const QString &section);
 
     // Rivedi figure: tutte le figure del progetto, lezione per lezione (type lesson | figure). redoFigure la ridisegna
-    // (how: ridisegna) o la ritaglia dalla fonte (ritaglia): un lavoro, un passo della cronologia.
+    // (how: ridisegna) o la ritaglia dalla fonte (ritaglia): un lavoro, «Ridisegno le figure», un passo della cronologia.
+    // Mentre gira se ne aggiungono altre: si fanno insieme (quante chiamate la velocità dei lavori permette) e ognuna
+    // compare nella revisione appena è pronta. drawingFigures: quel lavoro gira (si può aggiungere).
     Q_INVOKABLE QVariantList figureItems() const;
     Q_INVOKABLE void redoFigure(const QString &id, const QString &how, const QString &instruction = {});
+    Q_PROPERTY(bool drawingFigures READ drawingFigures NOTIFY jobChanged)
+    bool drawingFigures() const { return jobRunning() && m_jobTitle == QLatin1String("Ridisegno le figure"); }
     // Rivedi figure: le figure scritte fuori da Converti (quante, e metterle nel registro); la resa e l'originale di
     // quelle che non li hanno ancora (un lavoro); accettare; tornare al disegno; ritagliare con riquadro e cancellino
     // (frazioni della pagina); la pagina della fonte, se è già resa.
@@ -597,5 +604,15 @@ private:
     QString m_progressLabel, m_pdf;
     QHash<QString, QByteArray> m_shotsTried;            // il testo di una lezione di cui si sono già rifatte le pagine in piccolo
     QSet<QString> m_figuresTried;                       // le figure (nome e codice) di cui si è già provata la resa
+    // «Ridisegno le figure»: ciò che aspetta (lo prende il lavoro), le figure in coda o a metà, quante sono finite
+    struct FigureRedo { QString id, how, instruction; };
+    QList<FigureRedo> m_figureQueue;
+    QSet<QString> m_figuresDrawing;
+    mutable QMutex m_figureLock;
+    QWaitCondition m_figureWake;
+    int m_figuresDone = 0, m_figuresFailed = 0;
+    double m_figuresCost = 0;
+    void startFigureJob();
+    bool figureFree(const QString &id) const;
     int m_errorCount = 0, m_openDoubts = 0, m_openDeclared = 0, m_openFigures = 0, m_openLayout = 0, m_changeCount = 0;
 };

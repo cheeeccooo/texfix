@@ -282,7 +282,8 @@ Item {
             } else if (name === "ritaglio") {             // apre il ritaglio di una figura in Rivedi figure
                 editor.cropFigure(argument)
             } else if (name === "figura") {
-                Workspace.redoFigure(argument.split(" ")[0], argument.split(" ")[1])
+                for (const id of argument.split(" ")[0].split(","))     // più nomi, con la virgola: vanno insieme
+                    Workspace.redoFigure(id, argument.split(" ")[1])
             } else if (name === "risolvi") {
                 Workspace.fixAll()
             } else if (name === "impagina") {

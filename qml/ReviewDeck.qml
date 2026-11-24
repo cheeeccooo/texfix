@@ -113,15 +113,17 @@ Rectangle {
         focusKey = keyOf(cards[to])
         reveal(focusKey)
     }
-    // dopo una decisione su `row`: si evidenzia il prossimo elemento ancora da rivedere, senza scorrere (`show`: con i
-    // tasti, lo si porta in vista)
+    // dopo una decisione su `row`: si evidenzia il prossimo elemento ancora da rivedere, senza scorrere (`show`: lo si
+    // porta in vista; "top": in cima, com'era quello appena deciso)
     function next(row, show) {
         hold(row || card)
         const from = cards.findIndex(c => keyOf(c) === keyOf(row || card || {}))
         for (let i = from + 1; i < cards.length; ++i)
             if (isOpen(cards[i])) {
                 focusKey = keyOf(cards[i])
-                if (show)
+                if (show === "top")
+                    toTop(focusKey)
+                else if (show)
                     reveal(focusKey)
                 return
             }
@@ -133,6 +135,11 @@ Rectangle {
                 return e
         }
         return null
+    }
+    function toTop(key) {
+        const entry = entryOf(key)
+        if (entry)
+            scrollTo(entryColumn.y + entry.y - Theme.gap)
     }
     function reveal(key) {
         const entry = entryOf(key)

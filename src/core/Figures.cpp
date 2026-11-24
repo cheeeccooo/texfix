@@ -216,6 +216,60 @@ int pending(const Project &project, const QString &lesson)
     return n;
 }
 
+// Le righe del disegno dentro una figura: un tikzpicture (con i \resizebox e \scalebox che lo avvolgono) o un'immagine
+// (\includegraphics, \imgslot) fino alla fine delle sue graffe. Le altre (\centering, \caption, \label) non ne fanno parte.
+bool drawingSpan(const QStringList &inner, int *from, int *to)
+{
+    static const RE image(R"(\\(includegraphics|imgslot)(?![A-Za-z]))");
+    static const RE wrap(R"(^\s*\\(resizebox|scalebox)(?![A-Za-z]).*\{%)");
+    static const RE close(R"(^\s*\}\s*(%.*)?$)");
+    auto braces = [](QStringView line) {
+        int depth = 0;
+        for (qsizetype k = 0; k < line.size(); ++k) {
+            if (line[k] == '\\') {
+                ++k;
+                continue;
+            }
+            depth += line[k] == '{' ? 1 : line[k] == '}' ? -1 : 0;
+        }
+        return depth;
+    };
+    for (int i = 0; i < inner.size(); ++i) {
+        const QString line = uncommented(inner[i]).toString();
+        const bool picture = line.contains(QLatin1String("\\begin{tikzpicture}"));
+        if (!picture && !image.match(line).hasMatch())
+            continue;
+        int last = -1, depth = 0;
+        for (int k = i; k < inner.size() && last < 0; ++k) {
+            const QString here = uncommented(inner[k]).toString();
+            depth += picture ? int(here.count(QLatin1String("\\begin{tikzpicture}")) - here.count(QLatin1String("\\end{tikzpicture}"))) : braces(here);
+            if (depth <= 0)
+                last = k;
+        }
+        if (last < 0)
+            return false;
+        // gli involucri: tante righe che aprono prima quante righe che chiudono dopo
+        int first = i, opened = 0;
+        while (first > 0 && wrap.match(inner[first - 1]).hasMatch()) {
+            --first;
+            ++opened;
+        }
+        int end = last;
+        while (opened > 0 && end + 1 < inner.size() && close.match(inner[end + 1]).hasMatch()) {
+            ++end;
+            --opened;
+        }
+        if (opened > 0) {                              // non si chiudono come ci si aspetta: solo il disegno
+            first = i;
+            end = last;
+        }
+        *from = first;
+        *to = end;
+        return true;
+    }
+    return false;
+}
+
 QString place(const Project &project, const QString &id, const QString &content)
 {
     QMutexLocker lock(&g_lock);
@@ -227,9 +281,25 @@ QString place(const Project &project, const QString &id, const QString &content)
     QString indent;
     if (!span(lines, id, &begin, &end, &indent))
         return QStringLiteral("Non trovo il posto della figura nella lezione.");
-    QStringList inner;
+    // dentro la figura cambia solo il disegno: \centering, \caption e \label restano (senza un disegno riconoscibile,
+    // per esempio il segnaposto di una figura da inserire, cambia tutto)
+    const QStringList before = lines.mid(begin + 1, end - begin - 1);
+    int from = 0, to = int(before.size()) - 1;
+    QString lead = indent + "    ";
+    if (drawingSpan(before, &from, &to)) {
+        const QString &first = before[from];
+        qsizetype n = 0;
+        while (n < first.size() && first[n].isSpace())
+            ++n;
+        lead = first.left(n);
+    } else {
+        from = 0;
+        to = int(before.size()) - 1;
+    }
+    QStringList inner = before.mid(0, from);
     for (const QString &line : content.split('\n'))
-        inner << (line.trimmed().isEmpty() ? QString() : indent + "    " + line);
+        inner << (line.trimmed().isEmpty() ? QString() : lead + line);
+    inner += before.mid(to + 1);
     lines = lines.mid(0, begin + 1) + inner + lines.mid(end);
     return files::write(project.path(lesson), lines.join('\n')) ? QString() : QStringLiteral("Non riesco a scrivere la lezione.");
 }
@@ -394,8 +464,12 @@ QString crop(const Project &project, Figure figure, const QString &pageImage)
         return figure.note;
     }
     if (figure.state == "disegnata")                           // il disegno che c'era resta, per tornarci
-        if (const QString drawn = code(project, figure.id); !drawn.trimmed().isEmpty())
+        if (QString drawn = code(project, figure.id); !drawn.trimmed().isEmpty()) {
+            const QStringList inner = drawn.split('\n');  // solo il disegno: la didascalia resta nella figura
+            if (int from = 0, to = 0; drawingSpan(inner, &from, &to))
+                drawn = inner.mid(from, to - from + 1).join('\n');
             files::write(drawingFile(project, figure.id), drawn);
+        }
     const QString width = figure.width.isEmpty() ? QStringLiteral("0.8\\linewidth") : figure.width;
     if (const QString error = place(project, figure.id, QStringLiteral("\\includegraphics[width=%1]{%2}").arg(width, file)); !error.isEmpty()) {
         figure.note = error;

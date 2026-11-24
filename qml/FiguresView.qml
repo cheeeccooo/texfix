@@ -42,6 +42,8 @@ Rectangle {
                   da_inserire: "da inserire" })[row.state] || row.state
     }
     function accepted(row) { return row.decision === "accettata" }
+    // rigenerare: senza altri lavori, o mentre si ridisegnano altre figure (questa si aggiunge e va insieme a loro)
+    function canRedo(row) { return !row.drawing && (!Workspace.busy || Workspace.drawingFigures) }
 
     ReviewDeck {
         id: deck
@@ -52,7 +54,8 @@ Rectangle {
         emptyText: "Il progetto non ha figure."
         goLabel: "Vai alla figura"
         isOpen: row => !root.accepted(row)
-        badgeOf: row => root.accepted(row) ? { text: "accettata", color: Theme.good } : { text: "da rivedere", color: Theme.warn }
+        badgeOf: row => row.drawing ? { text: "la rigenero…", color: Theme.accent }
+                        : root.accepted(row) ? { text: "accettata", color: Theme.good } : { text: "da rivedere", color: Theme.warn }
         nameOf: row => row.name + " · " + root.stateText(row)
         hintOf: row => row.description || ""
         onGoAsked: row => root.figureAsked(row.lesson, row.line)
@@ -81,7 +84,7 @@ Rectangle {
     Shortcut {
         sequence: "A"
         enabled: root.visible && root.cropping === null && deck.card !== null
-        onActivated: { const c = deck.card; Workspace.acceptFigure(c.id, true); deck.next(c) }
+        onActivated: { const c = deck.card; Workspace.acceptFigure(c.id, true); deck.next(c, "top") }
     }
     Shortcut {
         sequence: "R"
@@ -90,7 +93,7 @@ Rectangle {
     }
     Shortcut {
         sequence: "C"
-        enabled: root.visible && root.cropping === null && deck.card !== null && (deck.card.pageImage || "") !== "" && !Workspace.busy
+        enabled: root.visible && root.cropping === null && deck.card !== null && (deck.card.pageImage || "") !== "" && root.canRedo(deck.card)
         onActivated: root.startCrop(deck.card)
     }
 
@@ -202,7 +205,7 @@ Rectangle {
                 text: "Accetta  (A)"
                 tone: Theme.good
                 chosen: root.accepted(row)
-                onClicked: { const r = row; Workspace.acceptFigure(r.id, true); deck.next(r) }
+                onClicked: { const r = row; Workspace.acceptFigure(r.id, true); deck.next(r, "top") }
             }
             TxChoice { visible: root.accepted(row); text: "Riapri  (R)"; tone: Theme.idle; onClicked: { deck.hold(row); Workspace.acceptFigure(row.id, false) } }
             // disegno o ritaglio, per una figura che viene da una pagina
@@ -211,7 +214,7 @@ Rectangle {
                 Layout.fillWidth: true
                 choices: [{ value: "disegnata", label: "Disegno" }, { value: "ritagliata", label: "Ritaglio dalla fonte" }]
                 value: row.state || ""
-                enabled: !Workspace.busy
+                enabled: root.canRedo(row)
                 onChosen: value => {
                     if (value === row.state)
                         return
@@ -223,7 +226,7 @@ Rectangle {
             }
             TxChoice {
                 visible: row.origin === "fonte"
-                enabled: !Workspace.busy && (row.pageImage || "") !== ""
+                enabled: root.canRedo(row) && (row.pageImage || "") !== ""
                 text: "Modifica il ritaglio  (C)"
                 tone: Theme.warn
                 onClicked: root.startCrop(row)
@@ -236,10 +239,10 @@ Rectangle {
                 placeholder: "Che cosa cambiare rigenerandola (facoltativo)"
             }
             TxChoice {
-                enabled: !Workspace.busy
-                text: "Rigenera"
+                enabled: root.canRedo(row)
+                text: row.drawing ? "La rigenero…" : "Rigenera"
                 tone: Theme.accent
-                onClicked: { Workspace.redoFigure(row.id, "ridisegna", comment.text); comment.text = "" }
+                onClicked: { const r = row; Workspace.redoFigure(r.id, "ridisegna", comment.text); comment.text = ""; deck.next(r, "top") }
             }
             TxLabel {
                 Layout.fillWidth: true
@@ -397,7 +400,7 @@ Rectangle {
                 TxButton {
                     text: "Applica"
                     primary: true
-                    enabled: !Workspace.busy
+                    enabled: root.cropping !== null && root.canRedo(root.cropping)
                     onClicked: {
                         Workspace.cropFigure(root.cropping.id, root.cropBox, root.cropErase)
                         root.cropping = null
