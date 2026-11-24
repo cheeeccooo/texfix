@@ -252,7 +252,7 @@ Converti (a mano, dall'agente, portate da fuori) entrano nel registro quando lo 
 `% img <lezione>-NN` sulla riga del `\begin`, stato «scritta»; l'impaginazione non lo conta come una modifica). Di ogni
 figura: la didascalia come nel PDF (`figures::caption`: il comando dello stile, anche se la descrizione lo dice con un
 esempio, o `\caption`; altrimenti la descrizione della conversione), la resa com'è nella lezione (`figures::render`,
-compilata da sola con il preambolo di `main.tex` e rifatta quando cambia il codice, un'immagine inclusa o uno stile) e,
+compilata da sola con il preambolo di `main.tex` e rifatta quando cambia il codice, un'immagine inclusa o il testo di uno stile: non l'ora di `texfix.sty`, né i pacchetti che un altro disegno ha chiesto; una `\caption` dentro la figura lì vale come nella figura) e,
 se viene da un'altra, l'originale accanto (il pezzo della pagina della fonte, o la resa del codice dell'autore, tenuto in
 `salvataggi/figure/<nome>-autore.tex`). Rese e originali che mancano si fanno in un lavoro, «Preparo le figure». «Vai
 alla figura» la mostra nell'anteprima del documento (non apre il `.tex`). Si accetta (una per una, «Accetta tutte» in una lezione, o in alto «Accetta tutte» e «Riapri tutte»; `decisione` nel registro; le figure

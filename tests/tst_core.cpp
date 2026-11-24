@@ -24,6 +24,7 @@
 #include "core/Project.h"
 #include "core/Rules.h"
 #include "core/Settings.h"
+#include <QThread>
 #include "core/Snippets.h"
 #include "core/Sort.h"
 #include "core/Style.h"
@@ -682,6 +683,23 @@ private slots:
         QVERIFY(figures::code(p, "src1-01").startsWith("\\centering\n\\begin{tikzpicture}"));   // senza il rientro
         QVERIFY(figures::origin(p, figures::find(p, "src1-01")).isEmpty());
         QCOMPARE(figures::pending(p, "src/src1.tex"), 1);   // scritta, da rivedere
+        // la resa: un pacchetto chiesto da un altro disegno, o texfix.sty riscritto uguale, non la fa rifare; lo stile sì
+        QVERIFY(figures::render(p, "src1-01"));
+        const QString resa = figures::rendered(p, "src1-01");
+        QVERIFY(!resa.isEmpty());
+        Settings withPackage = Settings::load(p);
+        withPackage.packages << "circuitikz";
+        withPackage.save(p);
+        p.complete();
+        QVERIFY(files::read(p.path("texfix.sty")).contains("\\RequirePackage{circuitikz}"));
+        QCOMPARE(figures::rendered(p, "src1-01"), resa);
+        const QString sty = files::read(p.path("texfix.sty"));
+        QThread::msleep(20);
+        files::write(p.path("texfix.sty"), sty);                                       // riscritto uguale: un'ora nuova
+        QCOMPARE(figures::rendered(p, "src1-01"), resa);
+        files::write(p.path("texfix.sty"), sty + "% altro\n");
+        QVERIFY(figures::rendered(p, "src1-01").isEmpty());
+        files::write(p.path("texfix.sty"), sty);
         figures::decide(p, "src1-01", true);
         QCOMPARE(figures::find(p, "src1-01").decision, "accettata");
         QCOMPARE(figures::pending(p, "src/src1.tex"), 0);

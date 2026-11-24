@@ -116,7 +116,9 @@ QString compile(const Project &project, const QString &id, const QString &code, 
         for (const QString &name : it.next().captured(1).split(',', Qt::SkipEmptyParts))
             if (!preamble.contains("{" + name.trimmed() + "}"))
                 preamble += "\\usepackage{" + name.trimmed() + "}\n";
-    files::write(dir + "/fig.tex", preamble + "\\pagestyle{empty}\n\\begin{document}\n\\setlength{\\columnseprule}{0pt}\\thispagestyle{empty}\n\\begin{center}\n" + code + "\n\\end{center}\n\\end{document}\n");
+    files::write(dir + "/fig.tex", preamble + "\\pagestyle{empty}\n\\begin{document}\n\\setlength{\\columnseprule}{0pt}\\thispagestyle{empty}\n"
+                                 // una didascalia dentro la figura (\caption) qui non ha la figura attorno: vale come dentro
+                                 "\\makeatletter\\def\\@captype{figure}\\makeatother\n\\begin{center}\n" + code + "\n\\end{center}\n\\end{document}\n");
     QFile::remove(dir + "/fig.pdf");
     // percorsi relativi alla cartella del progetto, da cui pdflatex parte: TeX non legge un percorso con «~» (iCloud)
     const QDir root(project.root());
@@ -606,6 +608,32 @@ QString braced(const QString &text, qsizetype from, qsizetype *next)
     }
     return {};
 }
+// L'impronta di un .sty per la resa delle figure: il suo testo, senza i pacchetti che i disegni hanno chiesto (le righe
+// \RequirePackage della parte «% Le figure» di texfix.sty dopo quelle fisse). Tenuta per file finché il file non cambia:
+// la si chiede per ogni figura.
+QByteArray styleStamp(const QFileInfo &file)
+{
+    static QMutex lock;
+    static QHash<QString, std::pair<QString, QByteArray>> known;
+    const QString when = file.lastModified().toString(Qt::ISODateWithMs) + '/' + QString::number(file.size());
+    QMutexLocker locked(&lock);
+    if (const auto it = known.constFind(file.absoluteFilePath()); it != known.cend() && it->first == when)
+        return it->second;
+    QStringList lines = files::read(file.absoluteFilePath()).split('\n');
+    if (file.fileName() == QLatin1String(Project::PACKAGE)) {
+        static const RE asked(R"(^\\RequirePackage\{[^}]*\}$)");
+        const qsizetype figuresAt = lines.indexOf(QStringLiteral("% Le figure"));
+        for (qsizetype i = figuresAt < 0 ? lines.size() : figuresAt + 4; i < lines.size() && !lines[i].isEmpty();)
+            if (asked.match(lines[i]).hasMatch())
+                lines.removeAt(i);
+            else
+                ++i;
+    }
+    const QByteArray stamp = files::sha1(lines.join('\n').toUtf8());
+    known.insert(file.absoluteFilePath(), {when, stamp});
+    return stamp;
+}
+
 QString keyOf(const Project &project, const QString &id)
 {
     const QString c = code(project, id);
@@ -620,8 +648,11 @@ QString keyOf(const Project &project, const QString &id)
             if (const QFileInfo f(project.path(name + ext)); f.exists())
                 h += f.lastModified().toString(Qt::ISODateWithMs).toUtf8();
     }
+    // degli stili conta il testo, non l'ora: texfix.sty si riscrive anche quando non cambia niente per le figure, e un
+    // pacchetto che un disegno chiede (lo aggiunge «Ridisegna») non cambia le altre: con l'ora, ridisegnarne una le
+    // faceva rifare tutte
     for (const QFileInfo &f : QDir(project.root()).entryInfoList({"*.sty"}, QDir::Files))
-        h += f.fileName().toUtf8() + f.lastModified().toString(Qt::ISODateWithMs).toUtf8();
+        h += f.fileName().toUtf8() + styleStamp(f);
     return QString::fromLatin1(files::sha1(h).left(12));
 }
 }
