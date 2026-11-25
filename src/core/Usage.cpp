@@ -1,5 +1,8 @@
 #include "core/Usage.h"
 
+#include <QDir>
+#include <QFileInfo>
+
 #include "core/Files.h"
 
 #include <QJsonDocument>
@@ -130,6 +133,7 @@ void record(const QJsonObject &line)
         }
         learn(g_hoursFrom, g_state.hours, 0.03, g_rate.hours);
         learn(g_weekFrom, g_state.week, 0.01, g_rate.week);
+        QDir().mkpath(QFileInfo(file()).path());      // i dati del programma, la prima volta
         files::write(file(), QString::fromUtf8(QJsonDocument(QJsonObject{{"five_hour", toJson(g_state.hours)}, {"seven_day", toJson(g_state.week)},
                                                                          {"seen", g_state.seen.toString(Qt::ISODate)},
                                                                          {"per_dollaro", QJsonObject{{"five_hour", g_rate.hours}, {"seven_day", g_rate.week}}}}).toJson()));

@@ -53,6 +53,34 @@ QString program()
 }
 }
 
+bool Model::checkUsage()
+{
+    QProcess process;
+    tools::ownGroup(process);
+    process.setProcessEnvironment(tools::environment());
+    process.setWorkingDirectory(QDir::tempPath());
+    tools::start(process, program(), {"-p", "--output-format", "stream-json", "--verbose", "--model", "haiku", "--no-session-persistence",
+                                      "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands"});
+    if (!process.waitForStarted(10000))
+        return false;
+    process.write("ok\n");
+    process.closeWriteChannel();
+    if (!process.waitForFinished(60000)) {
+        tools::stopGroup(process.processId());
+        process.waitForFinished(3000);
+        return false;
+    }
+    bool told = false;
+    for (const QByteArray &line : process.readAllStandardOutput().split('\n')) {
+        const QJsonObject o = QJsonDocument::fromJson(line).object();
+        if (o.value("type").toString() == "rate_limit_event") {
+            usage::record(o);
+            told = true;
+        }
+    }
+    return told;
+}
+
 void JobControl::stop()
 {
     m_stopped.store(true);

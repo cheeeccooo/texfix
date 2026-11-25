@@ -76,6 +76,7 @@ Workspace::Workspace()
     m_usageTick.setInterval(30000);
     connect(&m_usageTick, &QTimer::timeout, this, &Workspace::usageChanged);
     connect(&m_usageTick, &QTimer::timeout, this, &Workspace::nextLater);   // ciò che aspettava il limite
+    connect(&m_usageTick, &QTimer::timeout, this, [this] { refreshUsage(10 * 60); });   // l'utilizzo fuori da Texfix
     m_usageTick.start();
     connect(this, &Workspace::busyChanged, this, [this] {   // da quando si lavora: il ritmo si misura da lì
         const bool working = jobRunning() || m_agentRunning;
@@ -2851,6 +2852,28 @@ void Workspace::nextLater()
     if (m_later.isEmpty() || busy() || !hasProject() || m_later.first().until > QDateTime::currentDateTime())
         return;
     retryLater(0);
+}
+
+// L'utilizzo si legge dalle chiamate di Texfix; ciò che si usa fuori (un'altra chat, Claude Code) lo si vede solo
+// chiedendo: se l'ultimo dato ha più di `maxAge` secondi, una chiamata minima in un thread. Solo con la finestra in
+// primo piano (nessuno guarda la barra, niente chiamate) e mai con un finto modello (le prove contano le chiamate).
+void Workspace::refreshUsage(int maxAge)
+{
+    if (m_usageAsking || !qEnvironmentVariableIsEmpty("TEXFIX_CLAUDE"))
+        return;
+    if (maxAge > 60 && QGuiApplication::applicationState() != Qt::ApplicationActive)
+        return;
+    const tx::usage::State s = tx::usage::current();
+    if (s.seen.isValid() && s.seen.secsTo(QDateTime::currentDateTime()) < maxAge)
+        return;
+    m_usageAsking = true;
+    QThreadPool::globalInstance()->start([this] {
+        tx::Model::checkUsage();
+        QMetaObject::invokeMethod(this, [this] {
+            m_usageAsking = false;
+            emit usageChanged();
+        });
+    });
 }
 
 QVariantMap Workspace::usage() const

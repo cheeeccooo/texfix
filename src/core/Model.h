@@ -50,6 +50,10 @@ public:
     static bool limit(const QString &text, QDateTime *until = nullptr);
     // Quando, per chi legge: «alle 14:30», «domani alle 02:21», «il 21/11 alle 09:00».
     static QString when(const QDateTime &at);
+    // L'utilizzo di Claude adesso: una chiamata minima (Haiku, senza strumenti, meno di un millesimo di dollaro) solo per
+    // leggere ciò che il CLI dice delle finestre (usage::record). Le finestre sono di tutto l'account: ciò che si usa fuori
+    // da Texfix (un'altra chat, Claude Code) Texfix lo vede solo così. Vero se il CLI ha risposto.
+    static bool checkUsage();
     // La connessione. offline: un messaggio di rete che manca («Connection error», «ENOTFOUND»…); online: api.anthropic.com
     // risponde (curl, al più 8 s; TEXFIX_RETE=assente|presente lo decide nelle prove). awaitOnline: aspetta che torni,
     // guardando ogni 15 s, al più maxMs; false se non torna, se il lavoro si ferma per un altro motivo o senza un lavoro.

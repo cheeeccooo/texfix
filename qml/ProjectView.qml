@@ -480,7 +480,15 @@ Item {
                                   : usageBar.used + "%" + (usageBar.u.runsOut !== undefined ? " · a questo ritmo finisce " + usageBar.u.runsOut : "")
                         }
                     }
-                    MouseArea { id: usageArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: usagePopup.open() }
+                    MouseArea {
+                        id: usageArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        // chi guarda la barra vuole il dato di adesso: se ha più di un minuto lo si chiede
+                        onContainsMouseChanged: if (containsMouse) Workspace.refreshUsage(60)
+                        onClicked: { Workspace.refreshUsage(60); usagePopup.open() }
+                    }
                     ToolTip.visible: usageArea.containsMouse && !usagePopup.visible
                     ToolTip.delay: 400
                     ToolTip.text: {

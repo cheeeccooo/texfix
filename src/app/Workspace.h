@@ -415,6 +415,8 @@ public:
     // Quanto costerà «Avvia» di un piano: dollars, e le finestre (windowsFor).
     Q_INVOKABLE QVariantMap planCost(const QString &id) const;
     QVariantList waitingLimit() const;
+    // L'utilizzo di adesso, anche quello fuori da Texfix: una chiamata minima se l'ultimo dato ha più di maxAge secondi.
+    Q_INVOKABLE void refreshUsage(int maxAge = 60);
     Q_INVOKABLE void retryLater(int index);
     Q_INVOKABLE void dropLater(int index);
 
@@ -585,6 +587,7 @@ private:
     void computeTags();
     QFileSystemWatcher m_watcher;
     QTimer m_refresh;                                  // più cambiamenti vicini, un aggiornamento solo
+    bool m_usageAsking = false;                        // la chiamata che legge l'utilizzo è in corso
     QTimer m_usageTick;                                // la barra dell'utilizzo: «di N minuti fa», il ritmo
     QDateTime m_workStarted;                           // da quando si lavora (un lavoro, l'agente): il ritmo dell'utilizzo
     // ciò che aspetta il limite di Claude: riparte da sé quando la finestra si azzera
