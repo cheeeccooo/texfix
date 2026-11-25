@@ -600,6 +600,11 @@ private slots:
         t = snippets::tokens("Vale ω0?", snippets::Kind::Prose);
         QCOMPARE(types(t), "W_MW");
         QCOMPARE(t[2].text, "\\omega_{0}");
+        // una didascalia come prosa: le unità di siunitx fuori da una formula sono una formula, non «\SI{40}{dB}» scritto
+        t = snippets::tokens("vale circa \\SI{40}{dB}, e $\\SI{3}{\\metre\\per\\second}$ resta.", snippets::Kind::Prose);
+        QVERIFY(std::any_of(t.begin(), t.end(), [](const T &x) { return x.type == T::Math && x.text == "40\\,\\mathrm{dB}"; }));
+        QVERIFY(std::none_of(t.begin(), t.end(), [](const T &x) { return x.text.contains("textbackslash") || x.text.contains("SI{40"); }));
+        QVERIFY(std::any_of(t.begin(), t.end(), [](const T &x) { return x.type == T::Math && x.text == "\\SI{3}{\\metre\\per\\second}"; }));
     }
 
     // Le versioni delle fonti: un file identico a una fonte usata non si aggiunge; uno diverso con lo stesso nome prende

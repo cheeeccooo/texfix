@@ -580,9 +580,74 @@ QString cleanFormula(QString f)
 
 }
 
-QString prose(const QString &text)
+namespace {
+// le unità di siunitx scritte fuori da una formula (\SI{40}{dB} in una didascalia): una formula, come le stampa LaTeX.
+// Dentro una formula le traduce Formulas::expand
+QString siunitxAsMath(const QString &text)
+{
+    static const QSet<QString> names{"SI", "qty", "si", "unit", "num"};
+    QString out;
+    bool math = false;
+    for (qsizetype i = 0; i < text.size();) {
+        const QChar c = text[i];
+        if (c == u'$') {
+            math = !math;
+            out += c;
+            ++i;
+            continue;
+        }
+        if (c != u'\\' || math) {
+            out += c;
+            ++i;
+            continue;
+        }
+        qsizetype j = i + 1;
+        while (j < text.size() && text[j].isLetter())
+            ++j;
+        const QString name = text.mid(i + 1, j - i - 1);
+        if (!names.contains(name)) {
+            out += text.mid(i, qMax<qsizetype>(j - i, 2));
+            i = qMax<qsizetype>(j, i + 2);
+            continue;
+        }
+        auto group = [&](QChar open, QChar close, QString *inside) {   // {…} o […] dopo gli spazi, bilanciata
+            qsizetype k = j;
+            while (k < text.size() && text[k].isSpace())
+                ++k;
+            if (k >= text.size() || text[k] != open)
+                return false;
+            int depth = 0;
+            for (qsizetype e = k; e < text.size(); ++e) {
+                if (text[e] == open)
+                    ++depth;
+                else if (text[e] == close && --depth == 0) {
+                    if (inside)
+                        *inside = text.mid(k + 1, e - k - 1);
+                    j = e + 1;
+                    return true;
+                }
+            }
+            return false;
+        };
+        group(u'[', u']', nullptr);
+        QString first, second;
+        const bool pair = name == "SI" || name == "qty";
+        if (!group(u'{', u'}', &first) || (pair && !group(u'{', u'}', &second))) {
+            out += text.mid(i, 1 + name.size());   // non è scritto per intero: resta com'è
+            i += 1 + name.size();
+            continue;
+        }
+        out += u'$' + (pair ? first + "\\," + unitsAsLatex(second) : name == "num" ? first : unitsAsLatex(first)) + u'$';
+        i = j;
+    }
+    return out;
+}
+}
+
+QString prose(const QString &input)
 {
     // la matematica fra $…$ resta com'è; il resto è prosa
+    const QString text = siunitxAsMath(input);
     QString out;
     const QStringList parts = text.split('$');
     if (parts.size() % 2 == 0)                         // un $ spaiato: tutto prosa
