@@ -48,6 +48,46 @@ bool boundary(const QString &line)
     return t.isEmpty() || t.startsWith('%') || structure.match(t).hasMatch();
 }
 
+// Una riga di struttura che porta testo e comincia un paragrafo: `\item …`, `\paragraph{Titolo.} …` con il testo dopo.
+// Nei paragrafi la si prende (un avviso su una voce d'elenco di una riga è un avviso su quella riga), ma non la si
+// attraversa salendo: la voce prima è un altro paragrafo.
+bool head(const QString &line)
+{
+    static const RE item(R"(^\s*\\item\b(\[[^\]]*\])?\s*\S)"), title(R"(^\s*\\(sub)?paragraph\*?\{.*\}\s*\S)");
+    return item.match(line).hasMatch() || title.match(line).hasMatch();
+}
+
+// Un riquadro con il titolo, `\begin{remarkbox}[Titolo]`: il titolo è testo che va a capo e può restare troppo vuoto.
+// Conta come testo solo quando l'avviso comincia lì.
+bool titled(const QString &line)
+{
+    static const RE re(R"(^\s*\\begin\{[^}]+\}\[[^\]]*\p{L})", RE::UseUnicodePropertiesOption);
+    return re.match(line).hasMatch();
+}
+
+// La formula in display che contiene le righe first..last (da 1), dall'apertura alla chiusura; {0, 0} se non c'è.
+std::pair<int, int> display(const QStringList &lines, int first, int last)
+{
+    static const RE open(R"(\\\[|\\begin\{(equation|align|gather|multline|eqnarray)\*?\})"), close(R"(\\\]|\\end\{(equation|align|gather|multline|eqnarray)\*?\})");
+    first = qBound(1, first, int(lines.size()));
+    last = qBound(first, last, int(lines.size()));
+    int o = 0;
+    for (int i = last; i >= qMax(1, last - 40) && !o; --i) {
+        if (open.match(lines[i - 1]).hasMatch())
+            o = i;
+        else if (i < first && close.match(lines[i - 1]).hasMatch())
+            break;                                     // una formula chiusa prima dell'avviso: l'avviso è fuori
+    }
+    if (!o)
+        return {0, 0};
+    for (int i = o; i <= qMin(int(lines.size()), o + 60); ++i) {
+        const QString line = i == o ? lines[i - 1].mid(open.match(lines[i - 1]).capturedEnd()) : lines[i - 1];
+        if (close.match(line).hasMatch())
+            return i >= first ? std::pair<int, int>{o, i} : std::pair<int, int>{0, 0};
+    }
+    return {0, 0};
+}
+
 QString said(const Measure &m)
 {
     QStringList out;
@@ -99,6 +139,8 @@ Return only JSON: [{"card": <n>, "old": "<the whole text paragraph of the card, 
 - TeX re-breaks the whole paragraph: a change in one line moves the problem to a later line. So every variant is the whole paragraph rewritten so that ALL its lines are full.
 - Variants ordered by fidelity to the original, least invasive first: the first one that clears the warning is kept.
 - Mathematics stays identical: same formulas and symbols. You may move an inline formula into a display or split a display into align*, never change it.
+- A card can be a list item (`\item …`), a `\paragraph{…}` with its text, or a box title (`\begin{…}[title]`): reword that text; a shorter or longer title is fine if it says the same.
+- A card can be a display formula too wide for the line: break it into more rows (align* with & and \\, or multline*), with the same formulas.
 - Never use \newpage, \linebreak, \vspace, \hspace, font-size commands or \resizebox. Keep the subject of the sentence and the connectives that introduce a formula.
 - `old` must be copied exactly from src and occur once in the file. Never include marker lines (`% @…`).
 )") + "\nEDITORIAL RULES\n\n" + rules::forPrompt({"larghezza", "notazione"}, settings.profile);
@@ -131,15 +173,27 @@ std::pair<int, int> paragraph(const QStringList &allLines, int first, int last)
     }
     first = qBound(1, first, int(lines.size()));
     last = qBound(first, last, int(lines.size()));
+    // pura struttura: una riga di struttura senza testo suo
+    auto pure = [&](int i) { return boundary(lines[i - 1]) && !head(lines[i - 1]); };
     int a = first, b = last;
-    while (a <= b && boundary(lines[a - 1]))            // l'avviso può cominciare su una riga di struttura
-        ++a;
-    while (b >= a && boundary(lines[b - 1]))
-        --b;
+    if (!titled(lines[a - 1]))
+        while (a <= b && pure(a))                       // l'avviso può cominciare su una riga di struttura
+            ++a;
     if (a > b)
         return {0, 0};
-    while (a > 1 && !boundary(lines[a - 2]))
-        --a;
+    for (int i = a + 1; i <= b; ++i)                    // TeX chiude il paragrafo alla voce dopo: lì finisce
+        if (head(lines[i - 1]) || titled(lines[i - 1])) {
+            b = i - 1;
+            break;
+        }
+    while (b > a && pure(b))
+        --b;
+    if (!head(lines[a - 1]) && !titled(lines[a - 1])) {
+        while (a > 1 && !boundary(lines[a - 2]))
+            --a;
+        if (a > 1 && head(lines[a - 2]))                // la riga della voce, o del titolo del paragrafo, è sua
+            --a;
+    }
     while (b < lines.size() && !boundary(lines[b]))
         ++b;
     return {a, b};
@@ -247,6 +301,9 @@ Result lesson(const Project &project, const Settings &settings, const Style &sty
                     const auto m = it.next();
                     if (text.left(m.capturedStart()).count('$') % 2)   // dentro una formula non si spezza
                         continue;
+                    if (titled(lines[a - 1]) && m.capturedStart() < lines[a - 1].size())
+                        continue;                      // né nel titolo di un riquadro
+
                     const QString split = text.left(m.capturedStart()) + "\n\n" + indent + text.mid(m.capturedEnd());
                     const QStringList changed = lines.mid(0, a - 1) + split.split('\n') + lines.mid(b);
                     fixed = attempt(project, file, changed.join('\n'), current, control,
@@ -270,7 +327,9 @@ Result lesson(const Project &project, const Settings &settings, const Style &sty
         for (const Issue &issue : std::as_const(current.issues)) {
             if (issue.kind == Issue::Error || cards.size() >= 6)
                 continue;
-            const auto span = paragraph(lines, issue.line, issue.lastLine);
+            auto span = paragraph(lines, issue.line, issue.lastLine);
+            if (!span.first && issue.kind == Issue::WideLine)
+                span = display(lines, issue.line, issue.lastLine);   // una formula troppo larga che non si è spezzata da sola
             if (!span.first || seen.contains(span))
                 continue;
             seen << span;

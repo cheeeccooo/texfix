@@ -515,6 +515,19 @@ private slots:
         QCOMPARE(fix::paragraph(lines, 1, 2), (std::pair<int, int>{2, 4}));            // l'avviso parte da una riga di struttura
         QCOMPARE(fix::paragraph(lines, 7, 7), (std::pair<int, int>{7, 7}));
         QCOMPARE(fix::paragraph(lines, 8, 10), (std::pair<int, int>{0, 0}));           // una formula non è un paragrafo di testo
+        // le righe di struttura con il testo: voci d'elenco, \paragraph, il titolo di un riquadro (prima «Risolvi tutto»
+        // non le vedeva e lasciava le loro righe fuori misura senza provarci)
+        const QStringList more{"Intro:", "\\begin{itemize}", "    \\item uno, $a$;", "    \\item due", "    continua.", "\\end{itemize}",
+                               "\\paragraph{Titolo.} Testo del", "paragrafo.", "", "\\begin{remarkbox}[Un titolo lungo]", "    Corpo.",
+                               "\\end{remarkbox}", "\\begin{theorem}", "Uno."};
+        QCOMPARE(fix::paragraph(more, 3, 4), (std::pair<int, int>{3, 3}));             // TeX chiude la voce alla voce dopo
+        QCOMPARE(fix::paragraph(more, 5, 5), (std::pair<int, int>{4, 5}));             // la riga della voce è sua
+        QCOMPARE(fix::paragraph(more, 4, 6), (std::pair<int, int>{4, 5}));
+        QCOMPARE(fix::paragraph(more, 7, 8), (std::pair<int, int>{7, 8}));
+        QCOMPARE(fix::paragraph(more, 8, 8), (std::pair<int, int>{7, 8}));
+        QCOMPARE(fix::paragraph(more, 10, 12), (std::pair<int, int>{10, 11}));         // il titolo del riquadro
+        QCOMPARE(fix::paragraph(more, 11, 11), (std::pair<int, int>{11, 11}));         // il corpo, senza il titolo
+        QCOMPARE(fix::paragraph(more, 13, 14), (std::pair<int, int>{14, 14}));         // \begin senza titolo: struttura
         if (!hasLatexmk())
             QSKIP("latexmk non c'è");
 

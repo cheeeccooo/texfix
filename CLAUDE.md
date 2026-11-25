@@ -307,7 +307,7 @@ in fondo alla colonna di prima, lo spazio che la precede); i segni fuori dall'ar
 la pagina si chiude si prende intestazione e piè di pagina).
 
 **§3.10 Errori e righe.** Gli errori al modello; con errori in una lezione non fatta la barra ha «Risolvi errori» (`Workspace::errorLessons`, `fixAll("", true)`: solo le lezioni con errori). Le righe: prima una formula in display troppo larga spezzata a ogni
-segno di relazione o a un + (`fix::splitDisplay`), poi il paragrafo spezzato a una fine di frase, poi il modello.
+segno di relazione o a un + (`fix::splitDisplay`), poi il paragrafo spezzato a una fine di frase, poi il modello. Un paragrafo è anche una voce d'elenco (`\item …`), un `\paragraph{…}` con il suo testo e il titolo di un riquadro (`\begin{…}[titolo]`, solo se l'avviso comincia lì): prima `fix::paragraph` li prendeva per struttura e «Risolvi tutto» lasciava le loro righe senza provarci; una formula larga che `splitDisplay` non spezza (un `align*`) va al modello com'è.
 
 **§3.11 Riorganizza, §3.12 Lavori, §3.16 Version control.** Fatti. Version control: differenze affiancate (in colonna
 con poco spazio o a richiesta), scelta dei file del commit con la spunta.
