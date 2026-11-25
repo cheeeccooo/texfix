@@ -20,6 +20,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include <QTemporaryDir>
 #include <QTextStream>
 
@@ -98,6 +99,26 @@ int main(int argc, char **argv)
     measure("figure da inserire di tutte le lezioni", [&] {
         for (const Lesson &l : p.lessons())
             figures::pending(p, l.file);
+    });
+    measure("Rivedi figure: didascalia, resa e originale di ogni figura", [&] {
+        QHash<QString, figures::Figure> byId;            // come Workspace::figureItems: i segni di ogni lezione, una volta
+        for (const figures::Figure &f : figures::all(p))
+            byId.insert(f.id, f);
+        static const QRegularExpression sign(R"(% img ([\w-]+))");
+        for (const Lesson &l : p.lessons()) {
+            const QString text = files::read(p.path(l.file));
+            for (auto it = sign.globalMatch(text); it.hasNext();) {
+                const auto found = byId.constFind(it.next().captured(1));
+                if (found == byId.constEnd())
+                    continue;
+                const figures::Figure &f = *found;
+                figures::caption(p, style, f.id, l.file);
+                figures::origin(p, f);
+                figures::rendered(p, f.id, l.file);
+                figures::originalPath(p, f);
+                figures::drawing(p, f.id);
+            }
+        }
     });
     measure("mosse di impaginazione di tutte le lezioni", [&] {
         for (const Lesson &l : p.lessons())

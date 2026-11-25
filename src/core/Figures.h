@@ -69,15 +69,16 @@ int adopt(const Project &project, const Style &style);
 // Le figure delle lezioni ancora senza segno.
 int unadopted(const Project &project, const Style &style);
 // La didascalia della figura nella lezione (il comando dello stile, o \caption), com'è scritta; vuota se non ce l'ha.
-QString caption(const Project &project, const Style &style, const QString &id);
+QString caption(const Project &project, const Style &style, const QString &id, const QString &lesson = {});
 // Il codice della figura nella lezione (fra il \begin con il segno e il suo \end).
-QString code(const Project &project, const QString &id);
+QString code(const Project &project, const QString &id, const QString &lesson = {});
 // Da dove viene: «fonte» (una pagina di una fonte, con il riquadro), «autore» (il codice di un .tex di un altro autore,
 // ridisegnato), vuoto (scritta così).
 QString origin(const Project &project, const Figure &figure);
 // La resa della figura com'è nella lezione, compilata da sola: il PNG se c'è già per questo codice (vuoto se no).
-// `render` la fa (falso se non compila).
-QString rendered(const Project &project, const QString &id);
+// `render` la fa (falso se non compila). Con `lesson` (la lezione in cui sta, se chi chiama la sa già) non la si cerca
+// fra tutte: Rivedi figure le rilegge tutte a ogni decisione.
+QString rendered(const Project &project, const QString &id, const QString &lesson = {});
 bool render(const Project &project, const QString &id);
 // L'originale da mettere accanto: il pezzo della pagina della fonte nel riquadro, o la resa del codice dell'autore.
 // `original` lo fa (dalla pagina della fonte, se la figura viene da lì); `originalPath` dice dov'è (vuoto se non c'è).

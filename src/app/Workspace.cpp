@@ -1487,16 +1487,24 @@ QVariantList Workspace::figureItems() const
         QMutexLocker lock(&m_figureLock);
         drawing = m_figuresDrawing;
     }
+    QHash<QString, figures::Figure> byId;
+    for (const figures::Figure &f : all)
+        byId.insert(f.id, f);
+    static const QRegularExpression sign(R"(% img ([\w-]+))");
     for (const Lesson &lesson : m_project.lessons()) {
         const QString text = files::read(m_project.path(lesson.file));
         QVariantList rows;
         int n = 0;
-        for (const figures::Figure &f : all) {
-            const qsizetype at = text.indexOf("% img " + f.id);
-            if (at < 0)
+        // i segni della lezione, letti una volta e nel loro ordine (non ogni figura del registro cercata in ogni lezione)
+        for (auto it = sign.globalMatch(text); it.hasNext();) {
+            const auto match = it.next();
+            const auto found = byId.constFind(match.captured(1));
+            if (found == byId.constEnd())
                 continue;
+            const figures::Figure &f = *found;
+            const qsizetype at = match.capturedStart();
             // di che cosa si tratta: la didascalia, o ciò che ne ha detto la conversione
-            const QString caption = figures::caption(m_project, m_style, f.id);
+            const QString caption = figures::caption(m_project, m_style, f.id, lesson.file);
             const QString origin = figures::origin(m_project, f);
             QVariantList box, erase;
             for (const double v : f.box)
@@ -1506,7 +1514,7 @@ QVariantList Workspace::figureItems() const
             rows << QVariantMap{{"type", "figure"}, {"id", f.id}, {"lesson", lesson.file}, {"name", QStringLiteral("Figura %1").arg(++n)},
                                 {"description", caption.isEmpty() ? f.description : caption}, {"state", f.state}, {"note", f.note},
                                 {"source", f.source}, {"page", f.page}, {"decision", f.decision}, {"origin", origin},
-                                {"line", int(text.left(at).count('\n')) + 1}, {"render", figures::rendered(m_project, f.id)},
+                                {"line", int(text.left(at).count('\n')) + 1}, {"render", figures::rendered(m_project, f.id, lesson.file)},
                                 {"original", figures::originalPath(m_project, f)}, {"pageImage", origin == "fonte" ? pageImageOf(m_project, f, false) : QString()},
                                 {"hasDrawing", f.state == "disegnata" || !figures::drawing(m_project, f.id).isEmpty()},
                                 {"box", box}, {"erase", erase}, {"drawing", drawing.contains(f.id)}};

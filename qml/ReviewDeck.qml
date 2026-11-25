@@ -140,6 +140,15 @@ Rectangle {
     }
     // in cima, scorrendo in fretta (non un salto): la meta si rilegge a ogni passo, perché l'elemento appena deciso può
     // cambiare altezza mentre si scorre
+    readonly property bool sliding: slideKey !== ""
+    property var afterSlide: []                        // ciò che aspetta la fine dello scorrimento (il lavoro pesante)
+    // `work` subito, o appena lo scorrimento è finito: niente rilettura a metà, che lo farebbe scattare
+    function whenStill(work) {
+        if (slideKey === "")
+            work()
+        else
+            afterSlide = afterSlide.concat([work])
+    }
     property string slideKey: ""
     property real slideFrom: 0
     property real slideT: 0
@@ -169,6 +178,10 @@ Rectangle {
             deck.slideKey = ""
             if (e)
                 deck.anchorOn(e)
+            const waiting = deck.afterSlide
+            deck.afterSlide = []
+            for (const work of waiting)
+                work()
         }
     }
     function reveal(key) {

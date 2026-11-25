@@ -15,7 +15,24 @@ Rectangle {
     signal adoptAsked()                                // ci sono figure senza segno: ProjectView salva le schede e le registra
     color: Theme.window
 
+    // accettare o riaprire: la scheda cambia subito; la scrittura (e la rilettura di albero e figure che ne segue) quando
+    // la vista è ferma, se no lo scorrimento verso la prossima scatta
+    function decide(row, accepted, next) {
+        const id = row.id
+        items = items.map(i => i.type === "figure" && i.id === id ? Object.assign({}, i, { decision: accepted ? "accettata" : "" }) : i)
+        if (next)
+            deck.next(row, "top")
+        deck.whenStill(() => Workspace.acceptFigure(id, accepted))
+    }
+    property bool reloadLater: false
     function reload() {
+        if (deck.sliding) {
+            if (!reloadLater) {
+                reloadLater = true
+                deck.whenStill(() => { reloadLater = false; reload() })
+            }
+            return
+        }
         items = Workspace.figureItems()
         if (Workspace.busy)
             return
@@ -84,12 +101,12 @@ Rectangle {
     Shortcut {
         sequence: "A"
         enabled: root.visible && root.cropping === null && deck.card !== null && !deck.card.drawing
-        onActivated: { const c = deck.card; Workspace.acceptFigure(c.id, true); deck.next(c, "top") }
+        onActivated: root.decide(deck.card, true, true)
     }
     Shortcut {
         sequence: "R"
         enabled: root.visible && root.cropping === null && deck.card !== null && root.accepted(deck.card) && !deck.card.drawing
-        onActivated: { deck.hold(deck.card); Workspace.acceptFigure(deck.card.id, false) }
+        onActivated: { deck.hold(deck.card); root.decide(deck.card, false, false) }
     }
     Shortcut {
         sequence: "C"
@@ -216,9 +233,9 @@ Rectangle {
                 tone: root.accepted(row) ? Theme.accepted : Theme.good
                 chosen: root.accepted(row)
                 filled: true
-                onClicked: { const r = row; Workspace.acceptFigure(r.id, true); deck.next(r, "top") }
+                onClicked: root.decide(row, true, true)
             }
-            TxChoice { visible: root.accepted(row); enabled: !row.drawing; text: "Riapri  (R)"; tone: Theme.idle; onClicked: { deck.hold(row); Workspace.acceptFigure(row.id, false) } }
+            TxChoice { visible: root.accepted(row); enabled: !row.drawing; text: "Riapri  (R)"; tone: Theme.idle; onClicked: { deck.hold(row); root.decide(row, false, false) } }
             // disegno o ritaglio, per una figura che viene da una pagina
             TxSegmented {
                 visible: row.origin === "fonte" && !root.accepted(row)
@@ -257,7 +274,13 @@ Rectangle {
                 enabled: root.canRedo(row)
                 text: row.drawing ? "Rigenerazione in corso…" : "Rigenera"
                 tone: Theme.accent
-                onClicked: { const r = row; Workspace.redoFigure(r.id, "ridisegna", comment.text); comment.text = ""; deck.next(r, "top") }
+                onClicked: {
+                    const r = row, note = comment.text
+                    comment.text = ""
+                    root.items = root.items.map(i => i.type === "figure" && i.id === r.id ? Object.assign({}, i, { drawing: true }) : i)
+                    deck.next(r, "top")
+                    deck.whenStill(() => Workspace.redoFigure(r.id, "ridisegna", note))   // il lavoro parte a vista ferma
+                }
             }
             TxLabel {
                 visible: !root.accepted(row)

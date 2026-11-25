@@ -79,9 +79,14 @@ QString authorFile(const Project &project, const QString &id) { return project.p
 bool span(const QStringList &lines, const QString &id, int *begin, int *end, QString *indent = nullptr)
 {
     static const RE open(R"(^(\s*)\\begin\{([A-Za-z]+\*?)\})");
-    const RE sign(RE::escape(mark(id)) + R"((?![\w-]))");
+    const QString text = mark(id);
     for (int i = 0; i < lines.size(); ++i) {
-        if (!sign.match(lines[i]).hasMatch())
+        // il segno, per nome intero («% img src1-1» non è «% img src1-10»): una ricerca semplice prima, la riga dopo
+        const qsizetype at = lines[i].indexOf(text);
+        if (at < 0)
+            continue;
+        const qsizetype after = at + text.size();
+        if (after < lines[i].size() && (lines[i][after].isLetterOrNumber() || lines[i][after] == '_' || lines[i][after] == '-'))
             continue;
         const auto m = open.match(lines[i]);
         if (!m.hasMatch())
@@ -708,9 +713,9 @@ QByteArray styleStamp(const QFileInfo &file)
     return stamp;
 }
 
-QString keyOf(const Project &project, const QString &id)
+QString keyOf(const Project &project, const QString &id, const QString &lessonFile = {})
 {
-    const QString c = code(project, id);
+    const QString c = code(project, id, lessonFile);
     if (c.trimmed().isEmpty())
         return {};
     QByteArray h = c.toUtf8();
@@ -808,9 +813,9 @@ int adopt(const Project &project, const Style &style)
     return n;
 }
 
-QString code(const Project &project, const QString &id)
+QString code(const Project &project, const QString &id, const QString &known)
 {
-    const QString lesson = lessonOf(project, id);
+    const QString lesson = known.isEmpty() ? lessonOf(project, id) : known;
     if (lesson.isEmpty())
         return {};
     const QStringList lines = files::read(project.path(lesson)).split('\n');
@@ -833,9 +838,9 @@ QString code(const Project &project, const QString &id)
     return inner.join('\n');
 }
 
-QString caption(const Project &project, const Style &style, const QString &id)
+QString caption(const Project &project, const Style &style, const QString &id, const QString &known)
 {
-    const QString lesson = lessonOf(project, id);
+    const QString lesson = known.isEmpty() ? lessonOf(project, id) : known;
     if (lesson.isEmpty())
         return {};
     const QStringList lines = files::read(project.path(lesson)).split('\n');
@@ -880,9 +885,9 @@ QString origin(const Project &project, const Figure &figure)
     return {};
 }
 
-QString rendered(const Project &project, const QString &id)
+QString rendered(const Project &project, const QString &id, const QString &lesson)
 {
-    const QString key = keyOf(project, id);
+    const QString key = keyOf(project, id, lesson);
     if (key.isEmpty())
         return {};
     const QString file = workDir(project, id) + "/resa/resa-" + key + ".png";
