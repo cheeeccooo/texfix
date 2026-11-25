@@ -194,6 +194,10 @@ Item {
     function showSpot(spot) {
         if (split === 2)
             split = 1                                  // il PDF era chiuso: torna accanto
+        if (spot.pdf && spot.pdf !== Workspace.pdf) {  // la riga sta in un altro PDF (la lezione, o il documento): si mostra quello
+            Workspace.showPdf(spot.pdf)
+            return Qt.callLater(() => pdf.show(spot.page, spot.y, spot.height))
+        }
         pdf.show(spot.page, spot.y, spot.height)
     }
     // Il salto dal PDF al sorgente (⌘-clic o doppio clic su un punto).

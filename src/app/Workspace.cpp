@@ -871,18 +871,40 @@ void Workspace::openExternally(const QString &file) const
 
 QVariantMap Workspace::toPdf(const QString &file, int line) const
 {
-    // un PDF più vecchio del file porterebbe alla riga sbagliata
-    if (m_pdf.isEmpty() || QFileInfo(m_pdf).lastModified() < QFileInfo(m_project.path(file)).lastModified())
-        return {{"ok", false}, {"stale", true}};
-    synctex::Spot spot;                                // una riga che non lascia segno (un commento, un comando): una vicina
-    for (const int delta : {0, 1, 2, -1, 3, -2, 4, 5, 6}) {
-        if (line + delta < 1)
+    // il PDF mostrato, poi quello della lezione da sola e quello del documento: il primo che ha la riga. Quello mostrato
+    // può essere di un'altra lezione (compilata da sola): lì la riga non c'è, ma non vuol dire che non lasci segno.
+    // Un PDF più vecchio del file porterebbe alla riga sbagliata: non si guarda.
+    const QDateTime written = QFileInfo(m_project.path(file)).lastModified();
+    const QString own = Compiler::pdfOf(m_project, file), whole = Compiler::pdfOf(m_project, {});
+    QStringList candidates{m_pdf};
+    for (const QString &pdf : {own, whole})
+        if (!candidates.contains(pdf))
+            candidates << pdf;
+    bool stale = true;                                 // nessun PDF aggiornato che contenga il file: va compilato
+    for (const QString &pdf : std::as_const(candidates)) {
+        if (pdf.isEmpty() || !QFileInfo::exists(pdf) || QFileInfo(pdf).lastModified() < written)
             continue;
-        spot = synctex::toPdf(m_project.root(), m_pdf, file, line + delta);
-        if (spot.ok)
-            break;
+        synctex::Spot spot;                            // una riga che non lascia segno (un commento, un comando): una vicina
+        for (const int delta : {0, 1, 2, -1, 3, -2, 4, 5, 6}) {
+            if (line + delta < 1)
+                continue;
+            spot = synctex::toPdf(m_project.root(), pdf, file, line + delta);
+            if (spot.ok)
+                return {{"ok", true}, {"page", spot.page}, {"x", spot.x}, {"y", spot.y}, {"height", spot.height}, {"pdf", pdf}};
+        }
+        if (pdf == own || pdf == whole)                // aggiornato e con il file dentro: la riga davvero non lascia segno
+            stale = false;
     }
-    return {{"ok", spot.ok}, {"page", spot.page}, {"x", spot.x}, {"y", spot.y}, {"height", spot.height}};
+    return {{"ok", false}, {"stale", stale}};
+}
+
+// Mostra un altro PDF del progetto (quello della lezione, o del documento): il salto ve l'ha trovata.
+void Workspace::showPdf(const QString &pdf)
+{
+    if (pdf.isEmpty() || pdf == m_pdf || !QFileInfo::exists(pdf))
+        return;
+    m_pdf = pdf;
+    emit pdfChanged();
 }
 
 QVariantMap Workspace::toSource(int page, qreal x, qreal y) const

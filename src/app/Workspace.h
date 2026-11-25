@@ -196,6 +196,7 @@ public:
     // Il salto sorgente ↔ PDF. toPdf: ok, page (da 1), x, y, height in punti; ok è falso se il PDF mostrato non ha
     // quella riga o è più vecchio del file. toSource: ok, file, line.
     Q_INVOKABLE QVariantMap toPdf(const QString &file, int line) const;
+    Q_INVOKABLE void showPdf(const QString &pdf);
     Q_INVOKABLE QVariantMap toSource(int page, qreal x, qreal y) const;
 
     // Compila una lezione da sola (un altro file: il documento) o tutto il documento.

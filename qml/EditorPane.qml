@@ -260,7 +260,8 @@ Rectangle {
                         function onAdoptAsked() { root.adoptFiguresAsked() }
                         // solo nell'anteprima: il .tex non si apre. La riga del \\begin spesso non lascia segno: la prima che lo lascia
                         function onFigureAsked(file, line) {
-                            for (let l = line; l < line + 60; ++l)
+                            // toPdf prova già le sei righe dopo: si va avanti di sette alla volta
+                            for (let l = line; l < line + 60; l += 7)
                                 if (Workspace.toPdf(file, l).ok)
                                     return root.jumpAsked(file, l)
                             root.jumpAsked(file, line)
