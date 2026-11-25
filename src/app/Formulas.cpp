@@ -3,6 +3,8 @@
 // sarebbero sfocati), il resto con la trasformazione di MicroTeX. Una memoria delle formule lette.
 #include "Formulas.h"
 
+#include "core/Snippets.h"
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
@@ -306,6 +308,21 @@ QString expand(const QString &in, bool display)
             i = j;
         } else if (cmd == "rot" || cmd == "diver" || cmd == "grad" || cmd == "Erf" || cmd == "sgn" || cmd == "tr") {
             out += "\\operatorname{" + (cmd == "diver" ? QStringLiteral("div") : cmd) + "}";
+            i = j;
+        } else if (cmd == "SI" || cmd == "qty" || cmd == "si" || cmd == "unit" || cmd == "num") {
+            // siunitx, che MicroTeX non conosce: il numero e l'unità come li stampa (\SI{10}{\kilo\hertz} → 10 kHz)
+            while (j < in.size() && in[j] == u' ')
+                ++j;
+            if (j < in.size() && in[j] == u'[') {      // le opzioni non cambiano ciò che si legge
+                const qsizetype close = in.indexOf(u']', j);
+                j = close < 0 ? in.size() : close + 1;
+            }
+            if (cmd == "si" || cmd == "unit") {
+                out += tx::snippets::unitLatex(group(j));
+            } else {
+                const QString number = expand(group(j), display);
+                out += cmd == "num" ? number : number + "\\," + tx::snippets::unitLatex(group(j));
+            }
             i = j;
         } else if (cmd == "dfrac" || cmd == "tfrac") {
             out += cmd == "dfrac" ? "\\displaystyle\\frac" : "\\frac";

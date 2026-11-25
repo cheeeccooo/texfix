@@ -124,7 +124,7 @@ const QSet<QString> &mathEnvironments()
 }
 
 // le unità di siunitx in una formula: \kilo\ohm → k\Omega
-QString unitLatex(const QString &unit)
+QString unitsAsLatex(const QString &unit)
 {
     static const QHash<QString, QString> map{
         {"kilo", "k"}, {"mega", "M"}, {"giga", "G"}, {"milli", "m"}, {"micro", "\\mu "}, {"nano", "n"}, {"pico", "p"}, {"centi", "c"},
@@ -445,12 +445,12 @@ struct Tokenizer {
         if (cmd == "SI" || cmd == "qty") {
             bracket();
             const QString number = arg(), unit = arg();
-            push(Token::Math, number + "\\," + unitLatex(unit));
+            push(Token::Math, number + "\\," + unitsAsLatex(unit));
             return;
         }
         if (cmd == "si" || cmd == "unit") {
             bracket();
-            push(Token::Math, unitLatex(arg()));
+            push(Token::Math, unitsAsLatex(arg()));
             return;
         }
         if (cmd == "num") {
@@ -627,5 +627,7 @@ QList<Token> tokens(const QString &text, Kind kind)
         out.removeLast();
     return out;
 }
+
+QString unitLatex(const QString &unit) { return unitsAsLatex(unit); }
 
 }
