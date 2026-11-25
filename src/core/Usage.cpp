@@ -8,6 +8,8 @@
 #include <QJsonDocument>
 #include <QList>
 #include <QMutex>
+#include <QRegularExpression>
+#include <QTimeZone>
 
 namespace tx::usage {
 
@@ -116,8 +118,17 @@ void record(const QJsonObject &line)
         QMutexLocker lock(&g_mutex);
         load();
         if (!windows.isEmpty()) {
-            g_state.hours = windowOf(windows.value("five_hour").toObject());
-            g_state.week = windowOf(windows.value("seven_day").toObject());
+            // `/usage` dice l'azzeramento al minuto, o non lo dice: quello esatto di prima resta, se è lo stesso
+            auto keep = [](Window now, const Window &before) {
+                if (before.resets.isValid() && before.resets > QDateTime::currentDateTime()
+                    && (!now.resets.isValid() || qAbs(now.resets.secsTo(before.resets)) < 120))
+                    now.resets = before.resets;
+                return now;
+            };
+            if (windows.contains("five_hour"))
+                g_state.hours = keep(windowOf(windows.value("five_hour").toObject()), g_state.hours);
+            if (windows.contains("seven_day"))
+                g_state.week = keep(windowOf(windows.value("seven_day").toObject()), g_state.week);
         } else {                                       // un CLI di prima: una finestra sola, quella che conta ora
             Window w = windowOf(info);
             (info.value("rateLimitType").toString() == "seven_day" ? g_state.week : g_state.hours) = w;
@@ -141,6 +152,61 @@ void record(const QJsonObject &line)
     }
     if (callback)
         callback();
+}
+
+namespace {
+// «resets Nov 25 at 4:20am (Europe/Rome)», «resets 4:20am (Europe/Rome)», «resets Nov 30 at 12pm»
+QDateTime resetOf(const QString &rest, const QDateTime &now)
+{
+    static const QRegularExpression at(R"(resets\s+(?:([A-Z][a-z]{2})\w*\s+(\d{1,2})(?:,\s*\d{4})?\s+at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)(?:\s*\(([^)]+)\))?)",
+                                       QRegularExpression::CaseInsensitiveOption);
+    const auto m = at.match(rest);
+    if (!m.hasMatch())
+        return {};
+    static const QStringList months{"jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"};
+    int hour = m.captured(3).toInt() % 12;
+    if (m.captured(5).toLower() == "pm")
+        hour += 12;
+    const QTimeZone zone = m.captured(6).isEmpty() ? QTimeZone::systemTimeZone() : QTimeZone(m.captured(6).toUtf8());
+    const QDateTime here = now.toTimeZone(zone.isValid() ? zone : QTimeZone::systemTimeZone());
+    QDate day = here.date();
+    if (!m.captured(1).isEmpty()) {
+        const int month = int(months.indexOf(m.captured(1).toLower())) + 1;
+        if (month <= 0)
+            return {};
+        day = QDate(here.date().year(), month, m.captured(2).toInt());
+        if (day.isValid() && day < here.date().addDays(-1))      // dicembre che si azzera a gennaio
+            day = day.addYears(1);
+    }
+    QDateTime when(day, QTime(hour, m.captured(4).toInt()), here.timeZone());
+    if (m.captured(1).isEmpty() && when < here)                // solo l'ora: oggi, o domani se è già passata
+        when = when.addDays(1);
+    return when.isValid() ? when.toLocalTime() : QDateTime();
+}
+}
+
+QJsonObject fromReport(const QString &text, const QDateTime &now)
+{
+    QJsonObject windows;
+    for (const QString &line : text.split('\n')) {
+        static const QRegularExpression used(R"((\d{1,3})\s*%\s*used)");
+        const auto m = used.match(line);
+        if (!m.hasMatch())
+            continue;
+        const QString name = line.trimmed().toLower();
+        const char *key = name.startsWith("current session") ? "five_hour"
+                          : name.startsWith("current week (all models)") || name.startsWith("current week:") ? "seven_day" : nullptr;
+        if (!key || windows.contains(QLatin1String(key)))
+            continue;
+        const double fraction = qBound(0, m.captured(1).toInt(), 100) / 100.0;
+        QJsonObject w{{"utilization", fraction}, {"status", fraction >= 1 ? "rejected" : "allowed"}};
+        if (const QDateTime reset = resetOf(line.mid(m.capturedEnd()), now); reset.isValid())
+            w["resetsAt"] = double(reset.toSecsSinceEpoch());
+        windows[QLatin1String(key)] = w;
+    }
+    if (windows.isEmpty())
+        return {};
+    return {{"type", "rate_limit_event"}, {"rate_limit_info", QJsonObject{{"unifiedWindows", windows}}}};
 }
 
 State current()

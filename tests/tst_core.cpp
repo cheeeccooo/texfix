@@ -1576,6 +1576,35 @@ private slots:
         QFile::remove(files::dataDir() + "/stime.json");
     }
 
+    // `/usage` del CLI (senza modello): il suo testo diventa le due finestre, con l'azzeramento nel fuso che dice
+    void usageReport()
+    {
+        const QTimeZone rome("Europe/Rome");
+        const QDateTime now(QDate(2026, 11, 25), QTime(2, 30), rome);
+        const QString text = "You are currently using your subscription to power your Claude Code usage\n\n"
+                             "Current session: 17% used · resets Nov 25 at 4:20am (Europe/Rome)\n"
+                             "Current week (all models): 29% used · resets Nov 30 at 12pm (Europe/Rome)\n"
+                             "Current week (Sonnet only): 3% used · resets Nov 30 at 12pm (Europe/Rome)\n\n"
+                             "Last 24h · 211 requests · 9 sessions\n  91%  Start fresh when you switch tasks · run /clear\n";
+        const QJsonObject windows = usage::fromReport(text, now).value("rate_limit_info").toObject().value("unifiedWindows").toObject();
+        QCOMPARE(windows.value("five_hour").toObject().value("utilization").toDouble(), 0.17);
+        QCOMPARE(windows.value("seven_day").toObject().value("utilization").toDouble(), 0.29);   // tutti i modelli, non solo Sonnet
+        QCOMPARE(QDateTime::fromSecsSinceEpoch(qint64(windows.value("five_hour").toObject().value("resetsAt").toDouble())),
+                 QDateTime(QDate(2026, 11, 25), QTime(4, 20), rome));
+        QCOMPARE(QDateTime::fromSecsSinceEpoch(qint64(windows.value("seven_day").toObject().value("resetsAt").toDouble())),
+                 QDateTime(QDate(2026, 11, 30), QTime(12, 0), rome));
+        // solo l'ora, già passata: domani; a dicembre un azzeramento a gennaio è dell'anno dopo
+        const QJsonObject hourOnly = usage::fromReport("Current session: 100% used · resets 1am (Europe/Rome)", now)
+                                         .value("rate_limit_info").toObject().value("unifiedWindows").toObject().value("five_hour").toObject();
+        QCOMPARE(QDateTime::fromSecsSinceEpoch(qint64(hourOnly.value("resetsAt").toDouble())), QDateTime(QDate(2026, 11, 26), QTime(1, 0), rome));
+        QCOMPARE(hourOnly.value("status").toString(), "rejected");
+        const QJsonObject january = usage::fromReport("Current week (all models): 50% used · resets Jan 2 at 9am (Europe/Rome)",
+                                                      QDateTime(QDate(2026, 12, 30), QTime(10, 0), rome))
+                                        .value("rate_limit_info").toObject().value("unifiedWindows").toObject().value("seven_day").toObject();
+        QCOMPARE(QDateTime::fromSecsSinceEpoch(qint64(january.value("resetsAt").toDouble())).date(), QDate(2027, 1, 2));
+        QVERIFY(usage::fromReport("Unknown command: /usage", now).isEmpty());
+    }
+
     void usageEvents()
     {
         QTemporaryDir dir;

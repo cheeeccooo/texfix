@@ -485,9 +485,9 @@ Item {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        // chi guarda la barra vuole il dato di adesso: se ha più di un minuto lo si chiede
-                        onContainsMouseChanged: if (containsMouse) Workspace.refreshUsage(60)
-                        onClicked: { Workspace.refreshUsage(60); usagePopup.open() }
+                        // chi guarda la barra vuole il dato di adesso: se ha più di mezzo minuto lo si chiede
+                        onContainsMouseChanged: if (containsMouse) Workspace.refreshUsage(30)
+                        onClicked: { Workspace.refreshUsage(30); usagePopup.open() }
                     }
                     ToolTip.visible: usageArea.containsMouse && !usagePopup.visible
                     ToolTip.delay: 400
@@ -500,7 +500,7 @@ Item {
                                 u.runsOut !== undefined ? "Al ritmo di questo lavoro il limite arriva " + u.runsOut + ", prima che si azzeri." : "",
                                 Workspace.capOn ? "Tetto dei lavori: " + Workspace.capPercent + "%." : "",
                                 "Un clic: velocità e tetto dei lavori.",
-                                u.ago < 1 ? "Detto dall'ultima chiamata, adesso." : "Detto dall'ultima chiamata, " + (u.ago === 1 ? "un minuto" : u.ago < 60 ? u.ago + " minuti" : "più di un'ora") + " fa."]
+                                u.ago < 1 ? "Aggiornato adesso." : "Aggiornato " + (u.ago === 1 ? "un minuto" : u.ago < 60 ? u.ago + " minuti" : "più di un'ora") + " fa."]
                                .filter(s => s !== "").join("\n")
                     }
                 }

@@ -55,30 +55,34 @@ QString program()
 
 bool Model::checkUsage()
 {
+    // `/usage` lo fa il CLI da sé, senza modello (costo 0): il suo testo dice le due finestre
     QProcess process;
     tools::ownGroup(process);
     process.setProcessEnvironment(tools::environment());
     process.setWorkingDirectory(QDir::tempPath());
-    tools::start(process, program(), {"-p", "--output-format", "stream-json", "--verbose", "--model", "haiku", "--no-session-persistence",
-                                      "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands"});
+    tools::start(process, program(), {"-p", "/usage", "--output-format", "stream-json", "--verbose", "--no-session-persistence",
+                                      "--tools", "", "--setting-sources", "", "--strict-mcp-config"});
     if (!process.waitForStarted(10000))
         return false;
-    process.write("ok\n");
     process.closeWriteChannel();
     if (!process.waitForFinished(60000)) {
         tools::stopGroup(process.processId());
         process.waitForFinished(3000);
         return false;
     }
-    bool told = false;
     for (const QByteArray &line : process.readAllStandardOutput().split('\n')) {
         const QJsonObject o = QJsonDocument::fromJson(line).object();
-        if (o.value("type").toString() == "rate_limit_event") {
-            usage::record(o);
-            told = true;
-        }
+        if (o.value("type").toString() != "result")
+            continue;
+        if (o.value("total_cost_usd").toDouble() > 0)   // un CLI che non lo conosce l'ha mandato al modello: non si rifà
+            s_noReport = true;
+        const QJsonObject event = usage::fromReport(o.value("result").toString());
+        if (event.isEmpty())
+            return false;
+        usage::record(event);
+        return true;
     }
-    return told;
+    return false;
 }
 
 void JobControl::stop()

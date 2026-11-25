@@ -9,7 +9,7 @@
 // {"type":"rate_limit_event","rate_limit_info":{…,"unifiedWindows":{"five_hour":{utilization,resetsAt,status},
 // "seven_day":{…}}}}. Model, Worker e la chat passano qui ogni riga; si tiene l'ultimo stato (anche fra un avvio e
 // l'altro, fra i dati del programma: utilizzo.json) e, della finestra di cinque ore, i campioni recenti, per dire a che
-// ritmo sale. Niente chiamate in più: si sa ciò che le chiamate fatte hanno detto.
+// ritmo sale. Ciò che si usa fuori da Texfix lo dice `/usage` (Model::checkUsage), senza modello.
 namespace tx::usage {
 
 struct Window {
@@ -30,6 +30,10 @@ struct State {
 
 // Una riga dell'uscita del CLI: se è un rate_limit_event, aggiorna lo stato. Sicura fra i thread.
 void record(const QJsonObject &line);
+// Il testo di `/usage` del CLI (che risponde senza modello: «Current session: 17% used · resets Nov 25 at 4:20am
+// (Europe/Rome)», «Current week (all models): 29% used · resets Nov 30 at 12pm (Europe/Rome)») come una riga
+// rate_limit_event da dare a record; vuota se non vi si legge niente. `now` per l'anno e per un'ora senza giorno.
+QJsonObject fromReport(const QString &text, const QDateTime &now = QDateTime::currentDateTime());
 State current();
 // A che ritmo sale la finestra di cinque ore dai campioni presi da `since` in poi: quando arriverebbe al 100%.
 // Non valido se i campioni sono troppo pochi o troppo vicini, o se non sale.

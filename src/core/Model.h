@@ -1,4 +1,5 @@
 #pragma once
+#include <atomic>
 #include "core/Job.h"
 
 #include <QJsonValue>
@@ -50,10 +51,11 @@ public:
     static bool limit(const QString &text, QDateTime *until = nullptr);
     // Quando, per chi legge: «alle 14:30», «domani alle 02:21», «il 21/11 alle 09:00».
     static QString when(const QDateTime &at);
-    // L'utilizzo di Claude adesso: una chiamata minima (Haiku, senza strumenti, meno di un millesimo di dollaro) solo per
-    // leggere ciò che il CLI dice delle finestre (usage::record). Le finestre sono di tutto l'account: ciò che si usa fuori
-    // da Texfix (un'altra chat, Claude Code) Texfix lo vede solo così. Vero se il CLI ha risposto.
+    // L'utilizzo di Claude adesso, con `/usage` del CLI: risponde senza modello e senza costo (usage::fromReport). Le
+    // finestre sono di tutto l'account: ciò che si usa fuori da Texfix (un'altra chat, Claude Code) Texfix lo vede così.
+    // Vero se il CLI l'ha detto. Se un CLI non lo conosce e lo manda al modello (costa), non lo si chiede più.
     static bool checkUsage();
+    static bool reportUnknown() { return s_noReport; }
     // La connessione. offline: un messaggio di rete che manca («Connection error», «ENOTFOUND»…); online: api.anthropic.com
     // risponde (curl, al più 8 s; TEXFIX_RETE=assente|presente lo decide nelle prove). awaitOnline: aspetta che torni,
     // guardando ogni 15 s, al più maxMs; false se non torna, se il lavoro si ferma per un altro motivo o senza un lavoro.
@@ -64,6 +66,7 @@ public:
     static bool awaitOnline(JobControl *control, qint64 maxMs = OFFLINE_WAIT);
 
 private:
+    static inline std::atomic<bool> s_noReport{false};
     QString m_quality, m_directory;
     JobControl *m_control;
     mutable QMutex m_mutex;

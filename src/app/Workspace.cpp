@@ -76,7 +76,7 @@ Workspace::Workspace()
     m_usageTick.setInterval(30000);
     connect(&m_usageTick, &QTimer::timeout, this, &Workspace::usageChanged);
     connect(&m_usageTick, &QTimer::timeout, this, &Workspace::nextLater);   // ciò che aspettava il limite
-    connect(&m_usageTick, &QTimer::timeout, this, [this] { refreshUsage(10 * 60); });   // l'utilizzo fuori da Texfix
+    connect(&m_usageTick, &QTimer::timeout, this, [this] { refreshUsage(3 * 60); });   // l'utilizzo fuori da Texfix
     m_usageTick.start();
     connect(this, &Workspace::busyChanged, this, [this] {   // da quando si lavora: il ritmo si misura da lì
         const bool working = jobRunning() || m_agentRunning;
@@ -2855,11 +2855,11 @@ void Workspace::nextLater()
 }
 
 // L'utilizzo si legge dalle chiamate di Texfix; ciò che si usa fuori (un'altra chat, Claude Code) lo si vede solo
-// chiedendo: se l'ultimo dato ha più di `maxAge` secondi, una chiamata minima in un thread. Solo con la finestra in
-// primo piano (nessuno guarda la barra, niente chiamate) e mai con un finto modello (le prove contano le chiamate).
+// chiedendo: se l'ultimo dato ha più di `maxAge` secondi, `/usage` del CLI in un thread (senza modello, non costa).
+// Solo con la finestra in primo piano (nessuno guarda la barra) e mai con un finto modello (le prove contano le chiamate).
 void Workspace::refreshUsage(int maxAge)
 {
-    if (m_usageAsking || !qEnvironmentVariableIsEmpty("TEXFIX_CLAUDE"))
+    if (m_usageAsking || !qEnvironmentVariableIsEmpty("TEXFIX_CLAUDE") || tx::Model::reportUnknown())
         return;
     if (maxAge > 60 && QGuiApplication::applicationState() != Qt::ApplicationActive)
         return;
