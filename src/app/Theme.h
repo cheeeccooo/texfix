@@ -29,6 +29,7 @@ private:
     TX_COLOR(hover)
     TX_COLOR(selected)
     TX_COLOR(good)
+    TX_COLOR(accepted)                              // ciò che è stato accettato: un verde pieno, diverso da quello della scelta
     TX_COLOR(warn)
     TX_COLOR(bad)
     TX_COLOR(idle)
@@ -52,7 +53,7 @@ private:
 
 public:
     struct Colors {
-        QColor window, panel, surface, border, text, textMuted, textFaint, accent, onAccent, hover, selected, good, warn,
+        QColor window, panel, surface, border, text, textMuted, textFaint, accent, onAccent, hover, selected, good, accepted, warn,
             bad, idle, currentLine, selection, pdfBackdrop, synCommand, synEnvironment, synMath, synComment, synBrace;
     };
 

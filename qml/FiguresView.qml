@@ -54,8 +54,8 @@ Rectangle {
         emptyText: "Il progetto non ha figure."
         goLabel: "Vai alla figura"
         isOpen: row => !root.accepted(row)
-        badgeOf: row => row.drawing ? { text: "la rigenero…", color: Theme.accent }
-                        : root.accepted(row) ? { text: "accettata", color: Theme.good } : { text: "da rivedere", color: Theme.warn }
+        badgeOf: row => row.drawing ? { text: "rigenerazione in corso", color: Theme.accent }
+                        : root.accepted(row) ? { text: "accettata", color: Theme.accepted } : { text: "da rivedere", color: Theme.warn }
         nameOf: row => row.name + " · " + root.stateText(row)
         hintOf: row => row.description || ""
         onGoAsked: row => root.figureAsked(row.lesson, row.line)
@@ -83,17 +83,18 @@ Rectangle {
     // ── i tasti: A accetta, R riapre, G rigenera, C modifica il ritaglio
     Shortcut {
         sequence: "A"
-        enabled: root.visible && root.cropping === null && deck.card !== null
+        enabled: root.visible && root.cropping === null && deck.card !== null && !deck.card.drawing
         onActivated: { const c = deck.card; Workspace.acceptFigure(c.id, true); deck.next(c, "top") }
     }
     Shortcut {
         sequence: "R"
-        enabled: root.visible && root.cropping === null && deck.card !== null && root.accepted(deck.card)
+        enabled: root.visible && root.cropping === null && deck.card !== null && root.accepted(deck.card) && !deck.card.drawing
         onActivated: { deck.hold(deck.card); Workspace.acceptFigure(deck.card.id, false) }
     }
     Shortcut {
         sequence: "C"
         enabled: root.visible && root.cropping === null && deck.card !== null && (deck.card.pageImage || "") !== "" && root.canRedo(deck.card)
+                 && !root.accepted(deck.card)
         onActivated: root.startCrop(deck.card)
     }
 
@@ -157,10 +158,18 @@ Rectangle {
         ColumnLayout {
             property var row: ({})
             spacing: Theme.gap
-            TxRendered { visible: (row.description || "") !== ""; text: row.description || ""; textColor: Theme.textMuted; zoom: 0.62 }
+            TxLabel {
+                visible: row.drawing === true
+                Layout.fillWidth: true
+                text: "Rigenerazione in corso: la figura nuova compare qui appena è pronta."
+                color: Theme.accent
+                font.weight: Font.Medium
+            }
+            TxRendered { opacity: row.drawing ? 0.35 : 1; visible: (row.description || "") !== ""; text: row.description || ""; textColor: Theme.textMuted; zoom: 0.62 }
             TxLabel { visible: !row.description; text: "Senza didascalia."; color: Theme.textFaint }
             GridLayout {                               // affiancate; una sotto l'altra se lo spazio è poco
                 Layout.fillWidth: true
+                opacity: row.drawing ? 0.35 : 1             // si sta rifacendo: quella che si vede non è più lei
                 columns: width > 700 ? 2 : 1
                 columnSpacing: 2 * Theme.gap
                 rowSpacing: Theme.gap
@@ -202,15 +211,17 @@ Rectangle {
             property var row: ({})
             spacing: Theme.gap
             TxChoice {
-                text: "Accetta  (A)"
-                tone: Theme.good
+                enabled: !row.drawing
+                text: root.accepted(row) ? "Accettata" : "Accetta  (A)"
+                tone: root.accepted(row) ? Theme.accepted : Theme.good
                 chosen: root.accepted(row)
+                filled: true
                 onClicked: { const r = row; Workspace.acceptFigure(r.id, true); deck.next(r, "top") }
             }
-            TxChoice { visible: root.accepted(row); text: "Riapri  (R)"; tone: Theme.idle; onClicked: { deck.hold(row); Workspace.acceptFigure(row.id, false) } }
+            TxChoice { visible: root.accepted(row); enabled: !row.drawing; text: "Riapri  (R)"; tone: Theme.idle; onClicked: { deck.hold(row); Workspace.acceptFigure(row.id, false) } }
             // disegno o ritaglio, per una figura che viene da una pagina
             TxSegmented {
-                visible: row.origin === "fonte"
+                visible: row.origin === "fonte" && !root.accepted(row)
                 Layout.fillWidth: true
                 choices: [{ value: "disegnata", label: "Disegno" }, { value: "ritagliata", label: "Ritaglio dalla fonte" }]
                 value: row.state || ""
@@ -225,26 +236,31 @@ Rectangle {
                 }
             }
             TxChoice {
-                visible: row.origin === "fonte"
+                visible: row.origin === "fonte" && !root.accepted(row)
                 enabled: root.canRedo(row) && (row.pageImage || "") !== ""
                 text: "Modifica il ritaglio  (C)"
                 tone: Theme.warn
                 onClicked: root.startCrop(row)
             }
-            Item { implicitHeight: Theme.gap / 2 }
+            // accettata: niente da cambiare, se non riaprendola
+            Item { visible: !root.accepted(row); implicitHeight: Theme.gap / 2 }
             TxTextArea {
                 id: comment
+                visible: !root.accepted(row)
+                enabled: !row.drawing
                 Layout.fillWidth: true
                 implicitHeight: 3 * Theme.rowHeight
                 placeholder: "Che cosa cambiare rigenerandola (facoltativo)"
             }
             TxChoice {
+                visible: !root.accepted(row)
                 enabled: root.canRedo(row)
-                text: row.drawing ? "La rigenero…" : "Rigenera"
+                text: row.drawing ? "Rigenerazione in corso…" : "Rigenera"
                 tone: Theme.accent
                 onClicked: { const r = row; Workspace.redoFigure(r.id, "ridisegna", comment.text); comment.text = ""; deck.next(r, "top") }
             }
             TxLabel {
+                visible: !root.accepted(row)
                 Layout.fillWidth: true
                 text: row.origin === "" ? "Il disegnatore la rifà guardando com'è ora e la didascalia, con il commento se c'è."
                                         : "Il disegnatore la rifà dall'originale, con il commento se c'è."

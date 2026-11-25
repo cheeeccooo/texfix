@@ -91,6 +91,8 @@ Rectangle {
         if (!g)
             return back()
         entryModel.clear()                             // un'altra lezione: si parte dall'inizio
+        slide.stop()
+        slideKey = ""
         lesson = name
         lessonTitle = g.row.title || ""
         const first = g.cards.find(c => isOpen(c)) || g.cards[0]
@@ -98,7 +100,7 @@ Rectangle {
         list.contentY = 0
         anchor = { key: "", offset: 0 }
     }
-    function back() { lesson = ""; focusKey = ""; entryModel.clear() }
+    function back() { slide.stop(); slideKey = ""; lesson = ""; focusKey = ""; entryModel.clear() }
     function stepLesson(by) {
         const at = groups.findIndex(g => g.row.lesson === lesson)
         if (at >= 0 && at + by >= 0 && at + by < groups.length)
@@ -136,10 +138,38 @@ Rectangle {
         }
         return null
     }
+    // in cima, scorrendo in fretta (non un salto): la meta si rilegge a ogni passo, perché l'elemento appena deciso può
+    // cambiare altezza mentre si scorre
+    property string slideKey: ""
+    property real slideFrom: 0
+    property real slideT: 0
     function toTop(key) {
-        const entry = entryOf(key)
-        if (entry)
-            scrollTo(entryColumn.y + entry.y - Theme.gap)
+        if (!entryOf(key))
+            return
+        slide.stop()
+        slideKey = key
+        slideFrom = list.contentY
+        slide.restart()
+    }
+    onSlideTChanged: {
+        const e = slideKey !== "" ? entryOf(slideKey) : null
+        if (e)
+            scrollTo(slideFrom + (entryColumn.y + e.y - Theme.gap - slideFrom) * slideT)
+    }
+    NumberAnimation {
+        id: slide
+        target: deck
+        property: "slideT"
+        from: 0
+        to: 1
+        duration: 320
+        easing.type: Easing.InOutCubic
+        onFinished: {
+            const e = deck.entryOf(deck.slideKey)
+            deck.slideKey = ""
+            if (e)
+                deck.anchorOn(e)
+        }
     }
     function reveal(key) {
         const entry = entryOf(key)
@@ -190,6 +220,8 @@ Rectangle {
             anchorOn(e)
     }
     function keepAnchor() {
+        if (slideKey !== "")                           // mentre scorre verso la meta, è lei a decidere
+            return
         if (anchor.key === "" || list.contentY <= 0 && anchor.offset <= 0)
             return
         const e = entryOf(anchor.key)

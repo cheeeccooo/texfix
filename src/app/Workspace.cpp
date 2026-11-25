@@ -1550,6 +1550,7 @@ void Workspace::redoFigure(const QString &id, const QString &how, const QString 
         m_figuresCost = 0;
     }
     startFigureJob();
+    emit treeChanged();                                // Rivedi figure: questa è in rigenerazione
 }
 
 // «Ridisegno le figure»: prende dalla coda finché ce n'è, al più tante insieme quante chiamate permette la velocità dei

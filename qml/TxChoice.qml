@@ -9,13 +9,14 @@ Rectangle {
     property string text
     property color tone: Theme.surface
     property bool chosen: false
+    property bool filled: false                        // scelta e piena: il colore intero, la scritta chiara (ciò che è accettato)
     default property alias content: inside.data
     signal clicked()
     Layout.fillWidth: true
     implicitHeight: Math.max(Theme.rowHeight + 8, inside.childrenRect.height + 14)
     radius: Theme.radius
     opacity: enabled ? 1 : 0.35
-    color: Qt.rgba(tone.r, tone.g, tone.b, area.pressed ? 0.45 : area.containsMouse ? 0.34 : chosen ? 0.4 : 0.22)
+    color: chosen && filled ? tone : Qt.rgba(tone.r, tone.g, tone.b, area.pressed ? 0.45 : area.containsMouse ? 0.34 : chosen ? 0.4 : 0.22)
     border.width: chosen ? 2 : 1
     border.color: tone
     TxLabel {
@@ -24,6 +25,8 @@ Rectangle {
         width: parent.width - 2 * Theme.gap
         horizontalAlignment: Text.AlignHCenter
         text: (choice.chosen ? "✓ " : "") + choice.text
+        color: choice.chosen && choice.filled ? Theme.onAccent : Theme.text
+        font.weight: choice.chosen && choice.filled ? Font.DemiBold : Font.Normal
     }
     Item {
         id: inside
@@ -33,5 +36,5 @@ Rectangle {
         anchors.margins: Theme.gap
         height: childrenRect.height
     }
-    MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: choice.clicked() }
+    MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; enabled: choice.enabled; cursorShape: Qt.PointingHandCursor; onClicked: choice.clicked() }
 }
