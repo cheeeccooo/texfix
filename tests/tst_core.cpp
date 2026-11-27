@@ -925,6 +925,9 @@ private slots:
         QVERIFY(at);
         // la stessa pagina, ma la formula chiude la frase e dopo ne comincia un'altra: non è il suo commento, resta dov'è
         QVERIFY(!found("Vale la relazione\n\\[\n    a = b .\n\\]\nQui $a$ e $b$" + comment, "Una formula restava in fondo", at, at));
+        // anche se dopo il punto c'è solo l'etichetta (prima si guardava la riga del \label e il punto non si vedeva)
+        QVERIFY(!found("Vale la relazione\n\\begin{align*}\n    a = b .\n    \\label{eq:x}\n\\end{align*}\nQui $a$ e $b$" + comment,
+                       "Una formula restava in fondo", at - 2, at + 2));
         // e se la frase nuova comincia in fondo e continua di là, è lei che passa oltre: l'a capo va proprio prima di lei,
         // senza rientro, e la formula resta dov'era (prima si portava dietro anche la formula)
         QVERIFY(found("Vale la relazione\n\\[\n    a = b .\n\\]\nQui $a$ e $b$" + comment.chopped(1) + comment + comment, "Una frase nuova cominciava"));

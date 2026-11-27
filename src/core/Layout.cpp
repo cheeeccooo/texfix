@@ -1035,8 +1035,9 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
                     {   // la formula chiude la frase e dopo ne comincia un'altra: non è il suo commento. Se la frase nuova
                         // comincia in fondo alla colonna e continua nella dopo, è lei che passa oltre: un a capo proprio
                         // prima, e la formula resta dov'è
-                        int k = i - 1;
-                        while (k > 0 && lines[k].trimmed().isEmpty())
+                        int k = i - 1;                 // l'ultima riga della formula: non una riga vuota, né solo un \label
+                        static const QRegularExpression bare(R"(^\s*((\\label\{[^}]*\}|\\nonumber|\\notag)\s*)*(%.*)?$)");
+                        while (k > 0 && bare.match(lines[k]).hasMatch())
                             --k;
                         static const QRegularExpression stop(R"(\.\s*(\\\\)?\s*$)"), sentence(R"(^(\\(textbf|emph|textit)\{)?\p{Lu})", QRegularExpression::UseUnicodePropertiesOption);
                         if (stop.match(uncommented(lines[k]).toString()).hasMatch() && sentence.match(next).hasMatch()) {
