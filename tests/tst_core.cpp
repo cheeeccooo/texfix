@@ -929,6 +929,12 @@ private slots:
         // senza rientro, e la formula resta dov'era (prima si portava dietro anche la formula)
         QVERIFY(found("Vale la relazione\n\\[\n    a = b .\n\\]\nQui $a$ e $b$" + comment.chopped(1) + comment + comment, "Una frase nuova cominciava"));
         QVERIFY(files::read(p.path("src/src1.tex")).contains("    a = b .\n\\]\n\\par\\newpage\\noindent % impaginazione\nQui $a$"));
+        // una formula di più righe introdotta da un paragrafo lungo: portarla oltre con lui lascerebbe troppo vuoto, si
+        // spezza prima della sua ultima riga, che passa oltre con il commento
+        const QString intro = QString("Un paragrafo lungo che introduce la formula e occupa molte righe della pagina. ").repeated(18);
+        QVERIFY(found(intro + "Vale\n\\begin{align*}\n    a &= b \\\\\n    &= c \\\\\n    &= d\n\\end{align*}\ndove $a$ e $b$" + comment,
+                      "Una formula restava in fondo", 0, 40));
+        QVERIFY(files::read(p.path("src/src1.tex")).contains("    a &= b \\\\\n    \\displaybreak % impaginazione\n    &= c \\\\\n"));
         QVERIFY(found("\\begin{itemize}\n\\item Prima voce.\n\\item Seconda voce.\n\\item Terza voce.\n\\item Quarta voce.\n\\end{itemize}\nFine.\n",
                       "Un elenco lasciava"));
     }
