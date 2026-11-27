@@ -16,6 +16,7 @@ Rectangle {
     signal tabClosed(string file)
     signal manualAsked(string lesson, string block, int line, string what)
     signal paginateAsked(string lesson)
+    signal repaginateAsked(string lesson)
     signal adoptFiguresAsked()
 
     // Che cosa si apre in una scheda: text, pdf, image; il resto (vuoto) lo apre un altro programma.
@@ -257,6 +258,7 @@ Rectangle {
                         function onChatAsked() { root.chatAsked() }
                         function onManualAsked(lesson, block, line, what) { root.manualAsked(lesson, block, line, what) }
                         function onPaginateAsked(lesson) { root.paginateAsked(lesson) }
+                        function onRepaginateAsked(lesson) { root.repaginateAsked(lesson) }
                         function onAdoptAsked() { root.adoptFiguresAsked() }
                         // solo nell'anteprima: il .tex non si apre. La riga del \\begin spesso non lascia segno: la prima che lo lascia
                         function onFigureAsked(file, line) {

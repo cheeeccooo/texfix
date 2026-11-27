@@ -255,6 +255,9 @@ public:
     Q_INVOKABLE void paginate();
     // Rimpagina una lezione cambiata dopo l'ultima impaginazione, dal punto cambiato in giù.
     Q_INVOKABLE void paginateLesson(const QString &file);
+    // Rifà da capo l'impaginazione di una lezione: toglie tutte le sue mosse, anche quelle decise, e la rimpagina. Un
+    // lavoro, un passo della cronologia (⌘Z rimette le mosse com'erano).
+    Q_INVOKABLE void repaginateLesson(const QString &file);
     // Rifà le pagine in piccolo del «dopo» fatte da un'altra lezione (Rivedi impaginazione lo chiede quando niente lavora).
     Q_INVOKABLE void refreshShots();
     Q_INVOKABLE QVariantList layoutItems() const;

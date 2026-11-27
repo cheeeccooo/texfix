@@ -362,6 +362,8 @@ Item {
                 editor.showShots()
             } else if (name === "elimina-impaginazioni") {
                 Workspace.resetLayout()
+            } else if (name === "rifai-impaginazione") {  // tutte le mosse di una lezione, da capo
+                Workspace.repaginateLesson(argument)
             } else if (name === "mossa") {                // decide la mossa attuale della prima lezione che ne ha una
                 const now = Workspace.layoutItems().find(i => i.type === "move" && i.role === "attuale")
                 if (now)
@@ -659,6 +661,7 @@ Item {
                 onNewVersionAsked: used => root.newVersionAsked(used)
                 onCompileAsked: file => { root.openFile(file); root.compileFile() }
                 onRenameAsked: file => root.renameAsked(file)
+                onRepaginateAsked: file => { editor.saveAll(); Workspace.repaginateLesson(file) }
             }
             }
             SplitView {
@@ -685,6 +688,7 @@ Item {
                         onManualAsked: (lesson, block, line, what) => root.startManual(lesson, block, line, what)
                         // «Impagina di nuovo»: prima si salvano le schede, perché la lezione si misura com'è
                         onPaginateAsked: lesson => { editor.saveAll(); Workspace.paginateLesson(lesson) }
+                        onRepaginateAsked: lesson => { editor.saveAll(); Workspace.repaginateLesson(lesson) }
                         // Rivedi figure: le figure scritte fuori entrano nel registro (il segno va nelle lezioni: prima si salva)
                         onAdoptFiguresAsked: { if (!root.manual && !Workspace.busy) { editor.saveAll(); Workspace.adoptFigures() } }
                         // chiudere la lezione dall'editor è lasciare la modifica a mano

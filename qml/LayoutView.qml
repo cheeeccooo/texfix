@@ -12,6 +12,7 @@ Rectangle {
     signal lineAsked(string file, int line)
     signal manualAsked(string lesson, string block, int line, string what)
     signal paginateAsked(string lesson)                // «Impagina di nuovo»: lo fa ProjectView, salvate le schede
+    signal repaginateAsked(string lesson)              // «Rifai l'impaginazione»: tutte le mosse della lezione da capo
 
     property var items: []
     property int current: -1                           // la scheda aperta (fra le mosse); -1: la panoramica
@@ -23,7 +24,7 @@ Rectangle {
         let n = 0
         for (const item of items) {
             if (item.type === "lesson")
-                out.push({ lesson: item.lesson, title: item.title, todo: false, fresh: false, cards: [] })
+                out.push({ lesson: item.lesson, title: item.title, done: item.done === true, todo: false, fresh: false, cards: [] })
             else if (item.type === "todo") {
                 out[out.length - 1].todo = true
                 out[out.length - 1].fresh = item.fresh
@@ -220,6 +221,22 @@ Rectangle {
                                 hint: "Rimpagina la lezione dal punto cambiato in giù: ciò che sta sopra resta deciso"
                                 enabled: !Workspace.busy
                                 onClicked: root.paginateAsked(lessonGroup.modelData.lesson)
+                            }
+                            TxButton {
+                                id: redo
+                                visible: !lessonGroup.modelData.fresh && !lessonGroup.modelData.done
+                                property bool armed: false     // chiede conferma: un secondo clic
+                                text: armed ? "Sì, rifalla da capo" : "Rifai l'impaginazione"
+                                primary: armed
+                                hint: "Toglie tutte le mosse di questa lezione, anche quelle decise, e la impagina da capo. ⌘Z lo annulla."
+                                enabled: !Workspace.busy
+                                onClicked: {
+                                    if (!armed)
+                                        return armed = true
+                                    armed = false
+                                    root.repaginateAsked(lessonGroup.modelData.lesson)
+                                }
+                                Timer { interval: 5000; running: redo.armed; onTriggered: redo.armed = false }
                             }
                             TxButton {
                                 visible: lessonGroup.canRest

@@ -1901,6 +1901,22 @@ void Workspace::paginateLesson(const QString &file)
     paginateLessons({file}, QStringLiteral("Impagino %1").arg(QFileInfo(file).fileName()));
 }
 
+void Workspace::repaginateLesson(const QString &file)
+{
+    if (!hasProject() || !QFileInfo::exists(m_project.path(file)))
+        return;
+    if (busy())
+        return say(QStringLiteral("C'è già un lavoro in corso."));
+    if (m_settings.isDone(file))
+        return say(QStringLiteral("La lezione è segnata come fatta: non la tocco."));
+    checkpoint(QStringLiteral("Modifiche a mano"));
+    layout::reset(m_project, file);
+    checkpoint(QStringLiteral("Impaginazione tolta: %1").arg(QFileInfo(file).fileName()));   // ⌘Z rimette le mosse com'erano
+    refreshTree();                                     // la revisione non mostra più le mosse tolte (e le loro pagine)
+    emit filesChanged();
+    paginateLessons({file}, QStringLiteral("Rifaccio l'impaginazione di %1").arg(QFileInfo(file).fileName()));
+}
+
 // Le pagine in piccolo del «dopo» sono sempre quelle della lezione com'è: se è cambiata (a mano, con la cronologia) si
 // rifanno, compilando la lezione una volta. La lezione non si tocca. Una volta per testo: se non compila non si ritenta
 // finché non cambia ancora.
@@ -2010,7 +2026,7 @@ QVariantList Workspace::layoutItems() const
         const bool todo = !m_settings.isDone(lesson.file) && m_states.value(lesson.file) == "good" && layout::needed(m_project, lesson.file);
         if (moves.isEmpty() && !todo)
             continue;
-        out << QVariantMap{{"type", "lesson"}, {"lesson", lesson.file},
+        out << QVariantMap{{"type", "lesson"}, {"lesson", lesson.file}, {"done", m_settings.isDone(lesson.file)},
                            {"title", lesson.number > 0 ? QStringLiteral("Lezione %1 · %2").arg(lesson.number).arg(lesson.title) : lesson.title}};
         if (todo)
             out << QVariantMap{{"type", "todo"}, {"lesson", lesson.file}, {"fresh", !layout::known(m_project, lesson.file)}};
