@@ -215,28 +215,27 @@ Rectangle {
                                 color: lessonGroup.pending > 0 ? Theme.warn : Theme.textFaint
                                 font.pixelSize: Theme.smallSize
                             }
+                            // una porta sola per rimpaginare: dal punto cambiato (se la lezione è cambiata) o tutta da capo
                             TxButton {
-                                visible: lessonGroup.modelData.todo && !lessonGroup.modelData.fresh
-                                text: "Impagina di nuovo"
-                                hint: "Rimpagina la lezione dal punto cambiato in giù: ciò che sta sopra resta deciso"
-                                enabled: !Workspace.busy
-                                onClicked: root.paginateAsked(lessonGroup.modelData.lesson)
-                            }
-                            TxButton {
-                                id: redo
+                                id: againButton
                                 visible: !lessonGroup.modelData.fresh && !lessonGroup.modelData.done
-                                property bool armed: false     // chiede conferma: un secondo clic
-                                text: armed ? "Sì, rifalla da capo" : "Rifai l'impaginazione"
-                                primary: armed
-                                hint: "Toglie tutte le mosse di questa lezione, anche quelle decise, e la impagina da capo. ⌘Z lo annulla."
+                                text: "Impagina di nuovo…"
+                                hint: "Rimpagina questa lezione: dal punto cambiato in giù, o tutta da capo"
                                 enabled: !Workspace.busy
-                                onClicked: {
-                                    if (!armed)
-                                        return armed = true
-                                    armed = false
-                                    root.repaginateAsked(lessonGroup.modelData.lesson)
+                                onClicked: again.popup(againButton, againButton.width - again.implicitWidth, againButton.height + 4)   // sotto il tasto
+                                Menu {
+                                    id: again
+                                    MenuItem {
+                                        text: "Dal punto cambiato in giù (le mosse sopra restano decise)"
+                                        visible: lessonGroup.modelData.todo
+                                        height: visible ? implicitHeight : 0
+                                        onTriggered: root.paginateAsked(lessonGroup.modelData.lesson)
+                                    }
+                                    MenuItem {
+                                        text: "Tutta da capo, anche le mosse decise (⌘Z le rimette)"
+                                        onTriggered: root.repaginateAsked(lessonGroup.modelData.lesson)
+                                    }
                                 }
-                                Timer { interval: 5000; running: redo.armed; onTriggered: redo.armed = false }
                             }
                             TxButton {
                                 visible: lessonGroup.canRest
@@ -249,7 +248,7 @@ Rectangle {
                         TxLabel {
                             visible: lessonGroup.modelData.todo
                             width: parent.width
-                            text: lessonGroup.modelData.fresh ? "Non ancora impaginata: «Impagina ciò che è nuovo»." : "Cambiata."
+                            text: lessonGroup.modelData.fresh ? "Non ancora impaginata: «Impagina ciò che è nuovo»." : "Cambiata dall'ultima impaginazione."
                             color: Theme.warn
                         }
                         Flow {

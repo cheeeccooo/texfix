@@ -271,7 +271,7 @@ la × rimette anche la lezione e le sue mosse com'erano prima della modifica (`W
 Se una decisione cambia la lezione le mosse non decise che seguono si tolgono e si ricalcolano (`layout::dropAfter`, poi
 `layout::lesson`). Ciò che il programma non risolve (un a capo non basta, più lungo di una colonna, un grande vuoto) è
 «segnalata», senza una riga sua: è da rivedere come le altre, con Accetta, a mano o all'agente, e senza «Lascia com'era». «Elimina le impaginazioni» (`layout::reset`, con
-conferma) toglie tutte le mosse dalle lezioni non fatte per farle rifare. «Rifai l'impaginazione» (nell'intestazione della lezione in Rivedi impaginazione, con conferma, e nel menu della lezione nell'albero: `Workspace::repaginateLesson`) toglie tutte le mosse di una lezione, anche quelle decise, e la rimpagina da capo in un lavoro; ⌘Z le rimette. Rivedi impaginazione prende tutta la finestra: i
+conferma) toglie tutte le mosse dalle lezioni non fatte per farle rifare. Ogni lezione ha un tasto solo per rimpaginarla, «Impagina di nuovo…», con un menu: «Dal punto cambiato in giù» (se la lezione è cambiata: `paginateLesson`) e «Tutta da capo, anche le mosse decise» (`Workspace::repaginateLesson`: toglie tutte le mosse e la rimpagina in un lavoro; ⌘Z le rimette; anche nel menu della lezione nell'albero). Rivedi impaginazione prende tutta la finestra: i
 pannelli si chiudono e tornano com'erano quando la si lascia (`ProjectView.syncReview`). È fatta come nella vecchia Texfix
 (`qml/LayoutView.qml`): la panoramica, lezione per lezione, con una scheda piccola per mossa (stato, nome del blocco, una
 pagina) e «Accetta le restanti»; un clic apre la scheda, con le pagine «Com'era» e «Com'è venuta» a sinistra e a destra le
