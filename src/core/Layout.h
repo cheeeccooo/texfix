@@ -17,6 +17,7 @@ namespace tx::layout {
 
 constexpr double HOLE_OK = 0.25;           // il vuoto che un a capo pagina può lasciare da solo, in frazioni di pagina
 constexpr double NEAR_END = 0.13;         // un titolo che comincia così vicino alla fine passa oltre con il suo testo
+constexpr double ENLARGE_AT_MOST = 0.07;  // ciò che finisce così in alto nella pagina dopo (tre righe) la pagina si allunga per prenderlo
 constexpr const char *SIGN = "\\newpage % impaginazione";
 
 struct Move {
