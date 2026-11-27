@@ -720,58 +720,6 @@ bool breakBefore(const Project &project, const Style &style, const QString &file
     move->after = after;
     return true;
 }
-
-// Una formula di più righe (align, gather) fra `begin` e `end` (le righe del \begin e dell'\end, da 0) si spezza prima
-// della sua ultima riga: `\displaybreak` su una riga a sé all'inizio della penultima, e l'ultima passa oltre. Le righe
-// della formula sono le `\\` al suo primo livello (non quelle di un `split` o di un `cases` dentro). Resta se il vuoto che
-// lascia è piccolo e, ricompilata, `holds` dice che il problema non c'è più.
-bool breakDisplay(const Project &project, const QString &file, int begin, int end, JobControl *control,
-                  const std::function<bool(const Geometry &, const std::function<int(int)> &)> &holds, const Style &style, Move *move)
-{
-    const QString path = project.path(file), before = files::read(path);
-    QStringList lines = before.split('\n');
-    static const QRegularExpression rowEnd(R"(\\\\\s*(\[[^\]]*\])?\s*$)");
-    QList<int> rows;                                   // le righe (da 0) che chiudono una riga della formula
-    int depth = 0;
-    for (int k = begin + 1; k < end && k < lines.size(); ++k) {
-        const QString code = uncommented(lines[k]).toString();
-        if (code.contains(QLatin1String("\\displaybreak")))
-            return false;                              // già spezzata
-        depth += int(code.count(QLatin1String("\\begin{")) - code.count(QLatin1String("\\end{")));
-        if (depth == 0 && rowEnd.match(code).hasMatch())
-            rows << k;
-    }
-    if (rows.isEmpty())
-        return false;
-    const int index = rows.size() >= 2 ? rows[rows.size() - 2] + 1 : begin + 1;   // dove comincia la penultima riga
-    const Geometry g = geometryOf(project, style, file);
-    const Where tail = whereEnds(project, g, file, rows.last() + 1);
-    const double hole = tail.ok ? 1 - tail.bottom : 1;
-    if (hole > HOLE_OK)
-        return false;
-    static const QRegularExpression lead(R"(^\s*)");
-    const QString sign = lead.match(lines[index]).captured(0) + QStringLiteral("\\displaybreak % impaginazione");
-    const int wideBefore = wideLines(project, file);
-    lines.insert(index, sign);
-    files::write(path, lines.join('\n'));
-    bool good = false;
-    try {
-        if (!Compiler::compileSync(project, file, control).hasErrors())
-            good = wideLines(project, file) <= wideBefore
-                   && holds(geometryOf(project, style, file), [&](int old) { return old > index ? old + 1 : old; });
-    } catch (...) {
-        files::write(path, before);
-        throw;
-    }
-    if (!good) {
-        files::write(path, before);
-        return false;
-    }
-    move->hole = hole;
-    move->sign = sign;
-    move->after = lines[index - 1];
-    return true;
-}
 }
 
 namespace {
@@ -1047,10 +995,8 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
             };
             bool again = false;                        // una mossa ha cambiato le righe: si rimisura da capo
             // prova la mossa (un a capo prima del paragrafo di `target`, o proprio prima di quella riga); se non regge segnala
-            // `other`, se c'è, è la seconda mossa da provare quando l'a capo non regge (con il suo `otherDone`)
             auto settle = [&](int line, int target, bool exact, const QString &done, const QString &flagged,
-                              const std::function<bool(const Geometry &, const std::function<int(int)> &)> &holds,
-                              const std::function<bool(Move *)> &other = {}, const QString &otherDone = {}) {
+                              const std::function<bool(const Geometry &, const std::function<int(int)> &)> &holds) {
                 const blocks::Block *block = nullptr;
                 for (const blocks::Block &b : parsed)
                     if (line >= b.line && line <= b.endLine)
@@ -1061,10 +1007,8 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
                 settled << block->id;
                 ++result.found;
                 Move move{file, block->id, {}, 0, "fatta", 0};
-                bool second = false;
-                if (breakBefore(project, style, file, *block, target, exact, control, holds, &move)
-                    || (second = other && other(&move))) {
-                    move.what = (second ? otherDone : done).arg(qRound(move.hole * 100));
+                if (breakBefore(project, style, file, *block, target, exact, control, holds, &move)) {
+                    move.what = done.arg(qRound(move.hole * 100));
                     snap(project, style, file, block->id, "dopo");
                     move.same = sameShots(project, file, block->id);
                     fresh << move;
@@ -1118,14 +1062,6 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
                         }
                     }
                     const Where comment = whereStarts(project, g, file, i + 2);
-                    // una formula di più righe (align, gather) si può anche spezzare: l'ultima riga passa oltre con il commento
-                    int begin = -1;
-                    if (const QString env = displayEnd.match(lines[i]).captured(2); env == "align" || env == "gather") {
-                        const QString open = QStringLiteral("\\begin") + displayEnd.match(lines[i]).captured(0).trimmed().mid(4);   // «\\begin{align*}»
-                        for (int k = i - 1; k >= 0 && k >= i - 60 && begin < 0; --k)
-                            if (uncommented(lines[k]).toString().trimmed().startsWith(open))
-                                begin = k;
-                    }
                     if (formula.ok && comment.ok && comment.slot > formula.slot)
                         settle(i + 1, i + 1, false,
                                QStringLiteral("Una formula restava in fondo alla %1, separata dalla frase che la commenta: ora passa alla %1 dopo con il paragrafo che la introduce (vuoto lasciato: %2%).").arg(side),
@@ -1136,19 +1072,7 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
                                        f = whereEnds(project, after, file, now(k));
                                    const Where c = whereStarts(project, after, file, now(i + 2));
                                    return f.ok && c.ok && f.slot == c.slot;
-                               },
-                               begin < 0 ? std::function<bool(Move *)>() : [&, i, begin](Move *move) {
-                                   return breakDisplay(project, file, begin, i, control,
-                                                       [&, i](const Geometry &after, const std::function<int(int)> &now) {
-                                                           Where f;
-                                                           for (int k = i; k >= i - 3 && k >= 1 && !f.ok; --k)
-                                                               f = whereEnds(project, after, file, now(k));
-                                                           const Where c = whereStarts(project, after, file, now(i + 2));
-                                                           const Where s = whereStarts(project, after, file, now(begin + 2));
-                                                           return f.ok && c.ok && s.ok && f.slot == c.slot && s.slot < c.slot;
-                                                       }, style, move);
-                               },
-                               QStringLiteral("Una formula restava in fondo alla %1, separata dalla frase che la commenta: ora si spezza prima della sua ultima riga, che passa alla %1 dopo con il commento (vuoto lasciato: %2%).").arg(side));
+                               });
                 } else if (listBegin.match(lines[i]).hasMatch()) {
                     QList<int> places, items;           // dove cade ogni voce del primo livello, e la sua riga (da 1)
                     int depth = 0, j = i;
