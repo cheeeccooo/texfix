@@ -772,43 +772,6 @@ bool breakDisplay(const Project &project, const QString &file, int begin, int en
     move->after = lines[index - 1];
     return true;
 }
-
-// Lo spazio: la colonna (o la pagina) si allunga di una, due o tre righe perché ci stia ciò che ne usciva di poco.
-// `\enlargethispage` va prima della riga `at` (da 0), anche a metà di un paragrafo: vale per la colonna in cui cade; un
-// blocco di testo può cominciare una pagina prima. Su due colonne, nella colonna di destra allunga solo lei. Resta se,
-// ricompilata, `holds` dice che il problema non c'è più e niente esce dalla colonna.
-bool enlarge(const Project &project, const Style &style, const QString &file, int at, JobControl *control,
-             const std::function<bool(const Geometry &, const std::function<int(int)> &)> &holds, Move *move)
-{
-    const QString path = project.path(file), before = files::read(path);
-    const int wideBefore = wideLines(project, file);
-    for (int n = 1; n <= 3; ++n) {
-        QStringList lines = before.split('\n');
-        const int index = at;
-        const QString sign = (n == 1 ? QStringLiteral("\\enlargethispage{\\baselineskip}") : QStringLiteral("\\enlargethispage{%1\\baselineskip}").arg(n))
-                             + QStringLiteral(" % impaginazione");
-        lines.insert(index, sign);
-        files::write(path, lines.join('\n'));
-        bool good = false;
-        try {
-            if (!Compiler::compileSync(project, file, control).hasErrors())
-                good = wideLines(project, file) <= wideBefore
-                       && holds(geometryOf(project, style, file), [&](int old) { return old > index ? old + 1 : old; });
-        } catch (...) {
-            files::write(path, before);
-            throw;
-        }
-        if (good) {
-            move->hole = 0;
-            move->sign = sign;
-            move->after = lines[index - 1];
-            return true;
-        }
-    }
-    files::write(path, before);
-    Compiler::compileSync(project, file, control);    // chi misura dopo trova il PDF com'era
-    return false;
-}
 }
 
 namespace {
@@ -918,7 +881,7 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
                 for (int line = block->endLine - 1; line >= block->line && !tail.ok; --line)
                     tail = whereIs(project, g, file, line);
             }
-            if (block && tail.ok && tail.bottom <= ENLARGE_AT_MOST) {
+            if (block && tail.ok && tail.bottom <= 0.07) {
                 const QString sign = QStringLiteral("\\enlargethispage{3\\baselineskip} % impaginazione");
                 lines.insert(groupStart(lines, *block), sign);
                 files::write(path, lines.join('\n'));
@@ -1084,11 +1047,10 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
             };
             bool again = false;                        // una mossa ha cambiato le righe: si rimisura da capo
             // prova la mossa (un a capo prima del paragrafo di `target`, o proprio prima di quella riga); se non regge segnala
-            // `first` e `then`, se ci sono, sono altre mosse (con il loro testo) da provare prima dell'a capo e dopo, se non regge
-            using Other = std::pair<std::function<bool(const blocks::Block &, Move *)>, QString>;
+            // `other`, se c'è, è la seconda mossa da provare quando l'a capo non regge (con il suo `otherDone`)
             auto settle = [&](int line, int target, bool exact, const QString &done, const QString &flagged,
                               const std::function<bool(const Geometry &, const std::function<int(int)> &)> &holds,
-                              const QList<Other> &first = {}, const QList<Other> &then = {}) {
+                              const std::function<bool(Move *)> &other = {}, const QString &otherDone = {}) {
                 const blocks::Block *block = nullptr;
                 for (const blocks::Block &b : parsed)
                     if (line >= b.line && line <= b.endLine)
@@ -1099,17 +1061,10 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
                 settled << block->id;
                 ++result.found;
                 Move move{file, block->id, {}, 0, "fatta", 0};
-                QString said;                          // il testo della mossa che ha retto
-                for (const Other &o : first)
-                    if (said.isEmpty() && o.first(*block, &move))
-                        said = o.second;
-                if (said.isEmpty() && breakBefore(project, style, file, *block, target, exact, control, holds, &move))
-                    said = done;
-                for (const Other &o : then)
-                    if (said.isEmpty() && o.first(*block, &move))
-                        said = o.second;
-                if (!said.isEmpty()) {
-                    move.what = said.contains(QLatin1String("%2")) ? said.arg(qRound(move.hole * 100)) : said;
+                bool second = false;
+                if (breakBefore(project, style, file, *block, target, exact, control, holds, &move)
+                    || (second = other && other(&move))) {
+                    move.what = (second ? otherDone : done).arg(qRound(move.hole * 100));
                     snap(project, style, file, block->id, "dopo");
                     move.same = sameShots(project, file, block->id);
                     fresh << move;
@@ -1136,9 +1091,8 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
                     {   // la formula chiude la frase e dopo ne comincia un'altra: non è il suo commento. Se la frase nuova
                         // comincia in fondo alla colonna e continua nella dopo, è lei che passa oltre: un a capo proprio
                         // prima, e la formula resta dov'è
-                        int k = i - 1;                 // l'ultima riga della formula: non una riga vuota, né solo un \label
-                        static const QRegularExpression bare(R"(^\s*((\\label\{[^}]*\}|\\nonumber|\\notag)\s*)*(%.*)?$)");
-                        while (k > 0 && bare.match(lines[k]).hasMatch())
+                        int k = i - 1;
+                        while (k > 0 && lines[k].trimmed().isEmpty())
                             --k;
                         static const QRegularExpression stop(R"(\.\s*(\\\\)?\s*$)"), sentence(R"(^(\\(textbf|emph|textit)\{)?\p{Lu})", QRegularExpression::UseUnicodePropertiesOption);
                         if (stop.match(uncommented(lines[k]).toString()).hasMatch() && sentence.match(next).hasMatch()) {
@@ -1172,40 +1126,6 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
                             if (uncommented(lines[k]).toString().trimmed().startsWith(open))
                                 begin = k;
                     }
-                    // il paragrafo del commento finisce di poco nella colonna dopo: la colonna si allunga e lo prende tutto
-                    int last = i + 1;                  // l'ultima riga (da 0) del paragrafo del commento
-                    static const QRegularExpression ends(R"(^\s*(%|\\\[|\\begin\{|\\end\{|\\(sub)*section|\\paragraph)|^\s*$)");
-                    while (last + 1 < lines.size() && !ends.match(lines[last + 1]).hasMatch())
-                        ++last;
-                    const Where tail = whereEnds(project, g, file, last + 1);
-                    static const QRegularExpression displayBegin(R"(^\s*(\\\[|\\begin\{(align|equation|gather|multline)\*?\}))");
-                    int opens = i - 1;                 // la riga (da 0) che apre la formula
-                    while (opens > 0 && !displayBegin.match(lines[opens]).hasMatch())
-                        --opens;
-                    QList<Other> first;
-                    if (tail.ok && comment.ok && tail.slot == comment.slot && tail.bottom <= ENLARGE_AT_MOST && opens > 0
-                        && !lines[opens - 1].trimmed().isEmpty())
-                        first << Other{[&, i, last, opens](const blocks::Block &, Move *move) {
-                                           return enlarge(project, style, file, opens, control,
-                                                          [&, i, last](const Geometry &after, const std::function<int(int)> &now) {
-                                                              // la riga in più sta sotto l'area del testo, dove le misure non
-                                                              // guardano: basta che niente del commento sia nella colonna dopo,
-                                                              // e che lì cominci ciò che lo segue
-                                                              Where f;
-                                                              for (int k = i; k >= i - 3 && k >= 1 && !f.ok; --k)
-                                                                  f = whereEnds(project, after, file, now(k));
-                                                              if (!f.ok)
-                                                                  return false;
-                                                              for (int k = i + 2; k <= last + 1; ++k)
-                                                                  if (const Where w = whereEnds(project, after, file, now(k)); w.ok && w.slot != f.slot)
-                                                                      return false;
-                                                              Where n;
-                                                              for (int k = last + 2; k <= last + 6 && k <= lines.size() && !n.ok; ++k)
-                                                                  n = whereStarts(project, after, file, now(k));
-                                                              return n.ok && n.slot > f.slot;
-                                                          }, move);
-                                       },
-                                       QStringLiteral("Una formula restava in fondo alla %1, separata dalla frase che la commenta: la %1 si allunga di quel poco, e la frase ora sta con lei.").arg(side)};
                     if (formula.ok && comment.ok && comment.slot > formula.slot)
                         settle(i + 1, i + 1, false,
                                QStringLiteral("Una formula restava in fondo alla %1, separata dalla frase che la commenta: ora passa alla %1 dopo con il paragrafo che la introduce (vuoto lasciato: %2%).").arg(side),
@@ -1217,8 +1137,7 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
                                    const Where c = whereStarts(project, after, file, now(i + 2));
                                    return f.ok && c.ok && f.slot == c.slot;
                                },
-                               first,
-                               begin < 0 ? QList<Other>() : QList<Other>{Other{[&, i, begin](const blocks::Block &, Move *move) {
+                               begin < 0 ? std::function<bool(Move *)>() : [&, i, begin](Move *move) {
                                    return breakDisplay(project, file, begin, i, control,
                                                        [&, i](const Geometry &after, const std::function<int(int)> &now) {
                                                            Where f;
@@ -1229,7 +1148,7 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
                                                            return f.ok && c.ok && s.ok && f.slot == c.slot && s.slot < c.slot;
                                                        }, style, move);
                                },
-                               QStringLiteral("Una formula restava in fondo alla %1, separata dalla frase che la commenta: ora si spezza prima della sua ultima riga, che passa alla %1 dopo con il commento (vuoto lasciato: %2%).").arg(side)}});
+                               QStringLiteral("Una formula restava in fondo alla %1, separata dalla frase che la commenta: ora si spezza prima della sua ultima riga, che passa alla %1 dopo con il commento (vuoto lasciato: %2%).").arg(side));
                 } else if (listBegin.match(lines[i]).hasMatch()) {
                     QList<int> places, items;           // dove cade ogni voce del primo livello, e la sua riga (da 1)
                     int depth = 0, j = i;
@@ -1395,7 +1314,7 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
                     at = k;
             if (at < 0)
                 continue;
-            const bool above = m.sign.trimmed().startsWith("\\newpage") || (m.sign.trimmed().startsWith("\\enlargethispage") && m.after.isEmpty());
+            const bool above = m.sign.trimmed().startsWith("\\newpage") || m.sign.trimmed().startsWith("\\enlargethispage");
             int end = at + 1;
             while (end < lines.size() && !marker.match(lines[end]).hasMatch())
                 ++end;
@@ -1483,9 +1402,7 @@ QString decide(const Project &project, const QString &file, const QString &block
             return QStringLiteral("Il blocco non è più nella lezione.");
         // la riga di questa mossa, se c'è: un a capo sopra il blocco (prima dei titoli che lo aprono), o uno spezzamento dentro
         const QString written = move.value("segno").toString(QString::fromUtf8(SIGN));
-        // un allungamento della pagina sta sopra il blocco, o prima di una formula (allora si sa la riga dopo cui sta)
-        const bool above = written.trimmed().startsWith("\\newpage")
-                           || (written.trimmed().startsWith("\\enlargethispage") && move.value("dopo").toString().isEmpty());
+        const bool above = written.trimmed().startsWith("\\newpage") || written.trimmed().startsWith("\\enlargethispage");
         const bool wraps = written.contains("\\scalebox");          // la misura di una figura: una riga apre, una chiude
         int end = at + 1;                              // dove finisce il blocco: al marcatore dopo
         while (end < lines.size() && !marker.match(lines[end]).hasMatch())

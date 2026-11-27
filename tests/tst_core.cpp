@@ -925,9 +925,6 @@ private slots:
         QVERIFY(at);
         // la stessa pagina, ma la formula chiude la frase e dopo ne comincia un'altra: non è il suo commento, resta dov'è
         QVERIFY(!found("Vale la relazione\n\\[\n    a = b .\n\\]\nQui $a$ e $b$" + comment, "Una formula restava in fondo", at, at));
-        // anche se dopo il punto c'è solo l'etichetta (prima si guardava la riga del \label e il punto non si vedeva)
-        QVERIFY(!found("Vale la relazione\n\\begin{align*}\n    a = b .\n    \\label{eq:x}\n\\end{align*}\nQui $a$ e $b$" + comment,
-                       "Una formula restava in fondo", at - 2, at + 2));
         // e se la frase nuova comincia in fondo e continua di là, è lei che passa oltre: l'a capo va proprio prima di lei,
         // senza rientro, e la formula resta dov'era (prima si portava dietro anche la formula)
         QVERIFY(found("Vale la relazione\n\\[\n    a = b .\n\\]\nQui $a$ e $b$" + comment.chopped(1) + comment + comment, "Una frase nuova cominciava"));
@@ -935,12 +932,9 @@ private slots:
         // una formula di più righe introdotta da un paragrafo lungo: portarla oltre con lui lascerebbe troppo vuoto, si
         // spezza prima della sua ultima riga, che passa oltre con il commento
         const QString intro = QString("Un paragrafo lungo che introduce la formula e occupa molte righe della pagina. ").repeated(18);
-        const QString rows = "Vale\n\\begin{align*}\n    a &= b \\\\\n    &= c \\\\\n    &= d\n\\end{align*}\ndove $a$ e $b$";
-        QVERIFY(found(intro + rows + comment.chopped(1) + comment + comment, "Una formula restava in fondo", 0, 40));
+        QVERIFY(found(intro + "Vale\n\\begin{align*}\n    a &= b \\\\\n    &= c \\\\\n    &= d\n\\end{align*}\ndove $a$ e $b$" + comment,
+                      "Una formula restava in fondo", 0, 40));
         QVERIFY(files::read(p.path("src/src1.tex")).contains("    a &= b \\\\\n    \\displaybreak % impaginazione\n    &= c \\\\\n"));
-        // se il commento finisce con poche righe di là, la pagina si allunga di quel poco e la formula resta intera con lui
-        QVERIFY(found(intro + rows + " sono quelli di prima.\n\nPoi un paragrafo nuovo.\n", "Una formula restava in fondo", 0, 40));
-        QVERIFY(files::read(p.path("src/src1.tex")).contains("\\enlargethispage{\\baselineskip} % impaginazione\n"));
         QVERIFY(found("\\begin{itemize}\n\\item Prima voce.\n\\item Seconda voce.\n\\item Terza voce.\n\\item Quarta voce.\n\\end{itemize}\nFine.\n",
                       "Un elenco lasciava"));
     }
