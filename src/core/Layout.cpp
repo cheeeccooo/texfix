@@ -174,6 +174,20 @@ Where whereEnds(const Project &project, const Geometry &g, const QString &lesson
     }
     return best;
 }
+// Dove comincia ciò che una riga lascia nel PDF: il suo segno più indietro. Una riga del sorgente che va su due colonne
+// SyncTeX non la elenca per forza dall'inizio: whereIs può dire la colonna dopo.
+Where whereStarts(const Project &project, const Geometry &g, const QString &lesson, int line)
+{
+    Where best;
+    for (const synctex::Spot &s : synctex::allToPdf(project.root(), g.pdf, lesson, line)) {
+        if (s.y < g.textTop - 2 || s.y + s.height > g.textTop + g.textHeight + 2)
+            continue;
+        const Where w{true, g.twoColumns ? s.page * 2 + (s.x > g.pageWidth / 2 ? 1 : 0) : s.page, qBound(0.0, (s.y + s.height - g.textTop) / g.textHeight, 1.0)};
+        if (!best.ok || w.slot < best.slot || (w.slot == best.slot && w.bottom < best.bottom))
+            best = w;
+    }
+    return best;
+}
 // Il segno più alto che le righe di un'unità lasciano nel PDF: per ciò che non si spezza è l'unità stessa (il disegno, il
 // riquadro), dovunque siano finiti gli spazi che la precedono.
 synctex::Spot tallest(const Project &project, const Geometry &g, const QString &lesson, int line, int lastLine)
@@ -628,6 +642,13 @@ bool breakBefore(const Project &project, const Style &style, const QString &file
         return false;
     int at = line;                                     // la riga (da 1) prima della quale va l'a capo
     bool above = false, mid = false;
+    if (exact) {                                       // subito dopo una formula il paragrafo continua: niente rientro
+        static const QRegularExpression displayEnd(R"(^\s*(\\\]|\\end\{(align|equation|gather|multline)\*?\}))");
+        int k = at - 1;
+        while (k > 1 && lines[k - 1].trimmed().isEmpty())
+            --k;
+        mid = k >= 1 && displayEnd.match(lines[k - 1]).hasMatch();
+    }
     if (!exact) {
         // il paragrafo comincia dopo una riga vuota, o dopo la formula di prima: lì la frase che introduce questa è già
         // un capoverso a sé nel PDF, anche se nel sorgente il paragrafo continua
@@ -1008,18 +1029,39 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
                     const QString next = lines[i + 1].trimmed();
                     if (next.isEmpty() || next.startsWith('%') || next.startsWith("\\begin") || next.startsWith("\\end") || next.startsWith("\\["))
                         continue;                      // dopo la formula comincia altro: non è il suo commento
-                    {   // la formula chiude la frase e dopo ne comincia un'altra: anche questo non è il suo commento
+                    Where formula;
+                    for (int k = i; k >= i - 3 && k >= 1 && !formula.ok; --k)
+                        formula = whereEnds(project, g, file, k);
+                    {   // la formula chiude la frase e dopo ne comincia un'altra: non è il suo commento. Se la frase nuova
+                        // comincia in fondo alla colonna e continua nella dopo, è lei che passa oltre: un a capo proprio
+                        // prima, e la formula resta dov'è
                         int k = i - 1;
                         while (k > 0 && lines[k].trimmed().isEmpty())
                             --k;
                         static const QRegularExpression stop(R"(\.\s*(\\\\)?\s*$)"), sentence(R"(^(\\(textbf|emph|textit)\{)?\p{Lu})", QRegularExpression::UseUnicodePropertiesOption);
-                        if (stop.match(uncommented(lines[k]).toString()).hasMatch() && sentence.match(next).hasMatch())
+                        if (stop.match(uncommented(lines[k]).toString()).hasMatch() && sentence.match(next).hasMatch()) {
+                            int last = i + 1;          // l'ultima riga (da 0) del paragrafo della frase nuova
+                            static const QRegularExpression ends(R"(^\s*(%|\\\[|\\begin\{|\\end\{|\\(sub)*section|\\paragraph)|^\s*$)");
+                            while (last + 1 < lines.size() && !ends.match(lines[last + 1]).hasMatch())
+                                ++last;
+                            const Where start = whereStarts(project, g, file, i + 2), end = whereEnds(project, g, file, last + 1);
+                            const QString kind = [&] { for (const blocks::Block &b : parsed) if (i + 2 >= b.line && i + 2 <= b.endLine) return b.kind; return QString(); }();
+                            if (kind == "testo" && formula.ok && start.ok && end.ok && start.slot == formula.slot && end.slot > formula.slot
+                                && 1 - formula.bottom <= HOLE_OK)
+                                settle(i + 2, i + 2, true,
+                                       QStringLiteral("Una frase nuova cominciava in fondo alla %1, subito dopo una formula: ora comincia nella %1 dopo, e la formula resta dov'era (vuoto lasciato: %2%).").arg(side),
+                                       QStringLiteral("Una frase nuova comincia in fondo alla %1, subito dopo una formula, e continua nella dopo. Un a capo prima di lei non regge: si può lasciare com'è, sistemare a mano o affidare all'agente.").arg(side),
+                                       [&, i](const Geometry &after, const std::function<int(int)> &now) {
+                                           Where f;
+                                           for (int k = i; k >= i - 3 && k >= 1 && !f.ok; --k)
+                                               f = whereEnds(project, after, file, now(k));
+                                           const Where c = whereStarts(project, after, file, now(i + 2));
+                                           return f.ok && c.ok && c.slot > f.slot;
+                                       });
                             continue;
+                        }
                     }
-                    Where formula;
-                    for (int k = i; k >= i - 3 && k >= 1 && !formula.ok; --k)
-                        formula = whereEnds(project, g, file, k);
-                    const Where comment = whereIs(project, g, file, i + 2);
+                    const Where comment = whereStarts(project, g, file, i + 2);
                     if (formula.ok && comment.ok && comment.slot > formula.slot)
                         settle(i + 1, i + 1, false,
                                QStringLiteral("Una formula restava in fondo alla %1, separata dalla frase che la commenta: ora passa alla %1 dopo con il paragrafo che la introduce (vuoto lasciato: %2%).").arg(side),
@@ -1028,7 +1070,7 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
                                    Where f;
                                    for (int k = i; k >= i - 3 && k >= 1 && !f.ok; --k)
                                        f = whereEnds(project, after, file, now(k));
-                                   const Where c = whereIs(project, after, file, now(i + 2));
+                                   const Where c = whereStarts(project, after, file, now(i + 2));
                                    return f.ok && c.ok && f.slot == c.slot;
                                });
                 } else if (listBegin.match(lines[i]).hasMatch()) {

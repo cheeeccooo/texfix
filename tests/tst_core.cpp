@@ -925,6 +925,10 @@ private slots:
         QVERIFY(at);
         // la stessa pagina, ma la formula chiude la frase e dopo ne comincia un'altra: non è il suo commento, resta dov'è
         QVERIFY(!found("Vale la relazione\n\\[\n    a = b .\n\\]\nQui $a$ e $b$" + comment, "Una formula restava in fondo", at, at));
+        // e se la frase nuova comincia in fondo e continua di là, è lei che passa oltre: l'a capo va proprio prima di lei,
+        // senza rientro, e la formula resta dov'era (prima si portava dietro anche la formula)
+        QVERIFY(found("Vale la relazione\n\\[\n    a = b .\n\\]\nQui $a$ e $b$" + comment.chopped(1) + comment + comment, "Una frase nuova cominciava"));
+        QVERIFY(files::read(p.path("src/src1.tex")).contains("    a = b .\n\\]\n\\par\\newpage\\noindent % impaginazione\nQui $a$"));
         QVERIFY(found("\\begin{itemize}\n\\item Prima voce.\n\\item Seconda voce.\n\\item Terza voce.\n\\item Quarta voce.\n\\end{itemize}\nFine.\n",
                       "Un elenco lasciava"));
     }
