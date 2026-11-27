@@ -808,6 +808,27 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
             ++result.done;
             return true;
         };
+        // più lungo di una colonna, e cominciava in fondo: comincia a colonna nuova, come un'unità intera (spezzato, in fondo
+        // resterebbero il titolo e poco più), e si spezza dove finisce quella
+        auto freshColumn = [&] {
+            const QString start = files::read(path);
+            QStringList lines = start.split('\n');
+            for (const blocks::Block &block : blocks::parse(start, unitsOf(style)))
+                if (block.id == problem->block) {
+                    lines.insert(groupStart(lines, block), QString::fromUtf8(SIGN));
+                    break;
+                }
+            files::write(path, lines.join('\n'));
+            fresh << Move{file, problem->block,
+                          QStringLiteral("%1 è più lungo di %3 e cominciava in fondo: ora comincia %4 (vuoto lasciato: %2%).")
+                              .arg(name).arg(percent).arg(style.twoColumns() ? QStringLiteral("una colonna") : QStringLiteral("una pagina"), fresh1),
+                          hole, "fatta", 0};
+            ++result.done;
+        };
+        if (problem->lastPage - problem->firstPage > 1 && problem->top >= 0.02 && hole <= HOLE_OK) {
+            freshColumn();
+            continue;
+        }
         if (problem->lastPage - problem->firstPage > 1 || problem->top < 0.02) {       // più alto di una colonna: si spezza comunque
             if (!inside())
                 fresh << Move{file, problem->block, QStringLiteral("%1 è più lungo di %2: resta spezzato.").arg(name, style.twoColumns() ? QStringLiteral("una colonna") : QStringLiteral("una pagina")), hole, "segnalata", 0};
@@ -878,6 +899,10 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
             ++result.done;
         } else {
             files::write(path, before);
+            if (!whole && hole <= HOLE_OK) {          // più lungo di una colonna, e cominciava in fondo
+                freshColumn();
+                continue;
+            }
             if (inside())
                 continue;
             fresh << Move{file, problem->block,

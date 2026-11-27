@@ -2666,6 +2666,46 @@ private slots:
         QVERIFY2(moves.first().what.contains("già fra due paragrafi"), qPrintable(moves.first().what));
     }
 
+    // Un riquadro più lungo di una colonna che comincia in fondo va tutto a colonna nuova: spezzato alla cucitura lasciava
+    // in fondo il titolo e un paragrafo.
+    void layoutLongBoxStartsFresh()
+    {
+        if (!hasLatexmk())
+            QSKIP("latexmk non c'è");
+        QTemporaryDir dir;
+        const QString root = dir.filePath("prova");
+        QCOMPARE(Project::create(root), QString());
+        const Project p(root);
+        QCOMPARE(styleswitch::importFromLibrary(p, "styles").error, QString());
+        QCOMPARE(styleswitch::apply(p, "styles").error, QString());
+        const Style style = styleswitch::current(p);
+        QString main = files::read(p.path("main.tex"));
+        files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/src1.tex}\n\\end{document}"));
+        bool seen = false;
+        for (int filler = 30; filler <= 60 && !seen; ++filler) {
+            QString tex = "\\section{S}\n\\lezione{1}{}\n\n";
+            for (int i = 0; i < filler; ++i)
+                tex += QStringLiteral("Riga %1 di testo della lezione, lunga quanto basta per andare a capo nella colonna stretta.\n\n").arg(i + 1);
+            tex += "\\begin{theorembox}[Lungo]\n";
+            for (int i = 0; i < 16; ++i)
+                tex += QStringLiteral("    Paragrafo %1 del teorema, lungo abbastanza da occupare tre o quattro righe della colonna stretta, "
+                                      "così che il riquadro sia più lungo di una colonna intera.\n\n").arg(i + 1);
+            tex += "\\end{theorembox}\nFine.\n";
+            files::write(p.path("src/src1.tex"), blocks::mark(tex, 1, blocks::Units{style.boxes(), {"tikzgraph"}}));
+            QFile::remove(p.path("salvataggi/impaginazione.json"));
+            QCOMPARE(layout::lesson(p, style, "src/src1.tex").failure, QString());
+            for (const layout::Move &m : layout::moves(p, "src/src1.tex"))
+                if (m.what.contains("cominciava in fondo")) {
+                    seen = true;
+                    QCOMPARE(m.state, "fatta");
+                    const QString now = files::read(p.path("src/src1.tex"));
+                    QVERIFY2(QRegularExpression(R"(\\newpage % impaginazione\n% @L1\.\d+[^\n]*\n\\begin\{theorembox\}\[Lungo\])").match(now).hasMatch(), qPrintable(now.right(1500)));
+                    QVERIFY(!now.contains("\\tcbbreak"));
+                }
+        }
+        QVERIFY(seen);
+    }
+
     // La cronologia: lavori e modifiche a mano si annullano e si ripetono; un passo nuovo toglie il «ripeti».
     void history()
     {
