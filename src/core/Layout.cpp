@@ -214,9 +214,13 @@ QList<Placed> measure(const Project &project, const Style &style, const QString 
     const QStringList lines = files::read(project.path(lesson)).split('\n');
 
     const Geometry geometry0 = geometryOf(project, style, lesson);
-    // dove cade una riga del sorgente; se quella non lascia segno nel PDF, una vicina
+    // dove cade una riga del sorgente; se quella non lascia segno nel PDF, una vicina. Le righe vuote (e i commenti) non
+    // contano: SyncTeX le mette dove comincia ciò che le segue, magari nella colonna dopo
     auto spot = [&](int line, int step, int until) {
-        for (int k = 0; k < 4 && line >= 1 && line != until + step; ++k, line += step) {
+        for (int k = 0; k < 4 && line >= 1 && line <= lines.size() && line != until + step; line += step) {
+            if (const QString t = lines[line - 1].trimmed(); t.isEmpty() || t.startsWith('%'))
+                continue;
+            ++k;
             if (control)
                 control->check();
             const synctex::Spot s = spotOf(project, geometry0, lesson, line);
@@ -328,7 +332,10 @@ bool breakInside(const Project &project, const Style &style, const QString &file
         const int middle = (low + high) / 2;
         Where w;
         for (int line = middle; line >= low && !w.ok; --line)      // una riga che non lascia segno: quella prima
-            w = whereIs(project, g, file, line);
+            if (const QString t = lines[line - 1].trimmed(); !t.isEmpty() && !t.startsWith('%'))
+                w = whereIs(project, g, file, line);   // una riga vuota SyncTeX la mette dove comincia ciò che segue: la
+                                                       // cucitura su cui cade già il salto sembrerebbe oltre, e si
+                                                       // spezzerebbe alla cucitura prima lasciando un vuoto
         if (w.ok && w.slot > start.slot)
             high = middle;
         else
@@ -1001,6 +1008,14 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
                     const QString next = lines[i + 1].trimmed();
                     if (next.isEmpty() || next.startsWith('%') || next.startsWith("\\begin") || next.startsWith("\\end") || next.startsWith("\\["))
                         continue;                      // dopo la formula comincia altro: non è il suo commento
+                    {   // la formula chiude la frase e dopo ne comincia un'altra: anche questo non è il suo commento
+                        int k = i - 1;
+                        while (k > 0 && lines[k].trimmed().isEmpty())
+                            --k;
+                        static const QRegularExpression stop(R"(\.\s*(\\\\)?\s*$)"), sentence(R"(^(\\(textbf|emph|textit)\{)?\p{Lu})", QRegularExpression::UseUnicodePropertiesOption);
+                        if (stop.match(uncommented(lines[k]).toString()).hasMatch() && sentence.match(next).hasMatch())
+                            continue;
+                    }
                     Where formula;
                     for (int k = i; k >= i - 3 && k >= 1 && !formula.ok; --k)
                         formula = whereEnds(project, g, file, k);

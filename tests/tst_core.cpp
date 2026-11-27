@@ -896,8 +896,8 @@ private slots:
         files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/src1.tex}\n\\end{document}"));
         const Style style = Style::classic();
         const blocks::Units units{style.boxes(), {"center", "figure"}};
-        auto found = [&](const QString &tail, const QString &what) {
-            for (int filler = 30; filler <= 50; ++filler) {
+        auto found = [&](const QString &tail, const QString &what, int from = 30, int to = 50) {
+            for (int filler = from; filler <= to; ++filler) {
                 QString tex = "\\section{S}\n";
                 for (int i = 0; i < filler; ++i)
                     tex += QStringLiteral("Riga %1 di testo.\n\n").arg(i + 1);
@@ -909,19 +909,22 @@ private slots:
                     if (m.state == "fatta" && m.what.startsWith(what)) {
                         const QString moved = files::read(p.path("src/src1.tex"));
                         if (moved.count("% impaginazione") != 1 || !layout::decide(p, "src/src1.tex", m.block, "lasciata").isEmpty())
-                            return false;
+                            return 0;
                         if (files::read(p.path("src/src1.tex")) != marked)
-                            return false;                          // lasciata com'era: la lezione torna uguale
+                            return 0;                              // lasciata com'era: la lezione torna uguale
                         if (!layout::decide(p, "src/src1.tex", m.block, "accettata").isEmpty())
-                            return false;
-                        return files::read(p.path("src/src1.tex")) == moved;   // e accettata di nuovo torna la mossa
+                            return 0;
+                        return files::read(p.path("src/src1.tex")) == moved ? filler : 0;   // e accettata di nuovo torna la mossa
                     }
             }
-            return false;
+            return 0;
         };
-        QVERIFY(found("Vale la relazione\n\\[\n    a = b\n\\]\ndove $a$ e $b$ sono quelli di prima, e questo commento è lungo abbastanza da occupare più di una riga del "
-                      "documento, anzi due righe intere, così che la pagina possa finire subito dopo la formula.\n",
-                      "Una formula restava in fondo"));
+        const QString comment = " sono quelli di prima, e questo commento è lungo abbastanza da occupare più di una riga del "
+                                "documento, anzi due righe intere, così che la pagina possa finire subito dopo la formula.\n";
+        const int at = found("Vale la relazione\n\\[\n    a = b\n\\]\ndove $a$ e $b$" + comment, "Una formula restava in fondo");
+        QVERIFY(at);
+        // la stessa pagina, ma la formula chiude la frase e dopo ne comincia un'altra: non è il suo commento, resta dov'è
+        QVERIFY(!found("Vale la relazione\n\\[\n    a = b .\n\\]\nQui $a$ e $b$" + comment, "Una formula restava in fondo", at, at));
         QVERIFY(found("\\begin{itemize}\n\\item Prima voce.\n\\item Seconda voce.\n\\item Terza voce.\n\\item Quarta voce.\n\\end{itemize}\nFine.\n",
                       "Un elenco lasciava"));
     }
@@ -2621,6 +2624,39 @@ private slots:
         QVERIFY(!files::read(p.path("src/src1.tex")).contains("impaginazione"));
         QCOMPARE(layout::decide(p, "src/src1.tex", moves.first().block, "accettata"), QString());    // e di nuovo dov'era
         QCOMPARE(files::read(p.path("src/src1.tex")), text);
+    }
+
+    // Un riquadro che cade già fra due paragrafi resta com'è: il punto si fissa sulla cucitura su cui cade, non su quella
+    // prima. (SyncTeX mette una riga vuota dove comincia ciò che la segue: la cucitura giusta sembrava già oltre, e il
+    // riquadro si spezzava un paragrafo prima lasciando un vuoto.) Paragrafi di una riga: ogni salto cade su una cucitura.
+    void layoutBreakAtSeam()
+    {
+        if (!hasLatexmk())
+            QSKIP("latexmk non c'è");
+        QTemporaryDir dir;
+        const QString root = dir.filePath("prova");
+        QCOMPARE(Project::create(root), QString());
+        const Project p(root);
+        QCOMPARE(styleswitch::importFromLibrary(p, "styles").error, QString());
+        QCOMPARE(styleswitch::apply(p, "styles").error, QString());
+        const Style style = styleswitch::current(p);
+        QString main = files::read(p.path("main.tex"));
+        files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/src1.tex}\n\\end{document}"));
+        QString tex = "\\section{S}\n\\lezione{1}{}\n\n";
+        for (int i = 0; i < 12; ++i)
+            tex += QStringLiteral("Riga %1 di testo della lezione, lunga quanto basta per andare a capo nella colonna stretta.\n\n").arg(i + 1);
+        tex += "\\begin{theorembox}[Corti]\n";
+        for (int i = 0; i < 40; ++i)
+            tex += QStringLiteral("    Paragrafo %1 del teorema, su una riga sola.\n\n").arg(i + 1);
+        tex += "\\end{theorembox}\nFine.\n";
+        files::write(p.path("src/src1.tex"), blocks::mark(tex, 1, blocks::Units{style.boxes(), {"tikzgraph"}}));
+        const layout::Result r = layout::lesson(p, style, "src/src1.tex");
+        QCOMPARE(r.failure, QString());
+        const QList<layout::Move> moves = layout::moves(p, "src/src1.tex");
+        QVERIFY(!moves.isEmpty());
+        QCOMPARE(moves.first().state, "fatta");
+        QVERIFY2(moves.first().same, qPrintable(moves.first().what));
+        QVERIFY2(moves.first().what.contains("già fra due paragrafi"), qPrintable(moves.first().what));
     }
 
     // La cronologia: lavori e modifiche a mano si annullano e si ripetono; un passo nuovo toglie il «ripeti».
