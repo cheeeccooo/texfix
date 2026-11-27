@@ -1977,7 +1977,7 @@ QVariantList shotList(const Project &project, const layout::Move &m, const QStri
         for (const QRectF &r : shot.rects)
             rects << QVariantMap{{"x", r.x()}, {"y", r.y()}, {"w", r.width()}, {"h", r.height()}};
         // l'ora del file: una pagina rifatta ha lo stesso nome, e la finestra deve accorgersi che è cambiata
-        out << QVariantMap{{"path", shot.path}, {"rects", rects}, {"stamp", QFileInfo(shot.path).lastModified().toMSecsSinceEpoch()}};
+        out << QVariantMap{{"path", shot.path}, {"rects", rects}, {"stamp", QFileInfo(shot.path).lastModified().toMSecsSinceEpoch()}, {"page", shot.page}};
     }
     return out;
 }

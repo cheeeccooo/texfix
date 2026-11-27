@@ -54,7 +54,9 @@ Rectangle {
     function isOpen(row) { return row.role !== "rifare" && openStates.includes(row.state) }
     // il programma ha fatto o proposto una mossa (c'è qualcosa da lasciare com'era); altrimenti ha solo segnalato
     function hasMove(row) { return row.origin === "fatta" || row.origin === "proposta" }
-    function plain(shot) { return { path: shot.path, rects: [], stamp: shot.stamp } }
+    // la pagina su cui sta il blocco (la prima può essere quella prima, se il blocco comincia in cima)
+    function mainPage(shots) { return shots.find(s => (s.rects || []).length > 0) || shots[0] }
+    function plain(shot) { return { path: shot.path, rects: [], stamp: shot.stamp, page: shot.page } }
     // Il nome del blocco: l'inizio di ciò che è successo.
     function nameOf(what) {
         const m = /^(.*?)(?= cadeva| passava| cade | non ci stava| finiva| è più lungo|: | resta | lascia )/.exec(what || "")
@@ -244,7 +246,7 @@ Rectangle {
                                     readonly property var row: modelData.row
                                     readonly property var badge: root.badgeOf(row)
                                     readonly property bool now: row.role === "attuale"
-                                    readonly property var shot: (row.after || []).length > 0 ? row.after[0] : (row.before || []).length > 0 ? (root.hasMove(row) ? row.before[0] : root.plain(row.before[0])) : null
+                                    readonly property var shot: (row.after || []).length > 0 ? root.mainPage(row.after) : (row.before || []).length > 0 ? (root.hasMove(row) ? root.mainPage(row.before) : root.plain(root.mainPage(row.before))) : null
                                     width: 232
                                     height: 268
                                     radius: Theme.radius
@@ -347,28 +349,48 @@ Rectangle {
                 Layout.fillHeight: true
                 readonly property var before: root.card ? (root.hasMove(root.card) ? (root.card.before || []) : (root.card.before || []).map(root.plain)) : []
                 readonly property var after: root.card ? (root.card.after || []) : []
-                readonly property int count: Math.max(1, before.length + after.length)
-                readonly property real pageWidth: Math.max(60, Math.min((width - (count + 1) * 8 - 24) / count, (height - 30) / 1.414))
-                Row {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: 24
-                    Repeater {
-                        model: [{ title: "Com'era", pages: stage.before, tone: Theme.bad }, { title: "Com'è venuta", pages: stage.after, tone: Theme.good }].filter(g => g.pages.length > 0)
-                        Column {
-                            id: side
-                            required property var modelData
-                            spacing: 6
-                            TxLabel { text: side.modelData.title; color: side.modelData.tone; font.weight: Font.DemiBold; font.pixelSize: Theme.smallSize; font.capitalization: Font.AllUppercase }
-                            Row {
-                                spacing: 8
-                                Repeater {
-                                    model: side.modelData.pages
-                                    Page {
-                                        required property var modelData
-                                        width: stage.pageWidth
-                                        height: width * 1.414
-                                        shot: modelData
-                                        tone: side.modelData.tone
+                // prima e dopo affiancati, le pagine di ognuno una sotto l'altra: una pagina è alta quanto la vista (e non
+                // più larga della sua metà), le altre si scorrono, tutte e due le colonne insieme
+                readonly property int sides: (before.length > 0 ? 1 : 0) + (after.length > 0 ? 1 : 0)
+                // le pagine di tutti e due, per numero: una pagina che un lato non ha lascia il suo posto vuoto, così la
+                // stessa pagina sta sempre alla stessa altezza
+                readonly property var numbers: Array.from(new Set(before.concat(after).map(s => s.page || 0))).sort((a, b) => a - b)
+                function aligned(pages) { return numbers.map(n => pages.find(s => (s.page || 0) === n) || null) }
+                readonly property real pageWidth: Math.max(60, Math.min((width - 24 * Math.max(0, sides - 1) - 16) / Math.max(1, sides), (height - 40) / 1.414))
+                TxScroll {
+                    id: pagesScroll
+                    anchors.fill: parent
+                    contentHeight: sidesRow.height + 8
+                    Connections {
+                        target: root
+                        function onCurrentChanged() { pagesScroll.contentY = 0 }
+                    }
+                    Row {
+                        id: sidesRow
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: 24
+                        Repeater {
+                            model: [{ title: "Com'era", pages: stage.before, tone: Theme.bad }, { title: "Com'è venuta", pages: stage.after, tone: Theme.good }].filter(g => g.pages.length > 0)
+                            Column {
+                                id: side
+                                required property var modelData
+                                spacing: 6
+                                TxLabel { width: stage.pageWidth; text: side.modelData.title; color: side.modelData.tone; font.weight: Font.DemiBold; font.pixelSize: Theme.smallSize; font.capitalization: Font.AllUppercase }
+                                Column {
+                                    spacing: 10
+                                    Repeater {
+                                        model: stage.aligned(side.modelData.pages)
+                                        Item {
+                                            required property var modelData
+                                            width: stage.pageWidth
+                                            height: width * 1.414
+                                            Page {
+                                                anchors.fill: parent
+                                                visible: parent.modelData !== null
+                                                shot: parent.modelData || ({ path: "", rects: [] })
+                                                tone: side.modelData.tone
+                                            }
+                                        }
                                     }
                                 }
                             }

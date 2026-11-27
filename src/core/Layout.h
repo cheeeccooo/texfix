@@ -79,6 +79,7 @@ QString reopen(const Project &project, const QString &file, const QString &block
 struct Shot {
     QString path;
     QList<QRectF> rects;
+    int page = 0;                          // il numero della pagina nel PDF: prima e dopo si affiancano per pagina
 };
 QList<Shot> shots(const Project &project, const QString &file, const QString &block, const QString &which);
 // Rifà le pagine in piccolo del «dopo» di una mossa dalla lezione com'è adesso (dopo una modifica a mano): la compila.

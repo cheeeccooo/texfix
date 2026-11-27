@@ -1055,6 +1055,12 @@ private slots:
         QCOMPARE(moves.size(), 1);
         QCOMPARE(moves[0].state, "fatta");
         QVERIFY(moves[0].same);                                                        // la pagina è rimasta com'era
+        {   // una copia lasciata da chi sincronizza la cartella (iCloud: «…-3 2.png») non è una pagina in più
+            const QList<layout::Shot> shown = layout::shots(p, "src/src1.tex", moves[0].block, "dopo");
+            QVERIFY(!shown.isEmpty() && shown.size() <= 3);
+            QVERIFY(QFile::copy(shown.last().path, shown.last().path.chopped(4) + " 2.png"));
+            QCOMPARE(layout::shots(p, "src/src1.tex", moves[0].block, "dopo").size(), shown.size());
+        }
         QVERIFY2(moves[0].what.startsWith("La figura non ci stava"), qPrintable(moves[0].what));
         QVERIFY(moves[0].hole > layout::HOLE_OK);
         QCOMPARE(layout::toReview(p, "src/src1.tex"), 1);

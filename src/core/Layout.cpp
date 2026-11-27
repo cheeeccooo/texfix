@@ -7,6 +7,7 @@
 #include "core/SyncTex.h"
 #include "core/Tools.h"
 
+#include <algorithm>
 #include <exception>
 #include <functional>
 #include <optional>
@@ -19,6 +20,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMap>
 #include <QRegularExpression>
 
 namespace tx::layout {
@@ -391,11 +393,47 @@ QString shotBase(const Project &project, const QString &file, const QString &blo
 {
     return project.path(QStringLiteral("build/impaginazione/%1/%2-%3").arg(QFileInfo(file).completeBaseName(), block, which));
 }
-// La pagina in cui comincia il blocco e quella dopo, in piccolo, dal PDF della lezione com'è adesso.
+// La risoluzione delle pagine in piccolo: nella scheda una pagina è alta quanto la vista.
+constexpr int SHOT_DPI = 110;
+// Le pagine in piccolo di una base, per numero di pagina: solo «<base>-<numero>.png». Un servizio che sincronizza la
+// cartella (iCloud) vi lascia copie come «<base>-03 2.png»: non sono pagine.
+QMap<int, QString> pagesOf(const QString &base)
+{
+    const QDir dir = QFileInfo(base).dir();
+    const QString name = QFileInfo(base).fileName();
+    const QRegularExpression own("^" + QRegularExpression::escape(name) + R"(-(\d+)\.png$)");
+    QMap<int, QString> out;
+    for (const QString &file : dir.entryList({name + "-*.png"}, QDir::Files))
+        if (const auto m = own.match(file); m.hasMatch())
+            out.insert(m.captured(1).toInt(), dir.filePath(file));
+    return out;
+}
+// Le pagine da mostrare. Quelle fatte prima di «pagine» nel .json erano sempre due, la pagina del blocco e la dopo: di
+// quelle si mostrano le pagine su cui sta il blocco e, se comincia in cima, quella prima.
+QMap<int, QString> shownPages(const QString &base)
+{
+    QMap<int, QString> pages = pagesOf(base);
+    const QJsonObject rects = QJsonDocument::fromJson(files::read(base + ".json").toUtf8()).object();
+    if (pages.isEmpty() || rects.contains("pagine"))
+        return pages;
+    const int start = pages.firstKey();
+    QMap<int, QString> out;
+    for (auto it = pages.cbegin(); it != pages.cend(); ++it)
+        if (!rects.value(QString::number(it.key() - start)).toArray().isEmpty())
+            out.insert(it.key(), it.value());
+    if (out.isEmpty())
+        return pages;
+    const int top = out.firstKey();
+    if (pages.contains(top - 1) && rects.value(QString::number(top - start)).toArray().first().toObject().value("y").toDouble() < 0.2)
+        out.insert(top - 1, pages.value(top - 1));
+    return out;
+}
+// Le pagine in piccolo attorno a un blocco, dal PDF della lezione com'è adesso: solo quelle che servono a capire dove
+// cade. Le pagine su cui sta il blocco; se comincia in cima alla prima colonna di una pagina, anche quella prima (il vuoto
+// che ha lasciato); il «dopo» anche le pagine del «prima», per confrontarle. Al più tre.
 void snap(const Project &project, const Style &style, const QString &file, const QString &blockId, const QString &which)
 {
     const Geometry g = geometryOf(project, style, file);
-    int page = 0;
     // dove sta il blocco: per ogni pagina e colonna, dalla prima all'ultima sua riga
     struct Piece { int page, column; double x, top, bottom; };
     QList<Piece> pieces;
@@ -409,8 +447,6 @@ void snap(const Project &project, const Style &style, const QString &file, const
             // una riga che non lascia segno nel testo (un comando, un'etichetta) può finire fuori dall'area del testo: non conta
             if (!s.ok || s.y < g.textTop - 2 || s.y + s.height > g.textTop + g.textHeight + 2)
                 continue;
-            if (page == 0)
-                page = s.page;
             const int column = g.twoColumns && s.x > g.pageWidth / 2 ? 1 : 0;
             if (column == 0)
                 margin = qMin(margin, s.x);
@@ -428,52 +464,65 @@ void snap(const Project &project, const Style &style, const QString &file, const
     }
     if (margin >= g.pageWidth / 2)
         margin = g.pageWidth * 0.08;
+    // le pagine del blocco: un filo (meno di 9 punti) non è un pezzo del blocco, se ce n'è uno vero
+    const bool tall = std::any_of(pieces.cbegin(), pieces.cend(), [](const Piece &p) { return p.bottom - p.top >= 9; });
+    int first = 0, last = 0;
+    std::optional<Piece> opening;                      // il primo pezzo: la pagina e la colonna più in alto
+    for (const Piece &p : std::as_const(pieces)) {
+        if (tall && p.bottom - p.top < 9)
+            continue;
+        if (!opening || p.page < opening->page || (p.page == opening->page && p.column < opening->column))
+            opening = p;
+        first = opening->page;
+        last = qMax(last, p.page);
+    }
+    if (opening && opening->column == 0 && opening->top < g.textTop + 0.06 * g.textHeight && first > 1)
+        --first;                                       // in cima alla pagina: si vede anche dove finiva la pagina prima
     const QString base = shotBase(project, file, blockId, which);
     const QDir dir = QFileInfo(base).dir();
     QDir().mkpath(dir.path());
-    // il dopo mostra le stesse pagine del prima: se il blocco è passato alla pagina dopo, si deve vedere anche quella
-    // che ha lasciato (e dove stava), non solo quella in cui è arrivato
-    if (which == "dopo" && page > 0) {
-        const QString first = QFileInfo(shotBase(project, file, blockId, "prima")).fileName();
-        const QStringList before = dir.entryList({first + "-*.png"}, QDir::Files, QDir::Name);
-        if (!before.isEmpty())
-            if (const int was = QFileInfo(before.first()).completeBaseName().section('-', -1).toInt(); was > 0)
-                page = qMin(page, was);
+    if (which == "dopo" && first > 0) {
+        const QMap<int, QString> before = shownPages(shotBase(project, file, blockId, "prima"));
+        if (!before.isEmpty()) {
+            first = qMin(first, before.firstKey());
+            last = qMax(last, before.lastKey());
+        }
     }
+    last = qMin(last, first + 2);
     for (const QString &old : dir.entryList({QFileInfo(base).fileName() + "-*.png"}, QDir::Files))
-        QFile::remove(dir.filePath(old));
-    if (page > 0)
-        tools::run("pdftoppm", {"-png", "-r", "60", "-f", QString::number(page), "-l", QString::number(page + 1), g.pdf, base}, project.root(), 30000);
-    // i contorni: dove sta il blocco in ognuna delle due pagine, in frazioni della pagina
-    const QStringList made = dir.entryList({QFileInfo(base).fileName() + "-*.png"}, QDir::Files, QDir::Name);
-    const double pageHeight = made.isEmpty() ? 1 : qMax(1.0, QImageReader(dir.filePath(made.first())).size().height() * 72.0 / 60.0);
+        QFile::remove(dir.filePath(old));              // anche le copie
+    if (first > 0)
+        tools::run("pdftoppm", {"-png", "-r", QString::number(SHOT_DPI), "-f", QString::number(first), "-l", QString::number(last), g.pdf, base}, project.root(), 30000);
+    // i contorni: dove sta il blocco in ognuna delle pagine, in frazioni della pagina; la chiave è la pagina meno la prima
+    const QMap<int, QString> made = pagesOf(base);
+    const double pageHeight = made.isEmpty() ? 1 : qMax(1.0, QImageReader(made.first()).size().height() * 72.0 / SHOT_DPI);
     QJsonObject rects;
     for (const Piece &p : std::as_const(pieces)) {
-        if (p.page < page || p.page > page + 1 || p.bottom - p.top < 9)
-            continue;                                  // fuori dalle due pagine, o un filo: non è un pezzo del blocco
+        if (p.page < first || p.page > last || p.bottom - p.top < 9)
+            continue;
         const double x0 = p.column == 0 ? margin - 5 : p.x - 5;
         const double x1 = g.twoColumns && p.column == 0 ? g.pageWidth / 2 - 6 : g.pageWidth - margin + 5;
-        QJsonArray list = rects.value(QString::number(p.page - page)).toArray();
+        QJsonArray list = rects.value(QString::number(p.page - first)).toArray();
         list.append(QJsonObject{{"x", x0 / g.pageWidth}, {"y", (p.top - 3) / pageHeight}, {"w", (x1 - x0) / g.pageWidth}, {"h", (p.bottom - p.top + 7) / pageHeight}});
-        rects[QString::number(p.page - page)] = list;
+        rects[QString::number(p.page - first)] = list;
     }
     rects["testo"] = textHash(files::read(project.path(file)));       // da quale lezione sono fatte
+    rects["pagine"] = 2;                               // solo le pagine che servono (vedi shownPages)
     files::write(base + ".json", QString::fromUtf8(QJsonDocument(rects).toJson()));
 }
 // Le pagine in piccolo del prima e del dopo sono la stessa immagine: la mossa non ha cambiato ciò che si vede.
 bool sameShots(const Project &project, const QString &file, const QString &block)
 {
     const QString first = shotBase(project, file, block, "prima"), second = shotBase(project, file, block, "dopo");
-    const QDir dir = QFileInfo(first).dir();
-    const QStringList before = dir.entryList({QFileInfo(first).fileName() + "-*.png"}, QDir::Files, QDir::Name);
-    const QStringList after = dir.entryList({QFileInfo(second).fileName() + "-*.png"}, QDir::Files, QDir::Name);
-    if (before.isEmpty() || before.size() != after.size())
-        return false;
-    for (qsizetype i = 0; i < before.size(); ++i) {
-        if (before[i].section('-', -1) != after[i].section('-', -1))
-            return false;                              // non le stesse pagine
-        const QImage a = QImage(dir.filePath(before[i])).convertToFormat(QImage::Format_Grayscale8);
-        const QImage b = QImage(dir.filePath(after[i])).convertToFormat(QImage::Format_Grayscale8);
+    // le pagine che hanno tutti e due (il dopo può averne una in più: la pagina prima di un blocco arrivato in cima)
+    const QMap<int, QString> before = shownPages(first), after = shownPages(second);
+    if (std::none_of(before.keyBegin(), before.keyEnd(), [&](int page) { return after.contains(page); }))
+        return false;                                  // non le stesse pagine
+    for (auto it = before.cbegin(); it != before.cend(); ++it) {
+        if (!after.contains(it.key()))
+            continue;
+        const QImage a = QImage(it.value()).convertToFormat(QImage::Format_Grayscale8);
+        const QImage b = QImage(after.value(it.key())).convertToFormat(QImage::Format_Grayscale8);
         if (a.isNull() || a.size() != b.size())
             return false;
         qsizetype different = 0;
@@ -1291,12 +1340,13 @@ namespace tx::layout {
 QList<Shot> shots(const Project &project, const QString &file, const QString &block, const QString &which)
 {
     const QString base = shotBase(project, file, block, which);
-    const QDir dir = QFileInfo(base).dir();
     const QJsonObject rects = QJsonDocument::fromJson(files::read(base + ".json").toUtf8()).object();
+    const QMap<int, QString> pages = shownPages(base);
+    const int start = pagesOf(base).isEmpty() ? 0 : pagesOf(base).firstKey();          // le chiavi dei contorni partono da qui
     QList<Shot> out;
-    for (const QString &name : dir.entryList({QFileInfo(base).fileName() + "-*.png"}, QDir::Files, QDir::Name)) {
-        Shot shot{dir.filePath(name), {}};
-        for (const QJsonValue &v : rects.value(QString::number(out.size())).toArray())
+    for (auto it = pages.cbegin(); it != pages.cend(); ++it) {
+        Shot shot{it.value(), {}, it.key()};
+        for (const QJsonValue &v : rects.value(QString::number(it.key() - start)).toArray())
             shot.rects << QRectF(v.toObject().value("x").toDouble(), v.toObject().value("y").toDouble(), v.toObject().value("w").toDouble(), v.toObject().value("h").toDouble());
         out << shot;
     }
@@ -1334,7 +1384,9 @@ QStringList oldShots(const Project &project, const QString &file)
         // una mossa che il programma ha fatto, o che è stata applicata, ha un «dopo»: se manca (perso, o la mossa è tornata
         // con la cronologia) si rifà
         const bool owed = m.origin == "fatta" || m.state == "accettata" || m.state == "risolta";
-        if (!QFileInfo::exists(json) ? owed : QJsonDocument::fromJson(files::read(json).toUtf8()).object().value("testo").toString() != now)
+        const QJsonObject made = QJsonDocument::fromJson(files::read(json).toUtf8()).object();
+        // e un «dopo» di quando le pagine erano sempre due: si rifà con quelle che servono
+        if (!QFileInfo::exists(json) ? owed : made.value("testo").toString() != now || !made.contains("pagine"))
             out << m.block;
     }
     return out;
