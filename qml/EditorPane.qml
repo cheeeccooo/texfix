@@ -21,7 +21,7 @@ Rectangle {
 
     // Che cosa si apre in una scheda: text, pdf, image; il resto (vuoto) lo apre un altro programma.
     function kindOf(file) {
-        if (file.startsWith("salvataggi/esiti/") || file.startsWith("rivedi:") || file.startsWith("piano:") || file.startsWith("lavoro:") || file.startsWith("diff:") || file.startsWith("commit:") || file === "profilo:")
+        if (file.startsWith("salvataggi/esiti/") || file.startsWith("rivedi:") || file.startsWith("piano:") || file.startsWith("lavoro:") || file.startsWith("diff:") || file.startsWith("commit:") || file === "profilo:" || file === "fonti:")
             return "review"
         const name = file.substring(file.lastIndexOf("/") + 1).toLowerCase()
         const ext = name.includes(".") ? name.substring(name.lastIndexOf(".") + 1) : ""
@@ -173,7 +173,7 @@ Rectangle {
                         anchors.leftMargin: Theme.gap + 2
                         anchors.right: close.left
                         anchors.verticalCenter: parent.verticalCenter
-                        text: tab.file.startsWith("diff:") ? "± " + tab.file.substring(tab.file.lastIndexOf("/") + 1).replace("diff:", "") : tab.file.startsWith("commit:") ? "Commit " + tab.file.substring(7) : tab.file.startsWith("piano:") ? "Piano" : tab.file.startsWith("lavoro:") ? "Lavoro" : tab.file === "profilo:" ? "Profilo" : tab.file.startsWith("rivedi:") ? "Rivedi " + tab.file.substring(7) : tab.file.substring(tab.file.lastIndexOf("/") + 1)
+                        text: tab.file.startsWith("diff:") ? "± " + tab.file.substring(tab.file.lastIndexOf("/") + 1).replace("diff:", "") : tab.file.startsWith("commit:") ? "Commit " + tab.file.substring(7) : tab.file.startsWith("piano:") ? "Piano" : tab.file.startsWith("lavoro:") ? "Lavoro" : tab.file === "profilo:" ? "Profilo" : tab.file === "fonti:" ? "Fonti" : tab.file.startsWith("rivedi:") ? "Rivedi " + tab.file.substring(7) : tab.file.substring(tab.file.lastIndexOf("/") + 1)
                         color: tab.active ? Theme.text : Theme.textMuted
                     }
                     MouseArea { id: tabArea; anchors.fill: parent; hoverEnabled: true; onClicked: root.current = tab.index }
@@ -238,6 +238,8 @@ Rectangle {
                             setSource("RunView.qml", { planId: file.substring(7) })
                         else if (file === "profilo:")
                             setSource("ProfileView.qml", {})
+                        else if (file === "fonti:")
+                            setSource("SourcesView.qml", {})
                         else if (file === "rivedi:impaginazione")
                             setSource("LayoutView.qml", {})
                         else if (file === "rivedi:figure")

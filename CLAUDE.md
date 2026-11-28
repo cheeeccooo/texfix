@@ -78,6 +78,7 @@ Due parti, un processo solo.
 | `core/Git` | il version control dell'utente: modifiche, differenze, commit di tutto, cronologia (chiama `git`) |
 | `core/Reorganize` | Riorganizza: le sezioni del corso (fra un `\subsection` e il successivo), gli argomenti proposti dal modello, la scrittura di un file per argomento e il ritorno a un file per lezione, tutti e due del programma; resta uguale il contenuto riga per riga, o non si tocca niente. `startByTopic` (un progetto che nasce per argomento) e `place` (una lezione nuova in un argomento, con `\lezione{N}{data}` davanti); `anchor`: gli argomenti nuovi di uno stesso piano vanno nell'ordine del piano, anche se le lezioni sono pronte in disordine |
 
+| `core/Sources` | le fonti originali e le figlie: il registro `salvataggi/fonti.json` (`remember`, lo scrive `sort::prepare` quando nasce un pezzo: i genitori con le pagine o i concetti presi, a che cosa serve, quando; un pezzo `.tex` lo dice anche nella prima riga), `freshName` (un pezzo nuovo non prende il nome di una fonte che c'è, in arrivo o usata), `map`: originali, figlie (anche in arrivo; quelle nate prima del registro dal nome «A · posto» e dalle righe `% da`), le lezioni di ognuna (i marcatori, la cartella «lezione N»; un originale anche attraverso le figlie), le versioni sostituite in `precedenti/`. La usano l'albero (`refreshTree`) e Gestisci fonti |
 | `core/TexSource` | le fonti `.tex` di altri autori: le lezioni per data (`\section{Lezione del …}`), le macro dell'autore, il testo per il modello; una lezione si indica con `file.tex@AAAA-MM-GG` (la seconda dello stesso giorno `@AAAA-MM-GG.2`); `shingles` e `contained`: quanto del testo di una lezione sta in un'altra, senza modello; `gist`: il titolo e l'inizio di ogni sezione, quello che il modello dello smistamento vede del corso e delle lezioni dei `.tex` |
 | `core/Profiles` | i profili: i predefiniti (Neutro, Scientifico, Umanistico, in `profili/` dentro il programma), la libreria dell'utente (fra i dati del programma, `profili/<nome>.profilo.md`), la copia del progetto (`salvataggi/profilo.md`): cambiata resta del progetto; `saveToLibrary` con un nome unico (anche fra i predefiniti), importa, esporta, togli; un progetto nuovo parte dal Neutro, uno di prima riceve `myprofile` (le regole di prima, `profili/myprofile.profilo.md`) con le sue regole del progetto, e `keepMine` lo mette anche nella libreria |
 | `core/Provenance` | i tag di provenienza (D5): le fonti con la loro sigla e, per ogni blocco con una fonte nel marcatore, dove cade nel PDF (SyncTeX). Niente nel documento: li disegna la vista del PDF |
@@ -88,7 +89,7 @@ Due parti, un processo solo.
 | `app/EditorBackend`, `LatexHighlighter`, `LineGutter` | evidenziazione, righe ↔ posizioni, numeri di riga |
 | `app/PdfBackend` (+ `PdfPages`) | pagine e misure di un PDF; le pagine come `image://pdf/<revisione>/<pagina>/<pixel>/<percorso>` |
 | `qml/style/` | lo stile dei controlli, `TexfixStyle` sopra Basic: suggerimenti (cartellino chiaro con ombra, a capo oltre 360 punti) e menu (foglio arrotondato, largo quanto la voce più lunga), colori da `Theme` |
-| `qml/` | `ProfileView` (la finestra del profilo, scheda «profilo:» a tutta finestra: le cinque sezioni, le regole in più, ciò che Texfix fa sempre; salva nella libreria, esporta, migliora con l'agente), `ProfileSheet` (il progetto nuovo: organizzazione e programma, profilo, stile), in `Main` la conferma delle proposte dell'agente; `ReviewDeck` (la forma comune delle revisioni: l'elenco delle lezioni, poi la lezione con tutti i suoi elementi; la usano `ReviewView` per dubbi e correzioni e `FiguresView`), `TxRendered` (un pezzo di LaTeX o di prosa disegnato subito con `LatexText`), `TxChoice`; `RunView` (il lavoro di «Avvia»: cantieri, chiamate, dettaglio, esito); `Main` (finestra, menu, scorciatoie), `Welcome`, `ProjectView` (barra, pannelli), `ProjectPanel`, `EditorPane` (schede: `TexEditor`, `PdfPane`, `ImageView`), `BottomPanel`, `StatusBar`; componenti `Tx…` |
+| `qml/` | `SourcesView` (Gestisci fonti, scheda «fonti:» a tutta finestra), `ProfileView` (la finestra del profilo, scheda «profilo:» a tutta finestra: le cinque sezioni, le regole in più, ciò che Texfix fa sempre; salva nella libreria, esporta, migliora con l'agente), `ProfileSheet` (il progetto nuovo: organizzazione e programma, profilo, stile), in `Main` la conferma delle proposte dell'agente; `ReviewDeck` (la forma comune delle revisioni: l'elenco delle lezioni, poi la lezione con tutti i suoi elementi; la usano `ReviewView` per dubbi e correzioni e `FiguresView`), `TxRendered` (un pezzo di LaTeX o di prosa disegnato subito con `LatexText`), `TxChoice`; `RunView` (il lavoro di «Avvia»: cantieri, chiamate, dettaglio, esito); `Main` (finestra, menu, scorciatoie), `Welcome`, `ProjectView` (barra, pannelli), `ProjectPanel`, `EditorPane` (schede: `TexEditor`, `PdfPane`, `ImageView`), `BottomPanel`, `StatusBar`; componenti `Tx…` |
 
 ## Il progetto su disco (formato nuovo, D1)
 
@@ -172,9 +173,11 @@ gesti e foto, o con il modello vero su un progetto di prova. Niente è stato pro
 **§3.1 Progetti, §3.2 Editor, PDF, compilazione, §3.14 Cronologia, §3.15 Impostazioni.** Fatti. Il primo passo della
 cronologia è «Modifiche fuori da Texfix» se i file sono cambiati dalla chiusura (`build/stato-alla-chiusura`).
 
-**§3.3 Albero.** Gruppi: Lavori, Lezioni (o Argomenti), In arrivo (§3.4), Documento, Fonti senza
-lezione, Da consultare (ci si trascinano file: `Workspace::addDocuments`), Esiti, Immagini (con la lezione che le usa).
-Una lezione si apre con la freccia: dentro solo le sue fonti. Ciò che si rivede sta nel menu del tasto destro, «Rivedi ›
+**§3.3 Albero.** Gruppi: Lavori, Lezioni (o Argomenti), In arrivo (§3.4), Documento, Fonti (tutti gli originali usati,
+a destra le lezioni che li usano o «senza lezione»; «Gestisci» apre la scheda «fonti:», `qml/SourcesView.qml`, anche da
+Progetto › Gestisci fonti…: ogni originale con le sue figlie, ogni figlia con tutti i genitori e ciò che prende da
+ognuno; il filtro sceglie uno o più originali, e con più di uno le figlie di uno qualsiasi o solo quelle di tutti insieme), Da consultare (ci si trascinano file: `Workspace::addDocuments`), Esiti, Immagini (con la lezione che le usa).
+Una lezione si apre con la freccia: dentro solo le sue fonti (`sources::map`). Ciò che si rivede sta nel menu del tasto destro, «Rivedi ›
 Dubbi, Correzioni, Impaginazione, Figure» con il conto (apre il pannello su quella lezione: `showLesson`). Il pallino
 della lezione resta; il suggerimento dice lo stato a parole (`status` in `refreshTree`: la compilazione e ciò che resta). Le fonti di una lezione sono quelle che i suoi
 marcatori nominano, più la cartella `fonti/usate/lezione N/`, più gli originali in `fonti/usate/smistate/` dei suoi pezzi («derivate · Derivate.tex» è un pezzo di derivate.md); i nomi si confrontano con `files::bare`, l'unico posto
@@ -350,7 +353,7 @@ A confronto con la vecchia app sulle stesse pagine (`../prova-texfix`, src4.pdf 
 riquadri, stesso numero di definizioni e di figure; la nuova dà titoli alle sezioni, mette in un riquadro
 un'osservazione che la vecchia lasciava in prosa, e non va a capo nel sorgente. Simili, non uguali.
 
-**§5 Prove.** `./build.sh prove` (77 prove del motore), `./build.sh misure` (i tempi di ciò che l'interfaccia rifà
+**§5 Prove.** `./build.sh prove` (78 prove del motore), `./build.sh misure` (i tempi di ciò che l'interfaccia rifà
 spesso, contro `tests/misure.txt`; `--scrivi` li riscrive; valgono solo con `build/` in RelWithDebInfo, e `build.sh misure` la riconfigura se un editor l'ha messa in Debug). Dei riferimenti della vecchia app sono portate le formule in display vere (`tests/dati/display.json`), per la mossa
 sulle formule; il resto dipende da prompt e stile, che qui sono cambiati per scelta.
 

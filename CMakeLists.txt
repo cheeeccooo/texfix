@@ -49,6 +49,7 @@ qt_add_library(texfix_core STATIC
     src/core/TexSource.cpp
     src/core/Profiles.cpp
     src/core/Provenance.cpp
+    src/core/Sources.cpp
 )
 # Le regole editoriali predefinite entrano nel motore come :/regole/…
 file(GLOB_RECURSE RULE_FILES CONFIGURE_DEPENDS RELATIVE ${CMAKE_SOURCE_DIR} regole/*.md profili/*.md stili/*.json stili/*.sty)
@@ -140,6 +141,7 @@ qt_add_qml_module(texfix
         qml/RunView.qml
         qml/UsageControls.qml
         qml/ProfileView.qml
+        qml/SourcesView.qml
         qml/ChatPane.qml
         qml/PlanView.qml
         qml/ConceptPlan.qml

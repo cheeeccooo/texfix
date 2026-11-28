@@ -27,6 +27,7 @@
 #include <QThread>
 #include "core/Snippets.h"
 #include "core/Sort.h"
+#include "core/Sources.h"
 #include "core/Style.h"
 #include "core/StyleSwitch.h"
 #include "core/SyncTex.h"
@@ -1452,7 +1453,9 @@ private slots:
         QCOMPARE(prepared.wanted.value("fonti/coda/B · Derivate.tex").after, "src/src1.tex");       // senza data: dopo la lezione 1
         QVERIFY(prepared.order.isEmpty());                                                            // per data non si riordina
         const QString serie = files::read(p.path("fonti/coda/insieme · Serie.tex"));
-        QVERIFY2(serie.startsWith("\\newcommand{\\RR}{\\mathbb{R}}\n\\begin{document}\n% da A\na3\na4\n"), qPrintable(serie));   // le macro di B, le righe dei concetti
+        // in cima i genitori, poi le macro di B, le righe dei concetti
+        QVERIFY2(serie.startsWith("% Pezzo preparato da Texfix con A.md, B.tex, per «Serie».\n\\newcommand{\\RR}{\\mathbb{R}}\n\\begin{document}\n% da A\na3\na4\n"),
+                 qPrintable(serie));
         QVERIFY(serie.contains("% da B · 5 ottobre\n"));
         QVERIFY(!serie.contains("a1"));                                                   // A.1 va nella lezione 1
         QCOMPARE(prepared.tasks.size(), 1);                                               // le due aggiunte alla lezione 1: un compito solo
@@ -1467,6 +1470,24 @@ private slots:
         QCOMPARE(prepared.tasks[0].sources.size(), 2);
         QVERIFY(QFileInfo::exists(p.path("fonti/usate/smistate/A.md")) && QFileInfo::exists(p.path("fonti/usate/smistate/B.tex")));
         QVERIFY(!QFileInfo::exists(p.path("fonti/coda/A.md")));
+        // ogni pezzo ricorda i suoi genitori, con i concetti presi da ognuno: Serie mette insieme A e B
+        const sources::Map family = sources::map(p, false);
+        QCOMPARE(family.originals.size(), 2);
+        QCOMPARE(family.originals[0].name, "A.md");
+        const auto serieIt = std::find_if(family.children.begin(), family.children.end(), [](const sources::Child &c) { return c.name == "insieme · Serie.tex"; });
+        QVERIFY(serieIt != family.children.end());
+        QVERIFY(serieIt->arriving);
+        QCOMPARE(serieIt->purpose, "Serie");
+        QCOMPARE(serieIt->parents.size(), 2);
+        QCOMPARE(serieIt->parents[0].file, "fonti/usate/smistate/A.md");
+        QCOMPARE(serieIt->parents[0].concepts, QStringList{"Secondo"});
+        QCOMPARE(serieIt->parents[1].file, "fonti/usate/smistate/B.tex");
+        QCOMPARE(family.originals[0].children.size(), 2);                                 // A: Serie, e la versione sola per la lezione 1
+        QCOMPARE(family.originals[1].children.size(), 3);                                 // B: Serie, le aggiunte alla lezione 1, Derivate
+        const auto added = std::find_if(family.children.begin(), family.children.end(), [](const sources::Child &c) { return c.name == "insieme · Secondo.tex"; });
+        QVERIFY(added != family.children.end());
+        QCOMPARE(added->parents.size(), 1);                                                // le due lezioni di B.tex: un genitore solo
+        QCOMPARE(added->parents[0].concepts, (QStringList{"Secondo", "Primo"}));
 
         // un'istruzione rifà la mappa: il modello riceve le decisioni e le istruzioni, i concetti si leggono una volta
         QDir(p.path("fonti/usate/smistate")).removeRecursively();
@@ -1802,6 +1823,72 @@ private slots:
         QVERIFY2(prepared.tasks.first().message.contains(named(made[0])) || prepared.tasks.first().message.contains(named(made[1])),
                  qPrintable(prepared.tasks.first().message));
         QVERIFY(QFileInfo::exists(p.path("fonti/usate/smistate/S.pdf")));
+        // i pezzi di un PDF ricordano le pagine prese
+        const sources::Map family = sources::map(p, false);
+        QCOMPARE(family.children.size(), 2);
+        QCOMPARE(family.children[0].name, "S · Tre.pdf");
+        QCOMPARE(family.children[0].parents[0].pages, "3-4");
+        QCOMPARE(family.children[0].parents[0].file, "fonti/usate/smistate/S.pdf");
+        QCOMPARE(family.children[1].parents[0].pages, "1-2");
+    }
+
+    // Le fonti originali e le figlie: dal registro, o (pezzi nati prima del registro) dal nome e dalle righe «% da»; le
+    // lezioni che le usano; le versioni sostituite accanto all'originale.
+    void sourcesMap()
+    {
+        QTemporaryDir dir;
+        const QString root = dir.filePath("prova");
+        QCOMPARE(Project::create(root), QString());
+        const Project p(root);
+        QString main = files::read(p.path("main.tex"));
+        files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/src1.tex}\n\\input{src/src2.tex}\n\\end{document}"));
+        files::write(p.path("src/src1.tex"), "\\section{Limiti}\n\\lezione{1}{01/10/2026}\n% @L1.1 · A · Limiti.tex r. 1-4\nuno\n");
+        files::write(p.path("src/src2.tex"), "\\section{Serie}\n\\lezione{2}{02/10/2026}\n% @L2.1 · insieme · Serie (2).tex\ndue\n");
+        files::write(p.path("fonti/usate/smistate/A.md"), "a\n");
+        files::write(p.path("fonti/usate/smistate/B.pdf"), "b\n");
+        files::write(p.path("fonti/usate/lezione 1/A · Limiti.tex"), "% da A\na\n");                     // prima del registro
+        files::write(p.path("fonti/usate/lezione 2/insieme · Serie (2).tex"), "% da A\na\n% da B · 5 ottobre\nb\n");
+        files::write(p.path("fonti/usate/lezione 2/vecchia.pdf"), "v\n");                                  // usata intera
+        files::write(p.path("fonti/usate/lezione 2/precedenti/2026-11-20 vecchia.pdf"), "w\n");
+        files::write(p.path("fonti/usate/sola.txt"), "s\n");
+        files::write(p.path("fonti/coda/B · Nuovo.pdf"), "n\n");                                             // in arrivo, dal registro
+        sources::remember(p, "fonti/coda/B · Nuovo.pdf", {sources::Parent{"B.pdf", {}, sources::pageRanges({8, 3, 4, 5}), {"Integrali"}}}, "Nuovo");
+        files::write(p.path("fonti/coda/C · Perso.tex"), "c\n");                                             // nessun C fra le usate: non è una figlia
+
+        const sources::Map m = sources::map(p, false);
+        QStringList names;
+        for (const sources::Original &o : m.originals)
+            names << o.name;
+        QCOMPARE(names, (QStringList{"A.md", "B.pdf", "sola.txt", "vecchia.pdf"}));
+        QCOMPARE(m.children.size(), 3);
+        const sources::Original &a = m.originals[0], &b = m.originals[1], &alone = m.originals[2], &old = m.originals[3];
+        QCOMPARE(a.children.size(), 2);                                                   // Limiti e Serie
+        QCOMPARE(a.lessons, (QStringList{"src/src1.tex", "src/src2.tex"}));
+        QCOMPARE(b.children.size(), 2);                                                   // Serie (dalle righe «% da») e il pezzo in arrivo
+        QCOMPARE(b.lessons, QStringList{"src/src2.tex"});
+        QVERIFY(alone.lessons.isEmpty() && alone.children.isEmpty());
+        QCOMPARE(old.lessons, QStringList{"src/src2.tex"});                               // per data: la cartella «lezione 2»
+        QCOMPARE(old.previous, QStringList{"fonti/usate/lezione 2/precedenti/2026-11-20 vecchia.pdf"});
+        const sources::Child &fresh = m.children[1];               // per nome: A · Limiti, B · Nuovo, insieme · Serie
+        QCOMPARE(fresh.name, "B · Nuovo.pdf");
+        QVERIFY(fresh.arriving && fresh.lessons.isEmpty());
+        QCOMPARE(fresh.parents[0].pages, "3-5, 8");
+        QCOMPARE(fresh.parents[0].file, "fonti/usate/smistate/B.pdf");
+        QCOMPARE(fresh.created, QDate::currentDate().toString(Qt::ISODate));
+        QCOMPARE(m.children[2].name, "insieme · Serie (2).tex");
+        QCOMPARE(m.children[2].parents.size(), 2);
+        QCOMPARE(m.children[2].lessons, QStringList{"src/src2.tex"});
+        QCOMPARE(m.children[2].purpose, "Serie (2)");
+
+        // un nome nuovo non prende quello di una fonte che c'è, in arrivo o usata
+        QCOMPARE(sources::freshName(p, "A · Limiti.tex"), "fonti/coda/A · Limiti (2).tex");
+        QCOMPARE(sources::freshName(p, "A · Altro.tex"), "fonti/coda/A · Altro.tex");
+        // spostato con un nome libero, il pezzo resta lui per il registro
+        QVERIFY(QFile::rename(p.path("fonti/coda/B · Nuovo.pdf"), p.path("fonti/usate/lezione 2/B · Nuovo (2).pdf")));
+        const sources::Map moved = sources::map(p, false);
+        QCOMPARE(moved.children[1].name, "B · Nuovo (2).pdf");
+        QCOMPARE(moved.children[1].purpose, "Nuovo");
+        QVERIFY(!moved.children[1].arriving);
     }
 
     // Per data, una lezione nuova va al suo posto nel calendario anche se le lezioni di un lavoro sono pronte in un altro

@@ -307,7 +307,14 @@ Rectangle {
                 onActionAsked: Workspace.sortMaterial(files.filter(q => q.state === "errore").map(q => q.file))
             }
             FileGroup { title: "Documento"; files: Workspace.documentFiles }
-            FileGroup { title: "Fonti senza lezione"; files: Workspace.strays; visible: files.length > 0 }
+            // le fonti originali usate, con le lezioni che le usano; «Gestisci» mostra le figlie di ognuna
+            FileGroup {
+                title: "Fonti"
+                files: Workspace.originals
+                visible: files.length > 0
+                action: "Gestisci"
+                onActionAsked: root.fileChosen("fonti:")
+            }
             // ci si trascinano file: restano del progetto, e nessuno li cambia
             Item {
                 width: column.width

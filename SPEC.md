@@ -124,7 +124,7 @@ nome, `fatta` dentro `salvataggi/lezioni/<srcN>.json`, dubbi come stringhe «P1:
 - **[C]** ▶ File e ▶▶ Tutto sono spenti mentre si compila.
 
 ### 3.3 Albero del progetto e stato delle lezioni
-- **[S]** Gruppi dell'albero: Lavori; Lezioni (o Argomenti); In arrivo (§3.4); Documento (main, `generated.tex`, file fuori dal main); Fonti senza lezione; Da consultare (`docs/`, ci si trascinano file); Esiti; Immagini (chiuso, divise per il file che le usa).
+- **[S]** Gruppi dell'albero: Lavori; Lezioni (o Argomenti); In arrivo (§3.4); Documento (main, `generated.tex`, file fuori dal main); Fonti (gli originali usati, con le lezioni che li usano; «Gestisci» mostra le fonti figlie di ognuno e i genitori di ogni figlia); Da consultare (`docs/`, ci si trascinano file); Esiti; Immagini (chiuso, divise per il file che le usa).
 - **[S]** Una lezione è una riga: pallino dello stato, numero, titolo, data. Il pallino è verde (pronta, con ✓ se fatta), giallo (da rivedere), rosso (errori) o grigio (mai compilata). Dentro ci sono le righe Dubbi, Correzioni, Impaginazione, Figure con il loro conto (un clic apre il pannello su quella lezione) e il ramo Fonti.
 - **[S]** Il nome sta a sinistra; a destra, piccolo, il dettaglio (data, conto, stato). Ogni voce ha il nome intero nel suggerimento.
 - **[S]** Un clic apre ciò che va in una scheda; il doppio clic apre anche ciò che prende la finestra o un'altra app; la freccia apre solo il ramo. Ciò che l'utente apre o chiude resta così fra un aggiornamento e l'altro.

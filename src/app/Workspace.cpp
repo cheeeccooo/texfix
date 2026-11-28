@@ -19,6 +19,7 @@
 #include "core/Run.h"
 #include "core/Rules.h"
 #include "core/Sort.h"
+#include "core/Sources.h"
 #include "core/TexSource.h"
 #include "core/StyleSwitch.h"
 #include "core/SyncTex.h"
@@ -503,39 +504,35 @@ void Workspace::refreshTree()
     QStringList inMain;
     m_openDoubts = m_openDeclared = m_openFigures = m_openLayout = 0;
     m_openFigures = figures::unadopted(m_project, m_style);      // le figure scritte fuori, non ancora nel registro
-    // le fonti usate, e di chi sono: della lezione che le nomina nei suoi marcatori, o della cartella «lezione N»
-    struct Used { QString file, name, bare, folder; bool taken = false; };
-    QList<Used> used;
-    for (QDirIterator it(m_project.path("fonti/usate"), QDir::Files, QDirIterator::Subdirectories); it.hasNext();) {
-        const QString path = it.next();
-        if (it.fileName().startsWith('.') || path.contains("/precedenti/"))
-            continue;
-        used << Used{m_project.relative(path), it.fileName(), files::bare(it.fileName()), QFileInfo(path).dir().dirName()};
-    }
-    std::sort(used.begin(), used.end(), [](const Used &a, const Used &b) { return a.name.localeAwareCompare(b.name) < 0; });
-    QStringList texts;
-    static const QRegularExpression marker(R"(^% @L\d+\.\d+ · (.+?) (?:pp?\.|r\.)\s*[\d-]+\s*$)", QRegularExpression::MultilineOption);
+    // le fonti usate, e di chi sono (sources::map: della lezione che le nomina nei suoi marcatori, o della cartella
+    // «lezione N»; un originale smistato delle lezioni che hanno le sue figlie)
     const bool byTopic = m_settings.byTopic();
-    for (const Lesson &lesson : m_project.lessons()) {
+    const QList<Lesson> known = m_project.lessons();
+    QHash<QString, QString> textOf;
+    for (const Lesson &lesson : known)
+        textOf.insert(lesson.file, files::read(m_project.path(lesson.file)));
+    const sources::Map sourceMap = sources::map(m_project, byTopic, textOf);
+    QList<std::pair<QString, QString>> used;           // (file, nome) di ogni fonte usata, originale o figlia, per nome
+    QHash<QString, QStringList> usedBy;                // fonte usata → le sue lezioni
+    for (const sources::Original &o : sourceMap.originals) {
+        used.append({o.file, o.name});
+        usedBy.insert(o.file, o.lessons);
+    }
+    for (const sources::Child &c : sourceMap.children)
+        if (!c.arriving) {
+            used.append({c.file, c.name});
+            usedBy.insert(c.file, c.lessons);
+        }
+    std::sort(used.begin(), used.end(), [](const auto &a, const auto &b) { return a.second.localeAwareCompare(b.second) < 0; });
+    QStringList texts;
+    for (const Lesson &lesson : known) {
         inMain << lesson.file;
-        const QString text = files::read(m_project.path(lesson.file));
+        const QString text = textOf.value(lesson.file);
         texts << text;
-        QSet<QString> named, pieces;                   // pieces: gli originali dei pezzi («derivate · Derivate.tex» → derivate)
-        for (auto it = marker.globalMatch(text); it.hasNext();) {
-            const QString source = it.next().captured(1);
-            named << files::bare(source);
-            if (source.contains(QStringLiteral(" · ")))
-                pieces << files::bare(source.section(QStringLiteral(" · "), 0, 0));
-        }
         QVariantList sources;
-        for (Used &u : used) {
-            // un originale smistato appartiene alle lezioni che hanno i suoi pezzi
-            const bool sorted = u.folder == QStringLiteral("smistate") && pieces.contains(files::bare(QFileInfo(u.name).completeBaseName()));
-            if (named.contains(u.bare) || sorted || (!byTopic && lesson.number > 0 && u.folder == QStringLiteral("lezione %1").arg(lesson.number))) {
-                u.taken = true;
-                sources << QVariantMap{{"file", u.file}, {"name", u.name}};
-            }
-        }
+        for (const auto &[file, name] : std::as_const(used))
+            if (usedBy.value(file).contains(lesson.file))
+                sources << QVariantMap{{"file", file}, {"name", name}};
         // ciò che c'è da rivedere nella lezione: quanto resta, e se c'è qualcosa da mostrare
         int allDoubts = 0, allDeclared = 0, allFigures = 0;
         review::Counts open;
@@ -650,10 +647,19 @@ void Workspace::refreshTree()
         const QString stem = QFileInfo(name).completeBaseName();
         outcomes << QVariantMap{{"file", "salvataggi/esiti/" + name}, {"name", stem.section(" — ", 1)}, {"detail", stem.section(" — ", 0, 0)}};
     }
-    QVariantList strays;                               // le fonti usate che nessuna lezione nomina
-    for (const Used &u : used)
-        if (!u.taken)
-            strays << QVariantMap{{"file", u.file}, {"name", u.name}};
+    QVariantList originals;                            // le fonti originali: a destra le lezioni che le usano
+    QHash<QString, QString> shortName;                 // lezione → «3», o il titolo per argomento
+    for (const Lesson &lesson : known)
+        shortName.insert(lesson.file, byTopic || lesson.number <= 0 ? lesson.title : QString::number(lesson.number));
+    for (const sources::Original &o : sourceMap.originals) {
+        QStringList where;
+        for (const QString &lesson : o.lessons)
+            where << shortName.value(lesson);
+        const QString detail = where.isEmpty() ? QStringLiteral("senza lezione")
+                             : byTopic ? (where.size() == 1 ? where.first() : QStringLiteral("%1 argomenti").arg(where.size()))
+                             : (where.size() == 1 ? QStringLiteral("lezione ") : QStringLiteral("lezioni ")) + where.join(", ");
+        originals << QVariantMap{{"file", o.file}, {"name", o.name}, {"detail", detail}, {"state", where.isEmpty() ? "sola" : ""}};
+    }
     const QVariantList documents = listing("docs");
     // in arrivo: ogni file ha uno stato (state: piano, lavoro, attesa, errore, smistare) e il suo perché
     QHash<QString, QString> inPlan;                    // file → il piano che lo contiene
@@ -704,7 +710,6 @@ void Workspace::refreshTree()
         v = entry;
     }
     QVariantList images = listing("imgs");             // di ogni immagine, la lezione che la usa
-    const QList<Lesson> known = m_project.lessons();
     for (QVariant &v : images) {
         QVariantMap image = v.toMap();
         const QString stem = QFileInfo(image.value("file").toString()).completeBaseName();
@@ -715,10 +720,10 @@ void Workspace::refreshTree()
             }
         v = image;
     }
-    if (gitChanged || strays != m_strays || outcomes != m_outcomes || jobs != m_jobs || lessons != m_lessons || others != m_documentFiles || queue != m_queue || documents != m_documents || images != m_images) {
+    if (gitChanged || originals != m_originals || outcomes != m_outcomes || jobs != m_jobs || lessons != m_lessons || others != m_documentFiles || queue != m_queue || documents != m_documents || images != m_images) {
         m_jobs = jobs;
         m_outcomes = outcomes;
-        m_strays = strays;
+        m_originals = originals;
         m_lessons = lessons;
         m_documentFiles = others;
         m_queue = queue;
@@ -2457,6 +2462,41 @@ void Workspace::newVersion(const QString &used, const QString &path)
     checkpoint(QStringLiteral("Materiale aggiunto"));
     refreshTree();
     say(QStringLiteral("%1 è in arrivo: «Smista» la riconosce come versione nuova.").arg(QFileInfo(target).fileName()));
+}
+
+QVariantMap Workspace::sourceMap() const
+{
+    if (!hasProject())
+        return {};
+    QHash<QString, QString> label;                     // lezione → «Lezione 3 · Limiti», o il titolo dell'argomento
+    for (const Lesson &lesson : m_project.lessons())
+        label.insert(lesson.file, m_settings.byTopic() || lesson.number <= 0 ? lesson.title
+                                  : QStringLiteral("Lezione %1 · %2").arg(lesson.number).arg(lesson.title));
+    auto lessonsOf = [&](const QStringList &files) {
+        QVariantList out;
+        for (const QString &f : files)
+            out << QVariantMap{{"file", f}, {"label", label.value(f, QFileInfo(f).completeBaseName())}};
+        return out;
+    };
+    const sources::Map map = sources::map(m_project, m_settings.byTopic());
+    QVariantList originals, children;
+    for (const sources::Original &o : map.originals) {
+        QVariantList kids, previous;
+        for (int c : o.children)
+            kids << c;
+        for (const QString &p : o.previous)
+            previous << QVariantMap{{"file", p}, {"name", QFileInfo(p).fileName()}};
+        originals << QVariantMap{{"file", o.file}, {"name", o.name}, {"folder", o.folder}, {"lessons", lessonsOf(o.lessons)},
+                                 {"children", kids}, {"previous", previous}};
+    }
+    for (const sources::Child &c : map.children) {
+        QVariantList parents;
+        for (const sources::Parent &p : c.parents)
+            parents << QVariantMap{{"name", p.name}, {"file", p.file}, {"pages", p.pages}, {"concepts", p.concepts}};
+        children << QVariantMap{{"file", c.file}, {"name", c.name}, {"arriving", c.arriving}, {"purpose", c.purpose},
+                                {"created", c.created}, {"lessons", lessonsOf(c.lessons)}, {"parents", parents}};
+    }
+    return {{"originals", originals}, {"children", children}};
 }
 
 void Workspace::addDocuments(const QStringList &paths)

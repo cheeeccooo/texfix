@@ -4,6 +4,7 @@
 #include "core/Files.h"
 #include "core/NewLesson.h"
 #include "core/Pages.h"
+#include "core/Sources.h"
 #include "core/Plans.h"
 #include "core/TexSource.h"
 #include "core/Tools.h"
@@ -395,6 +396,13 @@ Prepared prepare(const Project &project, const QJsonObject &document)
                 order << key;
             ranges[key] << std::pair{concepts.value(id).toObject().value("from").toInt(), concepts.value(id).toObject().value("to").toInt()};
         }
+        auto conceptsOf = [&](const QString &key) {   // i titoli dei concetti presi da una fonte
+            QStringList out;
+            for (const QString &id : ids)
+                if (holderOf(id) == key && !out.contains(titleOf(id)))
+                    out << titleOf(id);
+            return out;
+        };
         QStringList made, texts;                       // texts: le fonti che finiscono nel .tex (non le pagine)
         QString texBody, texHead;
         for (const QString &key : std::as_const(order)) {
@@ -418,13 +426,14 @@ Prepared prepare(const Project &project, const QJsonObject &document)
                             parts << one;
                     }
                 std::sort(parts.begin(), parts.end());
-                const QString target = files::freeName(project.path(QStringLiteral("fonti/coda/%1 · %2.pdf").arg(src.value("file").toString(), fileSafe(title))));
+                const QString target = project.path(sources::freshName(project, QStringLiteral("%1 · %2.pdf").arg(src.value("file").toString(), fileSafe(title))));
                 if (!Pages::unite(parts, target, work)) {
                     *failure = parts.isEmpty() ? QStringLiteral("Non riesco a ritagliare le pagine di %1 (pdfseparate di poppler non le separa).").arg(src.value("name").toString())
                                                : QStringLiteral("Non riesco a rimettere insieme le pagine di %1.").arg(src.value("name").toString());
                     return {};
                 }
                 made << project.relative(target);
+                sources::remember(project, made.last(), {sources::Parent{QFileInfo(path).fileName(), {}, sources::pageRanges(QList<int>(taken.begin(), taken.end())), conceptsOf(key)}}, title);
                 continue;
             }
             if (Pages::kindOf(path) == "tex")
@@ -443,9 +452,23 @@ Prepared prepare(const Project &project, const QJsonObject &document)
         }
         if (!texBody.isEmpty()) {
             const QString base = texts.size() == 1 ? sources.value(texts.first()).value("file").toString() : QStringLiteral("insieme");
-            const QString target = files::freeName(project.path(QStringLiteral("fonti/coda/%1 · %2.tex").arg(base, fileSafe(title))));
-            files::write(target, texHead + "\\begin{document}\n" + texBody + "\\end{document}\n");
+            const QString target = project.path(sources::freshName(project, QStringLiteral("%1 · %2.tex").arg(base, fileSafe(title))));
+            // i genitori anche dentro il pezzo, in cima: chi lo apre sa da dove viene
+            QList<sources::Parent> parents;
+            QStringList names;
+            for (const QString &key : std::as_const(texts)) {
+                const QString name = QFileInfo(texsource::parseSpec(sources.value(key).value("source").toString()).path).fileName();
+                if (const qsizetype at = names.indexOf(name); at >= 0) {       // due lezioni dello stesso .tex: un genitore solo
+                    parents[at].concepts += conceptsOf(key);
+                    continue;
+                }
+                names << name;
+                parents << sources::Parent{name, {}, {}, conceptsOf(key)};
+            }
+            const QString head = QStringLiteral("% Pezzo preparato da Texfix con %1, per «%2».\n").arg(names.join(", "), title);
+            files::write(target, head + texHead + "\\begin{document}\n" + texBody + "\\end{document}\n");
             made.prepend(project.relative(target));
+            sources::remember(project, made.first(), parents, title);
         }
         return made;
     };

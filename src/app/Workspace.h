@@ -42,7 +42,9 @@ class Workspace : public QObject {
     Q_PROPERTY(QVariantList queue READ queue NOTIFY treeChanged)
     Q_PROPERTY(QVariantList documents READ documents NOTIFY treeChanged)
     Q_PROPERTY(QVariantList images READ images NOTIFY treeChanged)
-    Q_PROPERTY(QVariantList strays READ strays NOTIFY treeChanged)        // le fonti usate che nessuna lezione nomina
+    // Le fonti originali usate (non i pezzi che lo smistamento ne ha fatto): file, name, detail (le lezioni che le usano,
+    // o «senza lezione»), state («sola» se nessuna lezione la usa).
+    Q_PROPERTY(QVariantList originals READ originals NOTIFY treeChanged)
     Q_PROPERTY(QVariantList outcomes READ outcomes NOTIFY treeChanged)    // gli esiti archiviati: file, name (il titolo), detail (quando)
     Q_PROPERTY(bool compiling READ compiling NOTIFY compilingChanged)
     Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
@@ -108,7 +110,7 @@ public:
     QVariantList documents() const { return m_documents; }
     QVariantList images() const { return m_images; }
     QVariantList outcomes() const { return m_outcomes; }
-    QVariantList strays() const { return m_strays; }
+    QVariantList originals() const { return m_originals; }
     bool compiling() const { return m_compiler.isRunning(); }
     double progress() const { return m_progress; }
     QString progressLabel() const { return m_progressLabel; }
@@ -311,6 +313,11 @@ public:
     // perché (il dettaglio della sua riga) e si riprova con sortMaterial.
     Q_INVOKABLE void addMaterial(const QStringList &paths, const QString &lesson = {});
     Q_INVOKABLE void newVersion(const QString &used, const QString &path);
+    // Gestisci fonti (la scheda «fonti:»): ogni originale con le figlie che lo smistamento ne ha fatto, e ogni figlia con
+    // i suoi genitori (sources::map). originals: file, name, folder, lessons [{file, label}], children [indici],
+    // previous [{file, name}]; children: file, name, arriving, purpose, created, lessons, parents [{name, file, pages,
+    // concepts}]. Si rilegge a ogni treeChanged.
+    Q_INVOKABLE QVariantMap sourceMap() const;
     Q_INVOKABLE void addDocuments(const QStringList &paths);               // copia dei file fra quelli da consultare (docs/)
     Q_INVOKABLE static QStringList localPaths(const QList<QUrl> &urls);
     Q_INVOKABLE void sortMaterial(const QStringList &sources);
@@ -604,7 +611,7 @@ private:
     };
     QList<Later> m_later;
     bool m_tryAnyway = false;                          // «Adesso»: si prova una volta senza guardare il limite ricordato
-    QVariantList m_recent, m_outcomes, m_strays, m_jobs, m_lessons, m_documentFiles, m_queue, m_documents, m_images, m_issues;
+    QVariantList m_recent, m_outcomes, m_originals, m_jobs, m_lessons, m_documentFiles, m_queue, m_documents, m_images, m_issues;
     QHash<QString, QString> m_states;                  // lezione → stato dell'ultima compilazione
     QHash<QString, QString> m_details;
     double m_progress = 0;

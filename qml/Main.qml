@@ -132,6 +132,8 @@ ApplicationWindow {
             Action { text: "Riepilogo figure"; enabled: Workspace.hasProject; onTriggered: project.openFile("rivedi:figure") }
             Action { text: "Riepilogo impaginazioni"; enabled: Workspace.hasProject; onTriggered: project.reviewLayout() }
             MenuSeparator {}
+            Action { text: "Gestisci fonti…"; enabled: Workspace.hasProject; onTriggered: project.openFile("fonti:") }
+            MenuSeparator {}
             Action { text: "Impostazioni del progetto…"; shortcut: "Ctrl+,"; enabled: Workspace.hasProject; onTriggered: settingsSheet.open() }
         }
         Menu {
