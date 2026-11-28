@@ -6,6 +6,7 @@
 #include "core/Pages.h"
 #include "core/Sources.h"
 #include "core/Plans.h"
+#include "core/Review.h"
 #include "core/TexSource.h"
 #include "core/Tools.h"
 
@@ -21,15 +22,11 @@ namespace tx::sort {
 
 namespace {
 
-// La lezione che ha una fonte usata: quella della sua cartella «lezione N».
-QString ownerOf(const Project &project, const QString &used)
+// Due file con gli stessi byte.
+bool sameBytes(const QString &a, const QString &b)
 {
-    static const QRegularExpression folder(R"(fonti/usate/lezione (\d+)/)");
-    const int number = folder.match(used).captured(1).toInt();
-    for (const Lesson &lesson : project.lessons())
-        if (number > 0 && lesson.number == number)
-            return lesson.file;
-    return {};
+    QFile x(a), y(b);
+    return x.size() == y.size() && x.open(QIODevice::ReadOnly) && y.open(QIODevice::ReadOnly) && x.readAll() == y.readAll();
 }
 
 QString settingsLine(const Settings &settings)
@@ -62,25 +59,34 @@ Outcome plan(const Project &project, const Settings &settings, const QStringList
     // senza modello: doppioni, versioni nuove, file che non si leggono
     QStringList survey, known;
     QJsonArray versions;
-    QSet<QString> asNew;                               // versioni che l'utente vuole smistare come materiale nuovo
+    QHash<QString, QString> decidedVersion;            // fonte → ciò che l'utente ha scelto prima: porta, nuovo, salta
     for (const QJsonValue &v : previous.value("versioni").toArray())
-        if (v.toObject().value("valore").toString() == "nuovo")
-            asNew.insert(v.toObject().value("fonte").toString());
+        decidedVersion.insert(v.toObject().value("fonte").toString(), v.toObject().value("valore").toString());
+    const QHash<QString, QString> chosenVersions = newlesson::chosenVersions(project);   // «Carica una versione nuova…»
+    QHash<QString, QString> replacing;                 // le versioni nuove che prendono il posto della vecchia: file → originale
     for (const QString &rel : files) {
         const QString name = QFileInfo(rel).fileName(), path = project.path(rel), kind = Pages::kindOf(name);
         if (!QFileInfo::exists(path)) {
             out.unread.insert(rel, QStringLiteral("il file non c'è più"));
             continue;
         }
-        const newlesson::Version version = newlesson::versionOf(project, path);
+        newlesson::Version version = newlesson::versionOf(project, path);
+        if (const QString used = chosenVersions.value(rel); !used.isEmpty())
+            version = {used, sameBytes(path, project.path(used))};
         if (!version.used.isEmpty() && version.identical) {
             known << QStringLiteral("%1: è già fra le fonti usate, uguale").arg(name);
             continue;
         }
-        if (!version.used.isEmpty() && !asNew.contains(rel)) {
-            versions.append(QJsonObject{{"fonte", rel}, {"usata", version.used}, {"file", ownerOf(project, version.used)}, {"valore", "porta"},
-                                        {"titolo", QStringLiteral("%1 è una versione nuova di %2").arg(name, QFileInfo(version.used).fileName())}});
-            continue;
+        // una versione nuova si legge tutta: la mappa sa quali concetti del corso vengono dalla vecchia, salta ciò che è
+        // uguale, corregge ciò che è cambiato, mette il nuovo dove va e dice ciò che non c'è più
+        if (!version.used.isEmpty()) {
+            const QString value = decidedVersion.value(rel, QStringLiteral("porta"));
+            versions.append(QJsonObject{{"fonte", rel}, {"usata", version.used}, {"valore", value}, {"letta", value},
+                                        {"titolo", QStringLiteral("%1 è la versione nuova di %2").arg(name, QFileInfo(version.used).fileName())}});
+            if (value == "salta")
+                continue;
+            if (value == "porta")
+                replacing.insert(rel, version.used);
         }
         if (const Lesson owner = newlesson::namedBy(project, rel); !owner.file.isEmpty()) {   // rimasto in arrivo da un lavoro di prima
             known << QStringLiteral("%1: è già la lezione %2, i suoi blocchi vengono da lì").arg(name).arg(owner.number);
@@ -104,7 +110,7 @@ Outcome plan(const Project &project, const Settings &settings, const QStringList
                     if (lesson.file == target)
                         instructions += QStringLiteral("\nTHE USER ADDED THE MATERIAL «%1» TO THE UNIT «%2»: its concepts go there, unless one clearly belongs elsewhere.")
                                             .arg(QFileInfo(rel).completeBaseName(), lesson.title);
-        s = concepts::survey(project, settings.quality, survey, control, instructions);
+        s = concepts::survey(project, settings.quality, survey, control, instructions, replacing);
         out.cost = s.cost;
         known += s.known;
         for (auto it = s.unread.begin(); it != s.unread.end(); ++it)   // restano in arrivo, non riconosciuti, con il perché
@@ -130,14 +136,15 @@ Outcome plan(const Project &project, const Settings &settings, const QStringList
     QJsonArray sources, course;
     QJsonObject concepts;
     QSet<QString> needed;                              // i concetti del corso che il piano nomina
-    for (const QJsonValue &v : s.map.value("shared").toArray())
-        for (const QJsonValue &id : v.toObject().value("items").toArray())
-            needed.insert(id.toString());
+    for (const char *part : {"shared", "gone"})
+        for (const QJsonValue &v : s.map.value(part).toArray())
+            for (const QJsonValue &id : v.toObject().value(QLatin1String(part) == QLatin1String("shared") ? "items" : "concepts").toArray())
+                needed.insert(id.toString());
     for (const concepts::Holder &h : std::as_const(s.course)) {
         course.append(QJsonObject{{"key", h.key}, {"name", h.name}, {"source", h.source}});
-        for (const concepts::Concept &c : h.concepts)
+        for (const concepts::Concept &c : h.concepts)  // le righe servono a ciò che la versione nuova non ha più: un dubbio su quel passo
             if (needed.contains(c.id))
-                concepts.insert(c.id, QJsonObject{{"title", c.title}, {"what", c.what}});
+                concepts.insert(c.id, QJsonObject{{"title", c.title}, {"what", c.what}, {"from", c.from}, {"to", c.to}});
     }
     for (const concepts::Holder &h : std::as_const(s.fresh)) {
         const texsource::Ref ref = texsource::parseSpec(h.source);
@@ -189,9 +196,27 @@ Outcome plan(const Project &project, const Settings &settings, const QStringList
         }
         QStringList sorted = items;
         sorted.sort();
-        const QString proposal = QStringList{"one", "both", "skip"}.contains(g.value("proposal").toString()) ? g.value("proposal").toString() : QStringLiteral("one");
+        const QString proposal = QStringList{"one", "both", "skip", "update"}.contains(g.value("proposal").toString()) ? g.value("proposal").toString() : QStringLiteral("one");
         shared.append(QJsonObject{{"name", plain(g.value("name"))}, {"items", QJsonArray::fromStringList(items)}, {"note", plain(g.value("note"))},
                                   {"proposta", proposal}, {"valore", decided.value(sorted.join(','), proposal)}, {"ospite", host}});
+    }
+    // ciò che la versione nuova non ha più: per ogni passo un dubbio nella lezione («Lo tengo», «Lo tolgo»), se l'utente non dice di lasciarlo
+    QHash<QString, QString> decidedGone;
+    for (const QJsonValue &v : previous.value("tolti").toArray()) {
+        QStringList ids;
+        for (const QJsonValue &id : v.toObject().value("concepts").toArray())
+            ids << id.toString();
+        decidedGone.insert(ids.join(','), v.toObject().value("valore").toString());
+    }
+    QJsonArray gone;
+    for (const QJsonValue &v : s.map.value("gone").toArray()) {
+        QStringList ids;
+        for (const QJsonValue &id : v.toObject().value("concepts").toArray())
+            if (concepts.contains(id.toString()) && id.toString().startsWith('L'))
+                ids << id.toString();
+        if (!ids.isEmpty())
+            gone.append(QJsonObject{{"concepts", QJsonArray::fromStringList(ids)}, {"why", plain(v.toObject().value("why"))},
+                                    {"valore", decidedGone.value(ids.join(','), QStringLiteral("chiedi"))}});
     }
     QJsonArray destinations;
     for (const QJsonValue &v : s.map.value("place").toArray()) {
@@ -240,7 +265,7 @@ Outcome plan(const Project &project, const Settings &settings, const QStringList
                              for (const QJsonValue &v : s.map.value("skip").toArray())
                                  out.append(QJsonObject{{"concepts", v.toObject().value("concepts")}, {"why", plain(v.toObject().value("why"))}});
                              return out;
-                         }()}, {"gia", QJsonArray::fromStringList(known)}, {"versioni", versions},
+                         }()}, {"gia", QJsonArray::fromStringList(known)}, {"versioni", versions}, {"tolti", gone},
                          {"illeggibili", QJsonArray::fromStringList(unread)}, {"commento", ""}, {"nota_scaletta", ""}, {"programma", settings.program}, {"impostazioni", settingsLine(settings)},
                          {"ordine", QJsonObject{{"proposta", order}, {"valore", !order.isEmpty()}}},
                          {"costo", out.cost}, {"sezioni", QJsonArray()},
@@ -266,7 +291,8 @@ QString previousPlan(const QJsonObject &document)
             items << id.toString();
         const QString value = g.value("valore").toString();
         lines << QStringLiteral("- shared «%1» (%2): USER wants %3").arg(g.value("name").toString(), items.join(", "),
-                                                                          value == "one" ? QStringLiteral("one version, in %1").arg(g.value("ospite").toString())
+                                                                          value == "update" ? QStringLiteral("the new version to correct the course, in %1").arg(g.value("ospite").toString())
+                                                                          : value == "one" ? QStringLiteral("one version, in %1").arg(g.value("ospite").toString())
                                                                           : value == "both" ? QStringLiteral("to keep all of them") : QStringLiteral("to skip the new ones"));
     }
     for (const QJsonValue &v : document.value("destinazioni").toArray()) {
@@ -329,29 +355,75 @@ Prepared prepare(const Project &project, const QJsonObject &document)
             out.done << QStringLiteral("tolto %1, già fra le fonti usate").arg(QFileInfo(file).fileName());
         }
     }
-    // le versioni nuove: la vecchia in «precedenti», la nuova al suo posto, l'agente porta le differenze
+    // le versioni nuove (la mappa le ha già confrontate con il corso). Saltata: resta in arrivo e i suoi concetti non vanno da
+    // nessuna parte. Al posto della vecchia: la vecchia si toglie, con le figlie che venivano solo da lei, prima di fare i pezzi
+    // nuovi (che prendono i loro nomi). Le versioni vecchie non si tengono: «Annulla tutto il lavoro» le rimette
+    QSet<QString> skippedFiles;
+    QStringList versionNames;
+    const sources::Map family = sources::map(project, byTopic);
     for (const QJsonValue &v : document.value("versioni").toArray()) {
         const QJsonObject version = v.toObject();
-        if (version.value("valore").toString() != "porta")
-            continue;
-        const QString source = version.value("fonte").toString(), owner = version.value("file").toString(), used = version.value("usata").toString();
-        if (owner.isEmpty()) {
-            out.done << QStringLiteral("%1 resta in arrivo: non so quale lezione usava %2").arg(QFileInfo(source).fileName(), QFileInfo(used).fileName());
+        const QString source = version.value("fonte").toString(), used = version.value("usata").toString();
+        if (version.value("valore").toString() == "salta") {
+            skippedFiles.insert(source);
             continue;
         }
-        const QString copy = newlesson::replaceVersion(project, used, project.path(source));
-        if (copy.isEmpty()) {
-            out.done << QStringLiteral("non riesco a mettere %1 al posto della versione vecchia").arg(QFileInfo(source).fileName());
-            continue;
+        if (version.value("valore").toString() != "porta" || version.value("letta").toString("porta") != "porta")
+            continue;                                  // smistata come materiale a sé: la vecchia resta
+        versionNames << QFileInfo(source).fileName();
+        for (const sources::Original &o : family.originals) {
+            if (o.file != used)
+                continue;
+            QStringList dropped;
+            for (int c : o.children) {
+                const sources::Child &child = family.children[c];
+                if (std::any_of(child.parents.begin(), child.parents.end(), [&](const sources::Parent &p) { return p.file != used; }))
+                    continue;                          // viene anche da altri originali: resta, è ancora la loro
+                if (QFile::remove(project.path(child.file)))
+                    dropped << child.name;
+            }
+            sources::forget(project, dropped);
+            QFile::remove(project.path(o.file));
+            out.done << QStringLiteral("%1 prende il posto della versione di prima%2").arg(QFileInfo(source).fileName(),
+                         dropped.isEmpty() ? QString() : QStringLiteral(" (tolte anche le sue %1 fonti figlie)").arg(dropped.size()));
         }
-        out.tasks << Task{QStringLiteral("versione"), owner, QStringLiteral("Versione nuova di %1, nella %2").arg(QFileInfo(used).fileName(), lessonName(owner)), {copy},
-                          newlesson::updateMessage(owner, newlesson::forAgent(project, {copy}).first(), QFileInfo(used).path() + "/precedenti/")};
+    }
+    // ciò che la versione nuova non ha più: un dubbio nella lezione, sul suo passo («Lo tengo», «Lo tolgo»)
+    QHash<QString, QStringList> goneTitles;            // lezione → i concetti che l'agente non deve toccare
+    for (const QJsonValue &v : document.value("tolti").toArray()) {
+        if (versionNames.isEmpty() || v.toObject().value("valore").toString("chiedi") != "chiedi")
+            continue;
+        for (const QJsonValue &idValue : v.toObject().value("concepts").toArray()) {
+            const QString id = idValue.toString(), lesson = lessonOf.value(holderOf(id));
+            const QJsonObject c = concepts.value(id).toObject();
+            if (lesson.isEmpty() || c.value("from").toInt() <= 0)
+                continue;
+            QStringList lines = concepts::extract(files::read(project.path(lesson)), {{c.value("from").toInt(), c.value("to").toInt()}}).split('\n');
+            // il titolo, la data e i marcatori dei blocchi non si tolgono
+            static const QRegularExpression head(R"(^\s*(\\(section|lezione)\b|% @L\d))");
+            while (!lines.isEmpty() && (head.match(lines.first()).hasMatch() || lines.first().trimmed().isEmpty()))
+                lines.removeFirst();
+            const QString passage = lines.join('\n').trimmed(), title = c.value("title").toString(), names = versionNames.join(", ");
+            if (passage.isEmpty())
+                continue;
+            const QString failure = review::flag(project, lesson,
+                QStringLiteral("«%1» non è più nella versione nuova di %2: lo togli dalla lezione?").arg(title, names), names, passage,
+                QStringLiteral("Lo tengo"), {review::Reading{QStringLiteral("Lo tolgo"), QStringLiteral("% Tolto: «%1», che la versione nuova di %2 non ha più.").arg(title, names)}});
+            if (failure.isEmpty())
+                goneTitles[lesson] << "«" + title + "»";
+            else
+                out.done << QStringLiteral("«%1» non è più nella versione nuova di %2, ma non trovo il suo passo nella %3: guardalo tu").arg(title, names, lessonName(lesson));
+        }
     }
 
     // i concetti in comune: chi resta fuori dal suo posto, chi va in una lezione del corso
     QSet<QString> excluded;
+    for (auto it = concepts.begin(); it != concepts.end(); ++it)        // i concetti di una versione saltata
+        if (sources.contains(holderOf(it.key())) && skippedFiles.contains(texsource::parseSpec(sources.value(holderOf(it.key())).value("source").toString()).path))
+            excluded.insert(it.key());
     QHash<QString, QStringList> intoCourse;            // lezione del corso → concetti nuovi da portarci (una versione sola)
     QHash<QString, QStringList> courseNotes;           // lezione del corso → che cosa aggiungono
+    QHash<QString, QStringList> updateNotes;           // lezione del corso → che cosa cambia la versione nuova di una sua fonte
     QHash<QString, QStringList> joinHost;              // concetto nuovo ospite → altri concetti nuovi che si fondono con lui
     QHash<QString, QString> sharedNotes;               // concetto nuovo ospite → che cosa dire all'agente che li fonde
     for (const QJsonValue &v : document.value("comuni").toArray()) {
@@ -359,20 +431,23 @@ Prepared prepare(const Project &project, const QJsonObject &document)
         const QString value = g.value("valore").toString(), host = g.value("ospite").toString();
         QStringList fresh;
         for (const QJsonValue &id : g.value("items").toArray())
-            if (sources.contains(holderOf(id.toString())))
+            if (sources.contains(holderOf(id.toString())) && !excluded.contains(id.toString()))
                 fresh << id.toString();
         if (value == "skip") {
             for (const QString &id : std::as_const(fresh))
                 excluded.insert(id);
-        } else if (value == "one") {
+        } else if (value == "one" || value == "update") {
+            if (value == "update" && lessonOf.contains(holderOf(host)) && !fresh.isEmpty())
+                updateNotes[holderOf(host)] << QStringLiteral("«%1» (nella lezione: %2): %3").arg(g.value("name").toString(), titleOf(host), g.value("note").toString());
             for (const QString &id : std::as_const(fresh)) {
                 if (id == host)
                     continue;
                 excluded.insert(id);
                 if (lessonOf.contains(holderOf(host))) {
                     intoCourse[holderOf(host)] << id;
-                    courseNotes[holderOf(host)] << QStringLiteral("«%1» c'è già (%2): porta solo ciò che aggiunge, %3")
-                                                       .arg(g.value("name").toString(), titleOf(host), g.value("note").toString());
+                    if (value == "one")
+                        courseNotes[holderOf(host)] << QStringLiteral("«%1» c'è già (%2): porta solo ciò che aggiunge, %3")
+                                                           .arg(g.value("name").toString(), titleOf(host), g.value("note").toString());
                 } else {
                     joinHost[host] << id;
                     sharedNotes[host] = QStringLiteral("«%1» è in più fonti: una versione sola, con ciò che ognuna aggiunge (%2)")
@@ -585,8 +660,20 @@ Prepared prepare(const Project &project, const QJsonObject &document)
         Integration &into = integrations[lessonOf.value(it.key())];
         into.sources += made;
         into.named += newlesson::forAgent(project, made);
-        into.notes << QStringLiteral("Sono concetti che la lezione ha già: %1.").arg(courseNotes.value(it.key()).join("; "));
+        if (!courseNotes.value(it.key()).isEmpty())
+            into.notes << QStringLiteral("Sono concetti che la lezione ha già: %1.").arg(courseNotes.value(it.key()).join("; "));
+        if (!updateNotes.value(it.key()).isEmpty())
+            into.notes << QStringLiteral("Correzioni dalla versione nuova di una fonte della lezione: la versione nuova vince sul contenuto. Correggi i passi "
+                                         "della lezione che trattano questi concetti secondo la fonte nuova (che cosa è giusto, che cosa c'è e che cosa no); "
+                                         "ciò che non cambia non si riscrive, e la forma della lezione resta (titoli, riquadri, notazione, etichette, rimandi). "
+                                         "Non è un errore della fonte: non dichiararla come correzione. Se un passo da correggere è uno che l'utente ha già "
+                                         "deciso (lo strumento dubbi dice i dubbi decisi), scrivi la versione della fonte nuova e chiama segnala_dubbio con il "
+                                         "passo com'è ora e com'era: decide l'utente. I concetti: %1.").arg(updateNotes.value(it.key()).join("; "));
     }
+    for (auto it = goneTitles.begin(); it != goneTitles.end(); ++it)
+        if (integrations.contains(it.key()))
+            integrations[it.key()].notes << QStringLiteral("Non toccare i passi di %1: la versione nuova della fonte non li ha più, e Texfix chiede "
+                                                            "all'utente se toglierli.").arg(it.value().join(", "));
     for (auto it = integrations.begin(); it != integrations.end(); ++it)
         out.tasks << Task{QStringLiteral("integra"), it.key(), QStringLiteral("Aggiunte alla %1").arg(lessonName(it.key())), it->sources,
                           newlesson::integrateMessage(it.key(), it->named) + '\n' + it->notes.join('\n')};
@@ -613,8 +700,8 @@ Prepared prepare(const Project &project, const QJsonObject &document)
         read.insert(texsource::parseSpec(src.value("source").toString()).path);
     for (const QJsonValue &v : document.value("file").toArray()) {
         const QString file = v.toString();
-        if (!QFileInfo::exists(project.path(file)))
-            continue;
+        if (!QFileInfo::exists(project.path(file)) || skippedFiles.contains(file))
+            continue;                                  // una versione saltata resta in arrivo
         bool sorted = read.contains(file);
         if (!sorted && Pages::kindOf(file) == "tex") {         // un .tex con solo lezioni già nel corso
             const QList<newlesson::TexLecture> lectures = newlesson::texLectures(project, file);
@@ -695,19 +782,10 @@ Estimate estimate(const Project &project, const QJsonObject &plan, const QString
     for (const QJsonValue &v : plan.value("comuni").toArray()) {        // una versione sola, in una lezione del corso
         const QJsonObject g = v.toObject();
         const QString host = holderOf(g.value("ospite").toString());
-        if (g.value("valore").toString() == "one" && course.contains(host)) {
+        if ((g.value("valore").toString() == "one" || g.value("valore").toString() == "update") && course.contains(host)) {
             e.agent += sum(g.value("items").toArray());
             touched.insert(host);
         }
-    }
-    for (const QJsonValue &v : plan.value("versioni").toArray()) {      // le differenze di una versione nuova
-        const QJsonObject version = v.toObject();
-        if (version.value("valore").toString() != "porta")
-            continue;
-        const QString file = version.value("fonte").toString();
-        const int size = Pages::size(project.path(file));
-        e.agent += Pages::kindOf(file) == "pagine" ? PAGE * size : (Pages::kindOf(file) == "tex" ? TEX_LINES : TEXT_LINES) * size / 100.0;
-        touched.insert(version.value("file").toString());
     }
     e.agent += AGENT_BASE * touched.size();
     if (plan.value("formato").toString() != "concetti")   // un piano dell'agente: un compito per sezione con voci da fare

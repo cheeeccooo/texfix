@@ -58,8 +58,13 @@ Holder fromPages(const Project &project, Model &model, const QString &key, const
 // altro ordine è più logico). Ogni concetto nuovo sta in place o in skip; quelli in comune anche in shared. byTopic: il
 // corso è fatto di argomenti, non di lezioni. previous: la mappa di prima con le decisioni e le istruzioni dell'utente
 // («Rivedi piano»), come la legge il modello. program: i temi del programma del corso, in ordine (program()).
+// Le versioni nuove (SPEC §3.4): versionOf dice quali fonti nuove sono la versione nuova di una fonte usata (chiave della
+// fonte → il suo nome), oldOf quali concetti del corso vengono dalla versione vecchia (id → il nome). Allora il modello
+// salta ciò che è uguale, propone «update» (la versione nuova vince) per ciò che è cambiato, e dice in gone [{concepts
+// [id del corso…], why}] ciò che la versione nuova non ha più.
 QJsonObject map(Model &model, const QList<Holder> &course, const QList<Holder> &fresh, bool byTopic, QString *failure,
-                const QString &previous = {}, const QStringList &program = {});
+                const QString &previous = {}, const QStringList &program = {}, const QHash<QString, QString> &oldOf = {},
+                const QHash<QString, QString> &versionOf = {});
 
 // I temi del programma del corso (Settings::program), in ordine, una riga ciascuno («1. Titolo: che cosa tratta»). Il
 // modello lo legge una volta: la risposta resta in build/lavori/concetti/. Vuoto se il corso non ne ha uno.
@@ -77,6 +82,8 @@ struct Survey {
     double cost = 0;
     QJsonObject toJson() const;
 };
-Survey survey(const Project &project, const QString &quality, const QStringList &files, JobControl *control, const QString &previous = {});
+// versions: le fonti nuove che sono la versione nuova di una fonte usata (file in arrivo → l'originale usato).
+Survey survey(const Project &project, const QString &quality, const QStringList &files, JobControl *control, const QString &previous = {},
+              const QHash<QString, QString> &versions = {});
 
 }

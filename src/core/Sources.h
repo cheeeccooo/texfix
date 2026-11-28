@@ -51,6 +51,8 @@ Map map(const Project &project, bool byTopic, const QHash<QString, QString> &tex
 
 // Il pezzo appena fatto (relativo alla radice) e i suoi genitori, nel registro.
 void remember(const Project &project, const QString &child, const QList<Parent> &parents, const QString &purpose);
+// Toglie dal registro i pezzi che non ci sono più (per nome).
+void forget(const Project &project, const QStringList &children);
 // Un nome per un pezzo nuovo in `fonti/coda/` che nessuna fonte ha, in arrivo o usata: due pezzi con lo stesso nome in
 // due lezioni sarebbero lo stesso pezzo per il registro (un nome rimasto solo nel registro si riusa: la voce si
 // riscrive). Relativo alla radice.

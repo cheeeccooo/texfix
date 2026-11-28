@@ -94,9 +94,13 @@ bool hasInstructions(const QJsonObject &plan)
     for (const QJsonValue &d : plan.value("destinazioni").toArray())
         if (!d.toObject().value("nota").toString().trimmed().isEmpty())
             return true;
-    for (const QJsonValue &v : plan.value("versioni").toArray())
-        if (v.toObject().value("valore").toString() == "nuovo")
+    // una versione nuova letta in un modo (al posto della vecchia, o come materiale a sé) e ora voluta nell'altro: la mappa si
+    // rifà (saltarla no: «Avvia» la lascia in arrivo)
+    for (const QJsonValue &v : plan.value("versioni").toArray()) {
+        const QString value = v.toObject().value("valore").toString();
+        if (value != "salta" && value != v.toObject().value("letta").toString("porta"))
             return true;
+    }
     for (const QJsonValue &s : plan.value("salta").toArray())             // una parte da saltare che l'utente tiene
         if (!s.toObject().value("tieni").toArray().isEmpty())
             return true;

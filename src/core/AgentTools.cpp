@@ -54,6 +54,15 @@ QJsonArray tools()
                                     "modifica a una lezione: una lezione è finita solo quando compila pulita.", LESSON, {"lezione"}),
             tool("compila_documento", "Compila tutto il documento e dice errori e righe fuori misura."),
             tool("dubbi", "I dubbi di una lezione: la domanda, il passo com'è scritto, le letture possibili, se è già deciso.", LESSON, {"lezione"}),
+            tool("segnala_dubbio", "Apre un dubbio per l'utente quando la fonte nuova contraddice un passo che l'utente aveva già deciso "
+                                   "(un dubbio deciso, una correzione tenuta): scrivi nella lezione la versione della fonte, poi chiamalo con il "
+                                   "passo com'è scritto ora e com'era prima. L'utente sceglie in Rivedi dubbi; se sceglie «com'era» il passo torna così.",
+                 QJsonObject{{"lezione", QJsonObject{{"type", "string"}}},
+                             {"domanda", QJsonObject{{"type", "string"}, {"description", "Che cosa decidere, in una frase italiana"}}},
+                             {"passo", QJsonObject{{"type", "string"}, {"description", "Il passo com'è scritto ora nella lezione, esatto, una volta sola"}}},
+                             {"com_era", QJsonObject{{"type", "string"}, {"description", "Lo stesso passo com'era prima della tua modifica, esatto"}}},
+                             {"fonte", QJsonObject{{"type", "string"}, {"description", "Il nome della fonte nuova"}}}},
+                 {"lezione", "domanda", "passo", "com_era"}),
             tool("impagina", "Impagina una lezione che compila pulita: sistema ciò che cade a cavallo di due pagine e dice le mosse fatte e "
                              "quelle solo proposte.", LESSON, {"lezione"}),
             tool("chiudi_lezione", "Da chiamare quando una lezione scritta o completata da te compila pulita: la mette nel documento se manca, "
@@ -139,7 +148,7 @@ QString call(const Project &project, const Style &style, const QString &name, co
     };
     const QString lesson = arguments.value("lezione").toString();
     const bool writing = name == "compila_lezione" && !Compiler::reducedMain(project, lesson).isEmpty();   // anche una nuova, in src/
-    if ((name == "compila_lezione" || name == "dubbi" || name == "impagina") && !project.inputs().contains(lesson) && !writing)
+    if ((name == "compila_lezione" || name == "dubbi" || name == "impagina" || name == "segnala_dubbio") && !project.inputs().contains(lesson) && !writing)
         return fail(QStringLiteral("«%1» non è una lezione del documento. Le lezioni si vedono con stato_progetto.").arg(lesson));
 
     if (name == "stato_progetto") {
@@ -178,6 +187,12 @@ QString call(const Project &project, const Style &style, const QString &name, co
             lines << QStringLiteral("- %1 (%2): %3 Scritto: `%4`. Letture: %5.").arg(d.id, d.open ? "aperto" : "deciso", d.what, d.latex, readings.join(" | "));
         }
         return lines.isEmpty() ? QStringLiteral("Questa lezione non ha dubbi.") : lines.join('\n');
+    }
+    if (name == "segnala_dubbio") {
+        const QString failure = review::flag(project, lesson, arguments.value("domanda").toString(), arguments.value("fonte").toString(),
+                                             arguments.value("passo").toString(), QStringLiteral("La versione nuova della fonte"),
+                                             {review::Reading{QStringLiteral("Com'era"), arguments.value("com_era").toString()}});
+        return failure.isEmpty() ? QStringLiteral("Dubbio aperto: l'utente lo decide in Rivedi dubbi.") : fail(failure);
     }
     if (name == "impagina") {
         const layout::Result r = layout::lesson(project, style, lesson, control);
@@ -473,7 +488,7 @@ QString workerPrompt(const Settings &settings, const Style &style)
 
 Che cosa hai:
 - i file del progetto: li leggi e li modifichi con gli strumenti per i file. Le lezioni sono in `src/`, le fonti in `fonti/`;
-- gli strumenti di Texfix (stato_progetto, compila_lezione, dubbi, chiudi_lezione): sono l'unico modo di compilare. Non hai una shell.
+- gli strumenti di Texfix (stato_progetto, compila_lezione, dubbi, segnala_dubbio, chiudi_lezione): sono l'unico modo di compilare e di aprire un dubbio per l'utente. Non hai una shell.
 
 Regole che valgono sempre:
 - tocca solo la lezione del tuo compito (quella da completare, o quella nuova da scrivere); le fonti si leggono e basta. `main.tex`, `texfix.sty`, i `.sty` e `salvataggi/` non si toccano: chiudi_lezione mette nel documento una lezione nuova;

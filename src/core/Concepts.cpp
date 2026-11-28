@@ -3,12 +3,14 @@
 #include "core/Files.h"
 #include "core/NewLesson.h"
 #include "core/Settings.h"
+#include "core/Sources.h"
 #include "core/TexSource.h"
 
 #include <QLocale>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QRegularExpression>
 #include <QSet>
 
 #include <atomic>
@@ -31,9 +33,10 @@ const char *const MAP_PROMPT =
 Material without a date, in a course by lectures, is sorted by logic, not put at the end: its concepts go into the lectures they complete; only what no lecture covers becomes a new lecture, with its "after".
 3. "skip": new concepts with nothing to keep (title pages, indexes, administrative notes), with "why".
 4. "order", only in a course by topics and only when another order of the units makes the course clearly more logical (prerequisites before what uses them, the order of THE COURSE PROGRAM when it is given): the whole sequence, existing keys like "L3" and new units as "new:<their title>". Leave it out when the order is already right; never move units only to move them.
+5. NEW VERSIONS. A source marked NEW VERSION replaces an old version of itself that the course already used: the course concepts marked [old version of «X»] were written from that old version, and the new version wins on content. For each concept of a new version: when a course concept from its old version says the same thing, it goes in "skip" (why: it is already in the course, unchanged); when a course concept from its old version treats the same thing differently (corrected, extended, cut, reordered), it is "shared" with that course concept, "proposal": "update", "keep": the course id, and its "place" is that course unit; when it only matches other course concepts it is shared as usual; when it is new it is placed as usual (into the unit it completes, or into a new unit; a lecture the new version adds becomes a new lecture with its own date). "gone": the course concepts marked as coming from an old version that the new version no longer contains at all, [{"concepts": [course ids], "why"}]; not the ones it only says differently.
 Every new concept is in exactly one entry of "place" or "skip"; a shared new concept too (its place is where it would go if kept).
 The ids are only for you: never write them in "note" or "why" (name the material instead, like "la lezione 5" or "gli appunti del 20 ottobre").
-Return only a JSON object: {"shared": [...], "place": [{"concepts": [ids], "into": "L3" | "new", "title": "...", "date": "...", "after": "...", "why": "..."}], "skip": [{"concepts": [ids], "why": "..."}], "order": ["L2", "new:...", "L1"]})";
+Return only a JSON object: {"shared": [...], "place": [{"concepts": [ids], "into": "L3" | "new", "title": "...", "date": "...", "after": "...", "why": "..."}], "skip": [{"concepts": [ids], "why": "..."}], "order": ["L2", "new:...", "L1"], "gone": [{"concepts": [ids], "why": "..."}]})";
 
 const char *const PROGRAM_PROMPT =
     R"(You read the program, index or outline of a university course (usually in Italian). List its topics in the order the course follows them: one entry per topic a student studies as one chapter, with its sub-items merged into it.
@@ -220,7 +223,7 @@ QStringList program(const Project &project, Model &model)
 }
 
 QJsonObject map(Model &model, const QList<Holder> &course, const QList<Holder> &fresh, bool byTopic, QString *failure, const QString &previous,
-                const QStringList &program)
+                const QStringList &program, const QHash<QString, QString> &oldOf, const QHash<QString, QString> &versionOf)
 {
     QStringList request;
     if (!program.isEmpty())
@@ -229,7 +232,8 @@ QJsonObject map(Model &model, const QList<Holder> &course, const QList<Holder> &
     for (const Holder &h : course) {
         request << QStringLiteral("UNIT %1: %2").arg(h.key, h.name);
         for (const Concept &c : h.concepts)
-            request << QStringLiteral("- %1 %2: %3").arg(c.id, c.title, c.what);
+            request << QStringLiteral("- %1 %2: %3").arg(c.id, c.title, c.what)
+                           + (oldOf.contains(c.id) ? QStringLiteral(" [old version of «%1»]").arg(oldOf.value(c.id)) : QString());
     }
     if (course.isEmpty())
         request << "(no units yet)";
@@ -239,7 +243,8 @@ QJsonObject map(Model &model, const QList<Holder> &course, const QList<Holder> &
         for (const Concept &c : h.concepts)
             all_ids.insert(c.id);
     for (const Holder &h : fresh) {
-        request << QStringLiteral("SOURCE %1: %2").arg(h.key, h.name);
+        request << QStringLiteral("SOURCE %1: %2").arg(h.key, h.name)
+                       + (versionOf.contains(h.key) ? QStringLiteral(" (NEW VERSION of «%1», which the course already used)").arg(versionOf.value(h.key)) : QString());
         for (const Concept &c : h.concepts) {
             request << QStringLiteral("- %1 %2: %3").arg(c.id, c.title, c.what);
             fresh_ids.insert(c.id);
@@ -307,7 +312,8 @@ QJsonObject Survey::toJson() const
                        {"map", map}, {"failure", failure}, {"unread", unreadJson}, {"cost", cost}};
 }
 
-Survey survey(const Project &project, const QString &quality, const QStringList &files, JobControl *control, const QString &previous)
+Survey survey(const Project &project, const QString &quality, const QStringList &files, JobControl *control, const QString &previous,
+              const QHash<QString, QString> &versions)
 {
     Survey out;
     Model model(quality, project.root(), control);
@@ -419,9 +425,44 @@ Survey survey(const Project &project, const QString &quality, const QStringList 
     if (!out.fresh.isEmpty() && out.failure.isEmpty()) {
         if (control)
             control->progress(0.9, QStringLiteral("cerco le intersezioni"));
+        // le versioni nuove: quali concetti del corso vengono dalla vecchia (i blocchi che la nominano, lei o una sua figlia)
+        QHash<QString, QString> oldOf, versionOf;
+        if (!versions.isEmpty()) {
+            const sources::Map family = sources::map(project, byTopic);
+            QHash<QString, QString> nameOfBare;        // il nome nudo di una fonte della famiglia vecchia → il nome della versione
+            for (auto it = versions.begin(); it != versions.end(); ++it) {
+                const QString name = QFileInfo(it.key()).completeBaseName();
+                for (const sources::Original &o : family.originals)
+                    if (o.file == it.value()) {
+                        nameOfBare.insert(files::bare(o.name), name);
+                        for (int c : o.children)
+                            nameOfBare.insert(files::bare(family.children[c].name), name);
+                    }
+                for (const Holder &h : std::as_const(out.fresh))
+                    if (texsource::parseSpec(h.source).path == it.key())
+                        versionOf.insert(h.key, name);
+            }
+            static const QRegularExpression marker(R"(^% @L\d+\.\d+ · (.+?)(?: (?:pp?\.|r\.)\s*[\d-]+)?\s*$)");
+            for (const Holder &h : std::as_const(out.course)) {
+                const QStringList lines = files::read(project.path(h.source)).split('\n');
+                QStringList from(lines.size());        // di ogni riga, la versione vecchia da cui viene il suo blocco (vuoto: altro)
+                QString now;
+                for (qsizetype i = 0; i < lines.size(); ++i) {
+                    if (const auto m = marker.match(lines[i]); m.hasMatch())
+                        now = nameOfBare.value(files::bare(m.captured(1)));
+                    from[i] = now;
+                }
+                for (const Concept &c : h.concepts)
+                    for (int l = qMax(1, c.from); l <= qMin(int(lines.size()), qMax(c.from, c.to)); ++l)
+                        if (!from[l - 1].isEmpty()) {
+                            oldOf.insert(c.id, from[l - 1]);
+                            break;
+                        }
+            }
+        }
         QString failure;
         try {
-            out.map = map(model, out.course, out.fresh, byTopic, &failure, previous, program(project, model));
+            out.map = map(model, out.course, out.fresh, byTopic, &failure, previous, program(project, model), oldOf, versionOf);
         } catch (const LimitPause &) {
             failure = limited();
         }

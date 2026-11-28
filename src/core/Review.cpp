@@ -14,6 +14,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
+#include <QSet>
 
 namespace tx::review {
 
@@ -103,6 +104,34 @@ QList<Doubt> doubts(const Project &project, const QString &lesson)
         out << d;
     }
     return out;
+}
+
+QString flag(const Project &project, const QString &lesson, const QString &what, const QString &source, const QString &passage,
+             const QString &kept, const QList<Reading> &others)
+{
+    const QString text = files::read(project.path(lesson));
+    if (passage.trimmed().isEmpty() || !lineOnce(text, passage))
+        return QStringLiteral("Il passo non compare una volta sola nella lezione: copialo esatto, abbastanza lungo da essere unico.");
+    const QString path = project.path(Convert::doubtsFile(lesson));
+    QJsonObject all = readJson(path);
+    QJsonArray list = all.value("dubbi").toArray();
+    for (const QJsonValue &v : std::as_const(list))           // lo stesso dubbio sullo stesso passo non si apre due volte
+        if (v.toObject().value("latex").toString() == passage && v.toObject().value("what").toString() == what)
+            return {};
+    QJsonArray readings{QJsonObject{{"text", kept}, {"latex", passage}}};
+    for (const Reading &r : others)
+        readings.append(QJsonObject{{"text", r.text}, {"latex", r.latex}});
+    QSet<QString> ids;
+    for (const QJsonValue &v : std::as_const(list))
+        ids.insert(v.toObject().value("id").toString());
+    int n = int(list.size()) + 1;
+    while (ids.contains(QStringLiteral("%1-d%2").arg(QFileInfo(lesson).completeBaseName()).arg(n)))
+        ++n;
+    list.append(QJsonObject{{"id", QStringLiteral("%1-d%2").arg(QFileInfo(lesson).completeBaseName()).arg(n)}, {"source", source}, {"page", 0},
+                            {"what", what}, {"latex", passage}, {"readings", readings}});
+    all["dubbi"] = list;
+    QDir().mkpath(QFileInfo(path).path());
+    return writeJson(path, all) ? QString() : QStringLiteral("Non riesco a scrivere il dubbio.");
 }
 
 QString choose(const Project &project, const QString &lesson, const QString &id, int reading)

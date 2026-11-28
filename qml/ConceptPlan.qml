@@ -702,7 +702,10 @@ Rectangle {
                                         Layout.fillWidth: true
                                         spacing: Theme.gap / 2
                                         Repeater {
-                                            model: [["one", "Una versione sola, " + shared.host], ["both", "Tienile tutte"], ["skip", "Salta il nuovo"]]
+                                            // una versione nuova di una fonte del corso: la correzione, o lasciare la lezione com'era
+                                            model: shared.group.proposta === "update"
+                                                   ? [["update", "Correggi con la versione nuova, " + shared.host], ["both", "Tienile tutte"], ["skip", "Lascia com'era"]]
+                                                   : [["one", "Una versione sola, " + shared.host], ["both", "Tienile tutte"], ["skip", "Salta il nuovo"]]
                                                     .filter(c => c[0] !== "skip" || shared.group.items.some(id => root.holders[root.holderOf(id)] && root.holders[root.holderOf(id)].course))
                                             TxButton {
                                                 required property var modelData
@@ -836,11 +839,22 @@ Rectangle {
                     Layout.topMargin: Theme.gap
                     spacing: 6
                     TxLabel { Layout.fillWidth: true; text: version.modelData.titolo; font.weight: Font.DemiBold; wrapMode: Text.WordWrap; elide: Text.ElideNone }
+                    TxLabel {
+                        Layout.fillWidth: true
+                        text: version.modelData.valore === "porta"
+                              ? "Prende il posto della versione di prima, che si toglie con le sue fonti figlie. Nel piano: ciò che è uguale si salta, ciò che è cambiato corregge la lezione che lo ha, il nuovo va dove serve."
+                              : version.modelData.valore === "nuovo" ? "Si smista come materiale a sé: la versione di prima resta."
+                              : "Resta in arrivo: niente cambia."
+                        color: Theme.textMuted
+                        font.pixelSize: Theme.smallSize
+                        wrapMode: Text.WordWrap
+                        elide: Text.ElideNone
+                    }
                     Flow {
                         Layout.fillWidth: true
                         spacing: Theme.gap / 2
                         Repeater {
-                            model: [["porta", "Porta le differenze"], ["nuovo", "Smistala come materiale nuovo"], ["salta", "Salta"]]
+                            model: [["porta", "Al posto della vecchia"], ["nuovo", "Tienile tutte e due"], ["salta", "Salta"]]
                             TxButton {
                                 required property var modelData
                                 readonly property bool on: version.modelData.valore === modelData[0]
@@ -848,6 +862,51 @@ Rectangle {
                                 primary: on
                                 enabled: root.editable
                                 onClicked: Workspace.setPlanField(root.planId, "versioni", version.index, "valore", modelData[0])
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ciò che la versione nuova di una fonte non ha più: un dubbio sul suo passo nella lezione, se l'utente non lo lascia
+            ColumnLayout {
+                visible: (root.plan.tolti || []).length > 0
+                Layout.fillWidth: true
+                Layout.topMargin: Theme.gap
+                spacing: 6
+                TxLabel { Layout.fillWidth: true; text: "Non più nella versione nuova"; font.weight: Font.DemiBold }
+                TxLabel {
+                    Layout.fillWidth: true
+                    text: "Restano nella lezione: con «Chiedimelo» trovi un dubbio sul passo, in Rivedi dubbi, per toglierlo o tenerlo."
+                    color: Theme.textMuted
+                    font.pixelSize: Theme.smallSize
+                    wrapMode: Text.WordWrap
+                    elide: Text.ElideNone
+                }
+                Repeater {
+                    model: root.plan.tolti || []
+                    RowLayout {
+                        id: goneLine
+                        required property var modelData
+                        required property int index
+                        Layout.fillWidth: true
+                        spacing: Theme.gap
+                        TxLabel {
+                            Layout.fillWidth: true
+                            text: Array.from(goneLine.modelData.concepts).map(id => "«" + root.titleOf(id) + "» (" + root.nameOf(root.holderOf(id)) + ")").join(", ")
+                                  + (goneLine.modelData.why ? ": " + goneLine.modelData.why : "")
+                            wrapMode: Text.WordWrap
+                            elide: Text.ElideNone
+                        }
+                        Repeater {
+                            model: [["chiedi", "Chiedimelo"], ["tieni", "Lascialo"]]
+                            TxButton {
+                                required property var modelData
+                                readonly property bool on: (goneLine.modelData.valore || "chiedi") === modelData[0]
+                                text: (on ? "✓ " : "") + modelData[1]
+                                primary: on
+                                enabled: root.editable
+                                onClicked: Workspace.setPlanField(root.planId, "tolti", goneLine.index, "valore", modelData[0])
                             }
                         }
                     }

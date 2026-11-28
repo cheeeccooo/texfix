@@ -27,7 +27,7 @@ QString systemPrompt(const Settings &settings, const Style &style);
 // L'agente dentro un lavoro (un piano già approvato, senza chat): fa il compito fino in fondo, senza piani né domande; la sua
 // ultima risposta è l'esito per l'utente. Ha i file e gli strumenti di WORKER_TOOLS.
 QString workerPrompt(const Settings &settings, const Style &style);
-inline const QStringList WORKER_TOOLS{"stato_progetto", "compila_lezione", "dubbi", "chiudi_lezione"};
+inline const QStringList WORKER_TOOLS{"stato_progetto", "compila_lezione", "dubbi", "segnala_dubbio", "chiudi_lezione"};
 // L'agente della chat non scrive niente: legge, spiega e porta l'utente ai flussi di Texfix (apre, avvia, mette in arrivo,
 // consegna un piano che gli agenti di un lavoro eseguono, propone profilo e stile). Più la conferma.
 inline const QStringList CHAT_TOOLS{"stato_progetto", "dubbi", "avvisi", "apri", "avvia", "aggiungi_materiale", "consegna_piano",

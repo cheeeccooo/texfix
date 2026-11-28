@@ -318,6 +318,9 @@ public:
     // previous [{file, name}]; children: file, name, arriving, purpose, created, lessons, parents [{name, file, pages,
     // concepts}]. Si rilegge a ogni treeChanged.
     Q_INVOKABLE QVariantMap sourceMap() const;
+    // L'originale di cui «Carica una versione nuova…» su questo file carica la versione: il file stesso se è un originale,
+    // il genitore di una figlia che ne ha uno solo; vuoto altrimenti.
+    Q_INVOKABLE QString versionTarget(const QString &file) const { return m_versionTarget.value(file); }
     Q_INVOKABLE void addDocuments(const QStringList &paths);               // copia dei file fra quelli da consultare (docs/)
     Q_INVOKABLE static QStringList localPaths(const QList<QUrl> &urls);
     Q_INVOKABLE void sortMaterial(const QStringList &sources);
@@ -611,6 +614,7 @@ private:
     };
     QList<Later> m_later;
     bool m_tryAnyway = false;                          // «Adesso»: si prova una volta senza guardare il limite ricordato
+    QHash<QString, QString> m_versionTarget;
     QVariantList m_recent, m_outcomes, m_originals, m_jobs, m_lessons, m_documentFiles, m_queue, m_documents, m_images, m_issues;
     QHash<QString, QString> m_states;                  // lezione → stato dell'ultima compilazione
     QHash<QString, QString> m_details;

@@ -47,6 +47,12 @@ QString confirm(const Project &project, const QString &lesson, const QString &id
 // passo, ma il dubbio aspetta la conferma. Se il passo resta com'è lo dice, con il perché. Lancia Stopped e LimitReached.
 QString decide(const Project &project, const Settings &settings, Model &model, const QString &lesson, const QString &id);
 
+// Un dubbio nuovo nella lezione, aperto da Texfix o dall'agente di un lavoro (non dalla conversione): `passage` è il passo
+// com'è scritto ora, la prima lettura; le altre, con il loro nome, lo sostituiscono se l'utente le sceglie. Il passo deve
+// comparire una volta sola nella lezione. Vuoto se è andata; altrimenti il perché.
+QString flag(const Project &project, const QString &lesson, const QString &what, const QString &source, const QString &passage,
+             const QString &kept, const QList<Reading> &others);
+
 struct Declared {                          // un'aggiunta o una correzione del modello
     QString lesson, kind;                  // addedtext | correction
     QString text, hash;                    // il contenuto, e la sua impronta

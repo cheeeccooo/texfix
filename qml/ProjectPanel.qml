@@ -161,7 +161,14 @@ Rectangle {
         MenuItem { text: "Duplica"; onTriggered: Workspace.duplicateFile(fileMenu.file) }
         MenuItem { text: "Sposta nel Cestino"; onTriggered: Workspace.trashFile(fileMenu.file) }
         MenuSeparator { visible: fileMenu.lesson; height: visible ? implicitHeight : 0 }
-        MenuItem { text: "Carica una versione nuova…"; visible: fileMenu.file.startsWith("fonti/usate/"); height: visible ? implicitHeight : 0; onTriggered: root.newVersionAsked(fileMenu.file) }
+        // di un originale; su una figlia, del suo originale (la versione nuova di un pezzo non esiste)
+        MenuItem {
+            readonly property string target: fileMenu.file !== "" ? Workspace.versionTarget(fileMenu.file) : ""
+            text: target === fileMenu.file ? "Carica una versione nuova…" : "Carica una versione nuova di " + target.substring(target.lastIndexOf("/") + 1) + "…"
+            visible: target !== ""
+            height: visible ? implicitHeight : 0
+            onTriggered: root.newVersionAsked(target)
+        }
         MenuItem { text: "Aggiungi materiale a questa lezione…"; visible: fileMenu.lesson; height: visible ? implicitHeight : 0; onTriggered: root.sourcesAsked(fileMenu.file) }
         MenuItem { text: "Riconosci di nuovo"; visible: fileMenu.file.startsWith("fonti/coda/"); height: visible ? implicitHeight : 0; onTriggered: Workspace.sortMaterial([fileMenu.file]) }
         MenuItem { text: "Impagina di nuovo, tutta da capo"; visible: fileMenu.lesson && !fileMenu.done; height: visible ? implicitHeight : 0; enabled: !Workspace.busy; onTriggered: root.repaginateAsked(fileMenu.file) }

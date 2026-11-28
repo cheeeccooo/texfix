@@ -514,15 +514,24 @@ void Workspace::refreshTree()
     const sources::Map sourceMap = sources::map(m_project, byTopic, textOf);
     QList<std::pair<QString, QString>> used;           // (file, nome) di ogni fonte usata, originale o figlia, per nome
     QHash<QString, QStringList> usedBy;                // fonte usata → le sue lezioni
+    m_versionTarget.clear();                           // di chi si carica una versione nuova: l'originale, anche dalla sua figlia
     for (const sources::Original &o : sourceMap.originals) {
         used.append({o.file, o.name});
         usedBy.insert(o.file, o.lessons);
+        m_versionTarget.insert(o.file, o.file);
     }
-    for (const sources::Child &c : sourceMap.children)
+    for (const sources::Child &c : sourceMap.children) {
         if (!c.arriving) {
             used.append({c.file, c.name});
             usedBy.insert(c.file, c.lessons);
         }
+        QStringList parents;
+        for (const sources::Parent &p : c.parents)
+            if (!p.file.isEmpty() && !parents.contains(p.file))
+                parents << p.file;
+        if (parents.size() == 1)
+            m_versionTarget.insert(c.file, parents.first());
+    }
     std::sort(used.begin(), used.end(), [](const auto &a, const auto &b) { return a.second.localeAwareCompare(b.second) < 0; });
     QStringList texts;
     for (const Lesson &lesson : known) {
@@ -2331,10 +2340,11 @@ void Workspace::setPlanAnswer(const QString &id, int question, const QString &an
 
 void Workspace::setPlanField(const QString &id, const QString &list, int index, const QString &key, const QVariant &value)
 {
-    static const QHash<QString, QStringList> values{{"comuni", {"one", "both", "skip"}}, {"versioni", {"porta", "nuovo", "salta"}}};
+    static const QHash<QString, QStringList> values{{"comuni", {"one", "both", "skip", "update"}}, {"versioni", {"porta", "nuovo", "salta"}},
+                                                    {"tolti", {"chiedi", "tieni"}}};
     QJsonObject plan = plans::load(m_project, id);
     QJsonArray items = plan.value(list).toArray();
-    if (!hasProject() || index < 0 || index >= items.size() || !QStringList{"comuni", "destinazioni", "versioni", "salta"}.contains(list))
+    if (!hasProject() || index < 0 || index >= items.size() || !QStringList{"comuni", "destinazioni", "versioni", "salta", "tolti"}.contains(list))
         return;
     // le parti da saltare che l'utente tiene: solo concetti di quella voce
     const auto keeps = [&] {
@@ -2459,9 +2469,10 @@ void Workspace::newVersion(const QString &used, const QString &path)
     const QString target = files::freeName(m_project.path("fonti/coda/" + QFileInfo(used).completeBaseName() + '.' + QFileInfo(path).suffix()));
     if (!QFile::copy(path, target))
         return say(QStringLiteral("Non riesco a copiare il file nel progetto."));
+    newlesson::chooseVersion(m_project, m_project.relative(target), used);   // vale anche con un'altra estensione
     checkpoint(QStringLiteral("Materiale aggiunto"));
     refreshTree();
-    say(QStringLiteral("%1 è in arrivo: «Smista» la riconosce come versione nuova.").arg(QFileInfo(target).fileName()));
+    say(QStringLiteral("%1 è in arrivo: «Smista» la confronta con la versione di prima e fa il piano.").arg(QFileInfo(target).fileName()));
 }
 
 QVariantMap Workspace::sourceMap() const

@@ -145,9 +145,13 @@ sua analisi, un esempio, un esercizio) va dove serve, anche se il file da cui vi
   accanto ad Aggiungi materiale, quando l'utente vuole, e ne esce **sempre un piano** (decisione del 23/11/2026; prima
   si riconosceva a ogni aggiunta). La lezione scelta con «Aggiungi materiale a questa lezione…» resta del file finché è in
   arrivo.
-- **[S]** **Senza modello**, ciò che è meccanico e sicuro: un doppione di una fonte usata (si toglie), una *versione nuova*
-  di una fonte usata («Porta le differenze», «Smistala come materiale nuovo», «Salta»), un file che non si legge (resta
-  in arrivo con il perché), le lezioni di un `.tex` che il corso contiene tali e quali (marcatori dei blocchi, o testo).
+- **[S]** **Senza modello**, ciò che è meccanico e sicuro: un doppione di una fonte usata (si toglie), un file che non si
+  legge (resta in arrivo con il perché), le lezioni di un `.tex` che il corso contiene tali e quali (marcatori dei blocchi, o testo).
+- **[S]** **Una versione nuova** di una fonte usata (decisioni del 28/11/2026) si carica solo su un originale e si legge
+  tutta: ciò che è uguale si salta, ciò che è cambiato corregge la lezione che lo ha (la versione nuova vince sul
+  contenuto; dove contraddice un passo che l'utente aveva deciso, un dubbio con le due letture), il nuovo va dove serve
+  (anche lezioni con una data nuova), ciò che non c'è più è un dubbio sul suo passo. La versione vecchia si toglie con
+  le sue figlie: non si tiene. Nel piano: «Al posto della vecchia», «Tienile tutte e due», «Salta».
 - **[S]** **Con il modello, che legge tutto**: i concetti di ogni lezione del corso (una volta, finché la lezione non
   cambia) e di ogni fonte nuova (di un `.tex` il testo senza preambolo: lo stile dell'autore non conta, solo il
   contenuto), poi la **mappa**: quali concetti compaiono in più punti (fra il materiale nuovo e il corso, o fra due fonti

@@ -25,6 +25,12 @@ QStringList toQueue(const Project &project, const QStringList &paths, const QStr
 constexpr const char *CHOSEN = "salvataggi/in-arrivo.json";
 QHash<QString, QString> chosenLessons(const Project &project);
 void chooseLesson(const Project &project, const QStringList &files, const QString &lesson);
+// Le versioni nuove che l'utente ha caricato con «Carica una versione nuova…» (file in arrivo → l'originale usato che
+// sostituisce), in salvataggi/in-arrivo-versioni.json, finché sono in arrivo: valgono anche con un altro nome o un'altra
+// estensione. Senza scelta una versione nuova si riconosce dal nome (versionOf).
+constexpr const char *CHOSEN_VERSIONS = "salvataggi/in-arrivo-versioni.json";
+QHash<QString, QString> chosenVersions(const Project &project);
+void chooseVersion(const Project &project, const QString &file, const QString &used);
 // In un progetto per argomento, dove vanno le lezioni che scrive l'agente di un lavoro («collocazioni»: file → argomento,
 // titolo, dopo): le colloca chiudi_lezione. Restano alla chiusura.
 constexpr const char *PROCEDURES = "salvataggi/procedure.json";
@@ -38,16 +44,14 @@ bool addToMain(const Project &project, const QString &lesson, const QString &aft
 // mancano, porta le fonti fra quelle usate e, se ha una collocazione, la mette nel suo argomento
 // (reorganize::place). Restituisce che cosa ha fatto.
 QStringList settle(const Project &project, const QStringList &boxes, const QString &figureEnv, const QString &lesson, const QStringList &sources);
-// Le versioni delle fonti. versionOf: la fonte già usata che ha lo stesso nome (senza maiuscole, punteggiatura e « (2)»)
-// di un file che arriva, e se è identica. replaceVersion: la vecchia va in «precedenti/» con la data, la nuova prende il
-// suo posto e una copia va fra le fonti da convertire; restituisce la copia (vuoto se non è andata).
+// Le versioni delle fonti. versionOf: la fonte già usata che ha lo stesso nome (senza maiuscole, punteggiatura e « (2)») e
+// la stessa estensione di un file che arriva, e se è identica. Una versione nuova la smista core/Sort: prende il posto
+// della vecchia, che si toglie con le sue figlie.
 struct Version {
     QString used;                          // relativo alla radice; vuoto: nessuna fonte usata con quel nome
     bool identical = false;
 };
 Version versionOf(const Project &project, const QString &path);
-QString replaceVersion(const Project &project, const QString &used, const QString &path);
-QString updateMessage(const QString &lesson, const QString &source, const QString &previous);   // un compito dell'agente di un lavoro
 // La lezione del corso i cui marcatori dei blocchi nominano un file (con files::bare): un file in arrivo che è già
 // diventato quella lezione (rimasto in coda da un lavoro di prima). Vuoto se nessuna.
 Lesson namedBy(const Project &project, const QString &file);

@@ -80,6 +80,20 @@ void remember(const Project &project, const QString &child, const QList<Parent> 
     files::write(project.path(REGISTRY), QString::fromUtf8(QJsonDocument(all).toJson()));
 }
 
+void forget(const Project &project, const QStringList &children)
+{
+    if (children.isEmpty())
+        return;
+    QJsonObject all = QJsonDocument::fromJson(files::read(project.path(REGISTRY)).toUtf8()).object();
+    QJsonObject known = all.value("figlie").toObject();
+    for (const QString &name : children) {
+        known.remove(name);
+        known.remove(plainName(name));
+    }
+    all["figlie"] = known;
+    files::write(project.path(REGISTRY), QString::fromUtf8(QJsonDocument(all).toJson()));
+}
+
 Map map(const Project &project, bool byTopic, const QHash<QString, QString> &texts)
 {
     // ciò che c'è: le fonti usate (le versioni sostituite a parte) e ciò che è in arrivo

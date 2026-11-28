@@ -130,6 +130,26 @@ void chooseLesson(const Project &project, const QStringList &files, const QStrin
     files::write(project.path(CHOSEN), QString::fromUtf8(QJsonDocument(saved).toJson()));
 }
 
+QHash<QString, QString> chosenVersions(const Project &project)
+{
+    QHash<QString, QString> out;
+    const QJsonObject saved = QJsonDocument::fromJson(files::read(project.path(CHOSEN_VERSIONS)).toUtf8()).object();
+    for (auto it = saved.begin(); it != saved.end(); ++it)
+        if (QFileInfo::exists(project.path(it.key())) && QFileInfo::exists(project.path(it.value().toString())))
+            out.insert(it.key(), it.value().toString());
+    return out;
+}
+
+void chooseVersion(const Project &project, const QString &file, const QString &used)
+{
+    QHash<QString, QString> chosen = chosenVersions(project);
+    chosen.insert(file, used);
+    QJsonObject saved;
+    for (auto it = chosen.begin(); it != chosen.end(); ++it)
+        saved.insert(it.key(), it.value());
+    files::write(project.path(CHOSEN_VERSIONS), QString::fromUtf8(QJsonDocument(saved).toJson()));
+}
+
 bool addToMain(const Project &project, const QString &lesson, const QString &after)
 {
     const QStringList inputs = project.inputs();
@@ -419,36 +439,6 @@ Lesson namedBy(const Project &project, const QString &file)
             if (files::bare(it.next().captured(1)) == bare)
                 return lesson;
     return {};
-}
-
-QString replaceVersion(const Project &project, const QString &used, const QString &path)
-{
-    const QString old = project.path(used);
-    if (!QFileInfo::exists(old) || !QFileInfo(path).isFile())
-        return {};
-    const QString before = QFileInfo(old).path() + "/precedenti";
-    QDir().mkpath(before);
-    const QString kept = files::freeName(before + '/' + QDate::currentDate().toString("yyyy-MM-dd") + ' ' + QFileInfo(old).fileName());
-    if (!QFile::rename(old, kept))
-        return {};
-    if (!QFile::copy(path, old)) {
-        QFile::rename(kept, old);
-        return {};
-    }
-    if (QFileInfo(path).absoluteFilePath().startsWith(project.path("fonti/coda/")))
-        return project.relative(QFileInfo(path).absoluteFilePath());    // già fra quelle in arrivo: resta lei
-    QDir().mkpath(project.path("fonti/coda"));
-    const QString copy = files::freeName(project.path("fonti/coda/" + QFileInfo(old).fileName()));
-    return QFile::copy(path, copy) ? project.relative(copy) : QString();
-}
-
-QString updateMessage(const QString &lesson, const QString &source, const QString &previous)
-{
-    return QStringLiteral("La fonte %1 è una versione nuova di una fonte già usata in `%2` (la vecchia è in `%3`).\n"
-                          "- Confronta la versione nuova con la lezione: porta nella lezione le parti nuove e le correzioni, vicino al blocco a cui "
-                          "appartengono; ciò che non è cambiato non si riscrive.\n"
-                          "- Fai le modifiche, compila finché è pulita, poi chiama chiudi_lezione con la lezione e la fonte.")
-        .arg(source, lesson, previous);
 }
 
 QString unite(const Project &project, const QStringList &sources, const QList<int> &order, int number)
