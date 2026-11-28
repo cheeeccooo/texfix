@@ -1,0 +1,182 @@
+# Piano: la Texfix per «latexgne new 2»
+
+Decisioni del 28/11/2026. Texfix serve a creare e sviluppare un progetto nuovo, «latexgne new 2», con un approccio nuovo
+allo smistamento. Tutto ciò che non serve a questo si toglie: i progetti fatti con le versioni di prima non si aprono
+più. Si lavora un passo alla volta. Ogni passo:
+- finisce con tutte le prove che passano (`./build.sh prove`), le foto delle viste toccate, CLAUDE.md e SPEC.md
+  aggiornati e un commit;
+- aggiorna qui il suo stato (da fare, in corso, fatto) con le decisioni prese strada facendo.
+
+Il passo dopo comincia solo quando il precedente è fatto, salvo dove è detto.
+
+## Dove siamo
+
+Già fatto e committato:
+- Gestisci fonti (`72b48d4`): il gruppo Fonti nell'albero, il registro `salvataggi/fonti.json`, la scheda «fonti:».
+- La versione nuova di una fonte, prima maniera (`201e8a3`): la mappa sa che cosa veniva dalla vecchia, «Correggi con la
+  versione nuova», «Non più nella versione nuova», `segnala_dubbio`, la vecchia tolta con le sue figlie.
+
+Gestisci fonti resta. La versione nuova si rifà al passo 6 sui principi nuovi, riusando ciò che regge.
+
+## Il nuovo approccio, in breve
+
+- **Due passi.** Prima le fonti aggiunte, fra loro: si leggono, si trovano le intersezioni, ne escono i concetti (uno per
+  cosa spiegata, con le parti di ogni fonte e, se la fonte lo dice, la data). Poi i concetti contro il progetto: in comune
+  con ciò che c'è, o collocati. Se il progetto è vuoto, i concetti costruiscono la struttura.
+- **Una struttura sola, per argomenti.** Un file per argomento; dentro, i pezzi di lezione con `\lezione{N}{data}`.
+  - L'ordine è quello degli argomenti; le date sono etichette, e dentro un argomento le lezioni vanno in ordine di data.
+  - Le date sono una funzione, «Riconosci le date delle lezioni»: dalle fonti si capisce quando è stato spiegato ogni
+    concetto, e i concetti si raggruppano in lezioni.
+  - Un concetto senza data va in fondo a una lezione come approfondimento, o in una lezione senza data a sé, anche fra
+    lezioni con data se gli argomenti lo chiedono.
+- **Il grafo del piano in tre colonne:** fonti → concetti → lezioni del progetto.
+- **Una versione nuova di una fonte** segue gli stessi passi, e il risultato è quello che si avrebbe avuto usandola fin
+  dal primo smistamento. Ciò che l'utente ha deciso resta dove non contraddice la fonte; dove la contraddice, un dubbio.
+
+---
+
+## Passo 0 — Le fonti originali di latexgne · da fare
+
+Una cartella `LabSS/fonti latexgne/` accanto ai progetti, con le copie delle fonti originali. Si copia e basta: i
+progetti non si toccano.
+
+| File | Da dove |
+|---|---|
+| `labss1.tex`, `labss2.tex`, `labssex.tex` | `latexgne_labss_new/fonti/usate/smistate/` (uguali a quelli in `latexgne_LabSS/fonti/coda/`) |
+| `appunti_2026-09-29.tex`, `…-09-30`, `…-10-06`, `…-10-07`, `…-10-14` | `latexgne_LabSS/fonti/usate/lezione 1-5/` |
+| `notes_LabSS_1.pdf`, `notes_LabSS_2.pdf` | `latexgne_LabSS/fonti/usate/lezione 1-2/` |
+| `document.pdf` (Appunti di laboratorio di segnali e sistemi, F. Faccenda, 38 pagine) | `latexgne_LabSS/fonti/usate/` |
+
+Si controlla ogni copia con `cmp`. Da chiedere all'utente:
+- `notes_LabSS/notes_LabSS (1).pdf` e `(2).pdf` sembrano gli stessi file di `notes_LabSS_1/2.pdf` (stessa dimensione):
+  da verificare, non da copiare due volte;
+- `DAFD_Notes_….pdf` e `LezioneDFT_….pdf` stanno nella cartella LabSS ma non nei progetti: vanno fra le fonti?
+
+## Passo 1 — Censimento · da fare
+
+**Solo lettura: nessuna modifica al codice.** Serve a decidere la pulizia (passo 2) e l'ottimizzazione (passo 7).
+
+**Che cosa si guarda.** Ogni modulo di `src/core`, `src/app` e `qml`, gli strumenti dell'agente, i gesti, le prove, gli
+script, SPEC e CLAUDE.md.
+
+**Come si fa:**
+- per ogni modulo: a che cosa serve, quanto è grande, chi lo chiama (grep dei simboli, LSP), quali prove lo coprono;
+- per ogni funzione pubblica: chi la usa. Nessuno: è codice morto;
+- si percorrono a mano i flussi che restano (crea progetto, aggiungi materiale, smista, avvia, rivedi, impagina, figure,
+  chat, versione nuova) e si segna ciò che toccano;
+- si leggono le parti più complesse (impaginazione, conversione, `Workspace.cpp` di 3800 righe, `Run`, `Sort`) cercando
+  logiche che si possono dire più semplici.
+
+**Ogni voce trovata ha un tipo:**
+- **(V) vecchi progetti:** compatibilità con le versioni di prima, da togliere;
+- **(D) per data:** strade che esistono solo perché un progetto può essere per data, da togliere;
+- **(M) morto:** codice che nessuno usa, da togliere;
+- **(A) da accorpare:** due posti che fanno la stessa cosa (regole ripetute, espressioni regolari dei marcatori copiate in
+  più moduli, letture di `progetto.json` sparse…);
+- **(S) da semplificare:** logiche complesse che si possono dire in meno;
+- **(F) falle e non sensi:** errori, casi non gestiti, comportamenti che contraddicono SPEC, stati che si perdono;
+- **(N) necessario:** resta com'è.
+
+**Da dove si comincia a guardare** (già noti, da verificare):
+- (V) `Project::complete` (progetti senza stile, `DEFAULT_STYLE`), il profilo `myprofile` e `Profiles::keepMine`, le
+  macro portate da uno stile di prima (`carried`, `macro_portate`), le fonti figlie senza registro riconosciute dal nome
+  e dalle righe `% da` (`sources::map`), le pagine in piccolo fatte prima di `pagine` (`shownPages`), i casi [C] di SPEC
+  legati ai formati di prima;
+- (D) `Settings::topics` e `byTopic()`, `reorganize::toLessons`, `Workspace::backToLessons` e `setByTopic`, la scelta
+  «per data o per argomento» in `ProfileSheet`, `addToMain` per data, `Convert::Wanted` senza argomento, i numeri delle
+  lezioni per cartella «lezione N», la regola `owns` per cartella in `sources::map`;
+- (M) il compito «versione» in `core/Run`, `newlesson::nextNumber`/`lastFile` se il passo 4 li rende inutili, i gesti
+  di funzioni tolte, le preferenze non più lette;
+- (A) le espressioni regolari dei marcatori dei blocchi (Workspace, Sources, NewLesson, Concepts, Blocks), le letture di
+  `in-arrivo*.json`, i «chi è la lezione di questa fonte».
+
+**Che cosa ne esce.** `CENSIMENTO.md`: una riga per voce con tipo, posto (`file:riga`), che cosa fare, quanto costa,
+rischio e in quale passo si fa (2 o 7). In fondo, le domande per l'utente. L'utente lo legge prima del passo 2.
+
+## Passo 2 — Pulizia · da fare
+
+Si fanno le voci (V), (D) e (M) del censimento, più le (F) gravi.
+- **Formato:** `progetto.json` con `"formato": 2`. All'apertura un progetto che non è del formato nuovo si rifiuta con
+  un messaggio chiaro («creato con una versione di Texfix che non è più compatibile»), senza toccarlo.
+- **Una struttura sola:** spariscono «per data», «Riorganizza per data di lezione» e «Riorganizza per argomenti» (un
+  progetto nasce per argomenti), e le loro voci di menu, gesti e prove.
+- Si toglie anche il codice morto trovato; le prove che lo provavano si tolgono con lui.
+
+Un commit per gruppo di voci, così ogni taglio si annulla da solo.
+
+## Passo 3 — La struttura per argomenti con le date · da fare
+
+**Da decidere all'inizio del passo** (la proposta è fra parentesi):
+- un pezzo di lezione dentro un argomento (`\lezione{N}{data}` prima del pezzo, come oggi);
+- una lezione senza data (`\lezione{}{}`: un pezzo senza etichetta di data, nel punto che la logica dice);
+- un approfondimento (un comando di Texfix in `texfix.sty`, `\approfondimento{titolo}`, che ogni stile mostra uguale, in
+  fondo al pezzo della lezione);
+- i numeri delle lezioni (l'ordine delle date in tutto il corso; una data nuova in mezzo rinumera le righe `\lezione`,
+  senza modello);
+- l'albero (Argomenti, e dentro ogni argomento le sue lezioni con la data, gli approfondimenti contati).
+
+**Che cosa si fa:**
+- l'impostazione «Riconosci le date delle lezioni», accesa per default;
+- `texfix.sty` scrive `\lezione` e `\approfondimento`;
+- la collocazione (`reorganize::place`) sa mettere un pezzo nella lezione giusta dentro un argomento, in ordine di data,
+  e un approfondimento in fondo a una lezione;
+- revisioni, impaginazione, figure e dubbi lavorano per file di argomento.
+
+**Prove:** collocazione, numerazione, approfondimento, lezione senza data in mezzo.
+
+## Passo 4 — Lo smistamento in due passi · da fare
+
+**Primo passo, le fonti fra loro:**
+- la lettura dei concetti dice anche la data in cui è stato spiegato ogni concetto;
+- con più fonti, una chiamata (il modello più forte) le confronta e ne fa concetti unici. Ognuno ha le parti di ogni
+  fonte e, dove due fonti lo spiegano diversamente, che cosa le distingue e la proposta: una versione sola, tienile tutte,
+  salta. Con una fonte sola non c'è chiamata.
+
+**Secondo passo, i concetti contro il progetto:**
+- in comune con il corso: una versione sola, tienile tutte, salta (e «correggi», per le versioni nuove);
+- collocati: argomento che c'è o nuovo (con il posto), lezione per data, approfondimento, lezione senza data;
+- un progetto vuoto: la scaletta degli argomenti, con il programma del corso se c'è.
+
+**Il piano** (formato «concetti» 2):
+- il grafo in tre colonne, fonti → concetti → lezioni, con i nomi cliccabili che filtrano;
+- i concetti uniti, con le scelte del primo passo, poi le scelte del secondo, la scaletta, il costo;
+- un'istruzione rifà solo il passo che serve.
+
+**«Avvia»** fa un pezzo per concetto unito (le parti di ogni fonte), poi conversione o agente come oggi, poi la
+collocazione del passo 3. Il registro delle fonti dice per ogni pezzo i concetti e i genitori.
+
+**Prove:** con il finto modello, tutte e due le chiamate, le scelte, `prepare`. Poi **una prova con il modello vero**
+su un progetto di prova, con poche fonti di LabSS (costo stimato prima e chiesto all'utente).
+
+## Passo 5 — Gli strumenti intorno · da fare
+
+- La stima del costo, ricalcolata per i due passi (le medie imparate in `stime.json` ripartono).
+- L'agente della chat: il suo prompt e gli strumenti (`stato_progetto`, `apri`) parlano di argomenti, lezioni e
+  approfondimenti.
+- Gestisci fonti: le figlie mostrano i concetti uniti di cui fanno parte.
+
+## Passo 6 — La versione nuova sui principi nuovi · da fare
+
+- Il primo passo sulla versione nuova (da sola, con le altre fonti nuove dello stesso «Smista»).
+- Il secondo passo con i concetti del corso che vengono dalla versione vecchia (i marcatori dei blocchi, come oggi):
+  - uguale: si salta;
+  - cambiato: si corregge (la nuova vince sul contenuto; dove contraddice una decisione dell'utente, un dubbio);
+  - nuovo: si colloca (anche una lezione con una data nuova);
+  - sparito: un dubbio sul passo;
+  - un concetto che la vecchia aveva unito con un'altra fonte: si riunisce con la nuova.
+- La vecchia si toglie con le figlie che venivano solo da lei.
+
+**Prove:** che il risultato sia quello di uno smistamento fatto dall'inizio con la versione nuova (stesso piano, a meno
+delle decisioni dell'utente), con il finto modello.
+
+## Passo 7 — Ottimizzazione e rifinitura · da fare
+
+- Le voci (A), (S) e (F) rimaste del censimento.
+- I tempi (`./build.sh misure`) contro `tests/misure.txt`.
+- Una rilettura di SPEC.md e CLAUDE.md contro il codice, perché dicano com'è.
+
+## Passo 8 — latexgne new 2 · da fare
+
+- **Prova generale** su una copia in una cartella `prova-…`, con le fonti del passo 0 e il modello vero: il costo stimato
+  prima, il risultato guardato insieme.
+- Poi l'utente crea il progetto vero. Texfix non prova mai sul documento vero: quello lo fa l'utente.

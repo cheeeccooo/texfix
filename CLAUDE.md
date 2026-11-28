@@ -3,6 +3,7 @@
 La riscrittura di Texfix come app nata app. Che cosa deve fare: `SPEC.md`. La vecchia app (`../texfix`) è il riferimento
 quando un dettaglio manca: si legge il suo codice prima di scrivere il modulo corrispondente (SPEC §8), non lo si copia.
 Questo file descrive il codice com'è: si aggiorna insieme al codice.
+Il lavoro in corso, a passi, è in `PIANO.md`: si legge prima di cominciare e si aggiorna a ogni passo.
 
 ## Comandi
 
