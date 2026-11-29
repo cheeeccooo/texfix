@@ -55,7 +55,10 @@ Si controlla ogni copia con `cmp`. Da chiedere all'utente:
   da verificare, non da copiare due volte;
 - `DAFD_Notes_….pdf` e `LezioneDFT_….pdf` stanno nella cartella LabSS ma non nei progetti: vanno fra le fonti? NO
 
-## Passo 1 — Censimento · da fare
+## Passo 1 — Censimento · fatto (29/11/2026)
+
+Fatto: `CENSIMENTO.md`, 45 voci (8 V, 9 D, 6 M, 7 A, 8 S, 5 F) e tre domande per l'utente. Il passo 2 comincia dopo
+le risposte.
 
 **Solo lettura: nessuna modifica al codice.** Serve a decidere la pulizia (passo 2) e l'ottimizzazione (passo 7).
 
