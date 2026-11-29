@@ -665,7 +665,7 @@ Rectangle {
                                     Mono { visible: parent.modelData.text !== undefined; text: parent.modelData.text || ""; maximumLineCount: partFull.checked ? 100000 : 40 }
                                     Image {
                                         visible: parent.modelData.image !== undefined
-                                        source: parent.modelData.image ? "file://" + parent.modelData.image : ""
+                                        source: parent.modelData.image ? Workspace.fileUrl(parent.modelData.image) : ""
                                         width: Math.min(parent.width, 420)
                                         fillMode: Image.PreserveAspectFit
                                         asynchronous: true

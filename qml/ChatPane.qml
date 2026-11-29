@@ -130,7 +130,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.margins: 2 * Theme.gap
             visible: Chat.messages.length === 0
-            text: "Chiedi all'agente di cambiare, controllare o spiegare qualcosa nel progetto. Vede solo questo progetto e lavora con gli strumenti di Texfix."
+            text: "Chiedi all'agente di spiegare o controllare qualcosa nel progetto, o di preparare un piano per cambiarlo: il piano lo avvii tu. Vede solo questo progetto."
             color: Theme.textFaint
             wrapMode: Text.WordWrap
             elide: Text.ElideNone
@@ -163,7 +163,7 @@ Rectangle {
                             visible: chip.image
                             anchors.fill: parent
                             anchors.margins: 1
-                            source: chip.image ? "file://" + chip.modelData : ""
+                            source: chip.image ? Workspace.fileUrl(chip.modelData) : ""
                             sourceSize.width: 112
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true

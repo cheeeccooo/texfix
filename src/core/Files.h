@@ -11,8 +11,9 @@ bool writeBytes(const QString &path, const QByteArray &data);
 
 // Un nome libero accanto a `path`: «nome.pdf», poi «nome (2).pdf», «nome (3).pdf»…
 QString freeName(const QString &path);
-// Il nome di una fonte per ritrovarla: senza maiuscole, punteggiatura, estensione e « (2)». «notes_LabSS (1).pdf» e
-// «notes_LabSS_1.pdf» sono la stessa. La regola sta solo qui.
+// Il nome di una fonte per ritrovarla: senza maiuscole, punteggiatura ed estensione («notes_LabSS (1).pdf» e
+// «notes_LabSS_1.pdf» sono la stessa). Il numero di « (2)» resta: è il nome che `freeName` dà a un file diverso con lo
+// stesso nome. La regola sta solo qui.
 QString bare(const QString &name);
 // La cartella dei dati del programma (librerie, utilizzo, stime): `TEXFIX_DATI` nelle prove dell'interfaccia.
 QString dataDir();

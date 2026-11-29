@@ -10,6 +10,7 @@
 #include <QFileSystemWatcher>
 #include <QHash>
 #include <QObject>
+#include <QUrl>
 #include <QQmlEngine>
 #include <QSettings>
 #include <QThread>
@@ -480,6 +481,9 @@ public:
     // La resa compilata di un pezzo, per i pannelli Rivedi (kind: prosa | latex; color: il colore del testo, «rrggbb»).
     // L'ora dell'ultima modifica di un file (in millisecondi), per l'indirizzo di un'immagine che si rifà con lo stesso nome.
     Q_INVOKABLE QString fileStamp(const QString &path) const;
+    // L'indirizzo di un file per un'immagine di QML, giusto su ogni sistema (su Windows «file:///C:/…», un «#» nel nome
+    // codificato); con `stamped` l'impronta del file in coda, così l'immagine si ricarica solo se il file cambia.
+    Q_INVOKABLE QUrl fileUrl(const QString &path, bool stamped = false) const;
     Q_INVOKABLE void say(const QString &text);         // un messaggio breve nella barra di stato
 
 signals:

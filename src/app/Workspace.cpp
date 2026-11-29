@@ -1757,7 +1757,9 @@ void Workspace::acceptFigure(const QString &id, bool accepted)
 {
     if (!hasProject())
         return;
+    checkpoint(QStringLiteral("Modifiche a mano"));
     figures::decide(m_project, id, accepted);
+    checkpoint(accepted ? QStringLiteral("Figura accettata") : QStringLiteral("Figura riaperta"));
     refreshTree();
 }
 
@@ -1766,11 +1768,13 @@ void Workspace::acceptAllFigures(const QString &lesson, bool accepted)
 {
     if (!hasProject())
         return;
+    checkpoint(QStringLiteral("Modifiche a mano"));
     for (const figures::Figure &f : figures::all(m_project)) {
         const QString in = figures::lessonOf(m_project, f.id);
         if (!in.isEmpty() && (lesson.isEmpty() || in == lesson) && (f.decision == "accettata") != accepted)
             figures::decide(m_project, f.id, accepted);
     }
+    checkpoint(accepted ? QStringLiteral("Figure accettate") : QStringLiteral("Figure riaperte"));
     refreshTree();
 }
 
@@ -2007,7 +2011,7 @@ QVariantList shotList(const Project &project, const layout::Move &m, const QStri
         for (const QRectF &r : shot.rects)
             rects << QVariantMap{{"x", r.x()}, {"y", r.y()}, {"w", r.width()}, {"h", r.height()}};
         // l'ora del file: una pagina rifatta ha lo stesso nome, e la finestra deve accorgersi che è cambiata
-        out << QVariantMap{{"path", shot.path}, {"rects", rects}, {"stamp", QFileInfo(shot.path).lastModified().toMSecsSinceEpoch()}, {"page", shot.page}};
+        out << QVariantMap{{"path", shot.path}, {"rects", rects}, {"page", shot.page}};
     }
     return out;
 }
@@ -3776,6 +3780,16 @@ QString Workspace::fileStamp(const QString &path) const
 {
     const QFileInfo info(QFileInfo(path).isAbsolute() ? path : m_project.path(path));
     return info.exists() ? QString::number(info.lastModified().toMSecsSinceEpoch()) + '-' + QString::number(info.size()) : QString();
+}
+
+QUrl Workspace::fileUrl(const QString &path, bool stamped) const
+{
+    if (path.isEmpty())
+        return {};
+    QUrl url = QUrl::fromLocalFile(QFileInfo(path).isAbsolute() ? path : m_project.path(path));
+    if (stamped)
+        url.setQuery(fileStamp(path));
+    return url;
 }
 
 void Workspace::recheckFigures()

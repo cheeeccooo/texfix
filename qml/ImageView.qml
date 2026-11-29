@@ -13,6 +13,6 @@ Rectangle {
         fillMode: Image.PreserveAspectFit
         asynchronous: true
         cache: false
-        source: "file://" + encodeURI(Workspace.root + "/" + root.file)
+        source: Workspace.fileUrl(root.file)
     }
 }

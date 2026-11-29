@@ -16,14 +16,20 @@ Item {
     signal wrapToggled()
     signal jumpAsked(int line)                         // ⌘-clic su una riga: al PDF
 
+    property string onDisk: ""                         // il testo del file com'era all'ultima lettura o scrittura
+    property bool warned: false                        // il file è cambiato sotto le modifiche in sospeso: detto una volta
     function load() {
-        edit.text = Workspace.read(file)
+        edit.text = onDisk = Workspace.read(file)
+        warned = false
         edit.textDocument.modified = false
         Workspace.watchFile(file)
     }
     function save() {
-        if (Workspace.save(file, edit.text))
+        if (Workspace.save(file, edit.text)) {
+            onDisk = edit.text
+            warned = false
             edit.textDocument.modified = false
+        }
     }
     function goToLine(line) {
         edit.cursorPosition = backend.positionOf(line)
@@ -47,17 +53,23 @@ Item {
     }
     Component.onCompleted: load()
 
-    // Il file è cambiato su disco (un lavoro, un altro programma): senza modifiche in sospeso si rilegge.
+    // Il file è cambiato su disco (un lavoro, un altro programma): senza modifiche in sospeso si rilegge. Con modifiche in
+    // sospeso non si tocca, ma lo si dice: salvando, il testo dell'editor prenderebbe il posto di ciò che è cambiato.
     Connections {
         target: Workspace
         function onFilesChanged() {
-            if (page.modified)
-                return
             const text = Workspace.read(page.file)
+            if (page.modified) {
+                if (text !== page.onDisk && !page.warned) {
+                    page.warned = true
+                    Workspace.say(page.file + " è cambiato fuori dall'editor mentre avevi modifiche non salvate: salvando, le tue prendono il posto di ciò che è cambiato.")
+                }
+                return
+            }
             if (text === edit.text)
                 return
             const line = page.currentLine
-            edit.text = text
+            edit.text = page.onDisk = text
             edit.textDocument.modified = false
             edit.cursorPosition = backend.positionOf(line)
         }

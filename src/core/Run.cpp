@@ -365,7 +365,7 @@ Result execute(const Project &project, const Settings &settings, const Style &st
                 control->stop();
         }
     };
-    // i compiti, due alla volta e mai due sulla stessa lezione
+    // i compiti, quanti la velocità permette (Model::parallelAgents) e mai due sulla stessa lezione
     auto runTasks = [&](const QStringList &kinds) {
         QList<int> todo;
         for (int i = 0; i < tasks.size(); ++i)

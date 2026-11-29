@@ -57,7 +57,7 @@ Rectangle {
     function hasMove(row) { return row.origin === "fatta" || row.origin === "proposta" }
     // la pagina su cui sta il blocco (la prima può essere quella prima, se il blocco comincia in cima)
     function mainPage(shots) { return shots.find(s => (s.rects || []).length > 0) || shots[0] }
-    function plain(shot) { return { path: shot.path, rects: [], stamp: shot.stamp, page: shot.page } }
+    function plain(shot) { return { path: shot.path, rects: [], page: shot.page } }
     // Il nome del blocco: l'inizio di ciò che è successo.
     function nameOf(what) {
         const m = /^(.*?)(?= cadeva| passava| cade | non ci stava| finiva| è più lungo|: | resta | lascia )/.exec(what || "")
@@ -107,7 +107,7 @@ Rectangle {
         Image {
             anchors.fill: parent
             anchors.margins: 1
-            source: parent.shot.path ? "file://" + parent.shot.path + (parent.shot.stamp ? "?" + parent.shot.stamp : "") : ""
+            source: parent.shot.path ? Workspace.fileUrl(parent.shot.path, true) : ""
             cache: false
             asynchronous: true
             fillMode: Image.PreserveAspectFit

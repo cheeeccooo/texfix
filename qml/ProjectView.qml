@@ -118,6 +118,7 @@ Item {
             planSaved = null
         }
         if (inReview) {
+            editor.saveAll()                           // le decisioni scrivono le lezioni: niente resta in sospeso nell'editor
             if (!reviewSaved)
                 reviewSaved = { leftOpen: leftOpen, chatOpen: chatOpen, bottomOpen: bottomOpen, split: split }
             leftOpen = false

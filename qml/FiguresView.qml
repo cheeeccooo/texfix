@@ -53,7 +53,7 @@ Rectangle {
     function showLesson(lesson) { deck.open(lesson) }
     function showShots() { if (deck.groups.length > 0) deck.open(deck.groups[0].row.lesson) }   // per le prove: la prima lezione
 
-    function file(path) { return path ? "file://" + encodeURI(path) + "?" + Workspace.fileStamp(path) : "" }
+    function file(path) { return Workspace.fileUrl(path, true) }
     function stateText(row) {
         return ({ disegnata: "disegnata", ritagliata: "ritagliata dalla fonte", scritta: "scritta nella lezione",
                   da_inserire: "da inserire" })[row.state] || row.state
@@ -97,7 +97,7 @@ Rectangle {
         }
     }
 
-    // ── i tasti: A accetta, R riapre, G rigenera, C modifica il ritaglio
+    // ── i tasti: A accetta, R riapre, C modifica il ritaglio
     Shortcut {
         sequence: "A"
         enabled: root.visible && root.cropping === null && deck.card !== null && !deck.card.drawing
@@ -469,7 +469,7 @@ Rectangle {
                     Image {
                         id: pageImage
                         anchors.fill: parent
-                        source: root.cropping ? "file://" + encodeURI(root.cropping.pageImage) : ""
+                        source: root.cropping ? Workspace.fileUrl(root.cropping.pageImage) : ""
                         fillMode: Image.Stretch                // il foglio ha già le sue proporzioni: riquadro e zone ci stanno sopra esatti
                         asynchronous: true
                         mipmap: true

@@ -104,6 +104,8 @@ QJsonArray lines(const QJsonObject &output, const QString &root, QHash<QString, 
                 said = QStringLiteral("Guarda lo stato del progetto");
             else if (name == "mcp__texfix__dubbi")
                 said = QStringLiteral("Legge i dubbi di %1").arg(lesson);
+            else if (name == "mcp__texfix__segnala_dubbio")
+                said = QStringLiteral("Apre un dubbio in %1").arg(lesson);
             else
                 said = name;
             out.append(QJsonObject{{"tipo", "strumento"}, {"testo", said}});
