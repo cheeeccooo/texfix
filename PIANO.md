@@ -57,8 +57,10 @@ Si controlla ogni copia con `cmp`. Da chiedere all'utente:
 
 ## Passo 1 — Censimento · fatto (29/11/2026)
 
-Fatto: `CENSIMENTO.md`, 45 voci (8 V, 9 D, 6 M, 7 A, 8 S, 5 F) e tre domande per l'utente. Il passo 2 comincia dopo
-le risposte.
+Fatto: `CENSIMENTO.md`, dopo un giro automatico e la lettura di tutte le righe di motore, programma e QML (delle prove
+la struttura): 90 voci (11 V, 10 D, 9 M, 28 A, 15 S, 17 F). Le tre domande hanno avuto risposta il 29/11/2026: `myprofile`
+resta solo nella libreria dell'utente; le fonti usate in `fonti/usate/` e `fonti/usate/pezzi/`; `Workspace` si divide al
+passo 7. In fondo al censimento, che cosa entra nel passo 2.
 
 **Solo lettura: nessuna modifica al codice.** Serve a decidere la pulizia (passo 2) e l'ottimizzazione (passo 7).
 
@@ -101,7 +103,7 @@ rischio e in quale passo si fa (2 o 7). In fondo, le domande per l'utente. L'ute
 
 ## Passo 2 — Pulizia · da fare
 
-Si fanno le voci (V), (D) e (M) del censimento, più le (F) gravi.
+Si fanno le voci che il censimento assegna al passo 2 (elenco in fondo a `CENSIMENTO.md`).
 - **Formato:** `progetto.json` con `"formato": 2`. All'apertura un progetto che non è del formato nuovo si rifiuta con
   un messaggio chiaro («creato con una versione di Texfix che non è più compatibile»), senza toccarlo.
 - **Una struttura sola:** spariscono «per data», «Riorganizza per data di lezione» e «Riorganizza per argomenti» (un
