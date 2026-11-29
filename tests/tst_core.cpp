@@ -382,15 +382,16 @@ private slots:
         QCOMPARE(figures::all(p).size(), 1);
         QCOMPARE(figures::find(p, "src1-01").state, "disegnata");
         QCOMPARE(figures::find(p, "src1-01").description, "il piano complesso");
-        QCOMPARE(figures::lessonOf(p, "src1-01"), "src/src1.tex");
+        QCOMPARE(figures::lessonOf(p, "src1-01"), "src/arg1.tex");                    // la lezione è andata nel suo argomento
         QCOMPARE(r.lessons[0].corrections, 1);
         QVERIFY(!r.lessons[1].failure.isEmpty());                                      // il foglio di calcolo non si converte
-        QCOMPARE(files::read(p.path("src/src1.tex")),
-                 "\\section{Il modulo di un numero complesso}\n\\lezione{1}{}\n\n\\subsection{Modulo}\n"
+        QCOMPARE(files::read(p.path("src/arg1.tex")),
+                 "\\section{Il modulo di un numero complesso}\n\n\\lezione{1}{}\n\n\\subsection{Modulo}\n"
                  "% @L1.1 · Numeri_complessi.md\n\\begin{definition}[Modulo]\n    Il modulo è $|z|$, con \\textbf{z} complesso e $\\underline{w}$ no.\n\\end{definition}\n"
                  "% @L1.2 · Numeri_complessi.md\n\\begin{correction}\n    Negli appunti manca la radice.\n\\end{correction}\n"
                  "% @L1.3 · Numeri_complessi.md\n\\begin{center} % img src1-01\n    \\resizebox{\\linewidth}{!}{%\n    \\begin{tikzpicture}\n        \\draw[->] (0,0) -- (30,0);\n    \\end{tikzpicture}%\n    }\n\\end{center}\n");   // più larga della colonna: ristretta
-        QCOMPARE(p.inputs(), QStringList{"src/src1.tex"});
+        QCOMPARE(p.inputs(), QStringList{"src/arg1.tex"});
+        QVERIFY(!QFileInfo::exists(p.path("src/src1.tex")));
         QVERIFY(QFileInfo::exists(p.path("fonti/usate/lezione 1/Numeri_complessi.md")));
         QVERIFY(!QFileInfo::exists(p.path("fonti/coda/Numeri_complessi.md")));
         QVERIFY(QFileInfo::exists(p.path("fonti/coda/tabella.xlsx")));
@@ -409,7 +410,8 @@ private slots:
         const qsizetype callsBefore = files::read(dir.filePath("chiamate")).count('x');
         QCOMPARE(callsBefore, 5);
         files::write(p.path("fonti/coda/Numeri_complessi.md"), "Def. modulo |z|. Oss. vedi disegno.\n");
-        QFile::remove(p.path("src/src1.tex"));
+        QFile::remove(p.path("src/arg1.tex"));                                       // il corso torna vuoto: la lezione è di nuovo la 1
+        files::write(p.path("main.tex"), files::read(p.path("main.tex")).remove("\\input{src/arg1.tex}\n\\clearpage\n"));
         r = Convert(p, Settings::load(p), Style::classic(), &control).run({"fonti/coda/Numeri_complessi.md"});
         QCOMPARE(r.written(), 1);
         QCOMPARE(r.cost, 0.0);
@@ -1347,7 +1349,7 @@ private slots:
         QVERIFY(QFileInfo::exists(p.path("fonti/usate/lezione 3/Lezione_3.md")));
         QCOMPARE(newlesson::nextNumber(p), 4);
         QVERIFY(agent::call(p, Style::classic(), "chiudi_lezione", {{"lezione", "src/src1.tex"}}, nullptr, &error).contains("già tutto a posto"));
-        QVERIFY(newlesson::fuseMessage("src/src2.tex", 4, "02/10/2026", {"fonti/coda/a.pdf", "fonti/coda/b.md"}).contains("\\lezione{4}{02/10/2026}"));
+        QVERIFY(newlesson::fuseMessage("src/src2.tex", 4, "02/10/2026", {"fonti/coda/a.pdf", "fonti/coda/b.md"}, "Derivate").contains("\\section{Derivate}` e sotto `\\lezione{4}{"));
 
         // l'agente porta il materiale nuovo solo fra quelli in arrivo, con la lezione se l'utente l'ha detta; mai da fuori
         files::write(p.path("salvataggi/chat/allegati/c1/esercizi.md"), "e");
@@ -1461,7 +1463,7 @@ private slots:
         QVERIFY(QFileInfo::exists(p.path("fonti/usate/smistate/A.md")) && QFileInfo::exists(p.path("fonti/usate/smistate/B.tex")));
         QVERIFY(!QFileInfo::exists(p.path("fonti/coda/A.md")));
         // ogni pezzo ricorda i suoi genitori, con i concetti presi da ognuno: Serie mette insieme A e B
-        const sources::Map family = sources::map(p, false);
+        const sources::Map family = sources::map(p);
         QCOMPARE(family.originals.size(), 2);
         QCOMPARE(family.originals[0].name, "A.md");
         const auto serieIt = std::find_if(family.children.begin(), family.children.end(), [](const sources::Child &c) { return c.name == "insieme · Serie.tex"; });
@@ -1587,7 +1589,7 @@ private slots:
             {"gone", QJsonArray{QJsonObject{{"concepts", QJsonArray{"L1.4"}}, {"why", "la versione nuova non ha più l'esercizio"}}}}}));
         files::write(dir.filePath("claude"), QString("#!/bin/sh\nin=$(mktemp)\ncat > \"$in\"\ncat \"$in\" >> '%1/richieste'\n"
                                                      "for a; do case \"$a\" in *'List its CONCEPTS'*) "
-                                                     "if grep -q 'MATERIAL «Lezione 1' \"$in\"; then cat '%1/l1.json'; else cat '%1/nuova.json'; fi; exit 0;; "
+                                                     "if grep -q 'MATERIAL «Argomento 1' \"$in\"; then cat '%1/l1.json'; else cat '%1/nuova.json'; fi; exit 0;; "
                                                      "*'You compare the concepts'*) cat '%1/mappa.json'; exit 0;; esac; done\nexit 1\n").arg(dir.path()));
         QFile(dir.filePath("claude")).setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
         qputenv("TEXFIX_CLAUDE", dir.filePath("claude").toUtf8());
@@ -1641,7 +1643,7 @@ private slots:
         QVERIFY(after.contains("% @L1.4 · appunti · Limiti.md r. 5-6\n% Tolto: «Esercizio», che la versione nuova di appunti v2.md non ha più.\n"));
         QVERIFY(!after.contains("Un esercizio vecchio."));
         // la famiglia nuova: due figlie, ancora in arrivo
-        const sources::Map family = sources::map(p, false);
+        const sources::Map family = sources::map(p);
         const auto fresh = std::find_if(family.originals.begin(), family.originals.end(), [](const sources::Original &x) { return x.name == "appunti v2.md"; });
         QVERIFY(fresh != family.originals.end());
         QCOMPARE(fresh->children.size(), 2);
@@ -1886,7 +1888,7 @@ private slots:
         QVERIFY(QFile::copy(dir.filePath("s.pdf"), p.path("fonti/coda/S.pdf")));
         const QJsonObject plan{{"file", QJsonArray{"fonti/coda/S.pdf"}},
                                {"fonti", QJsonArray{QJsonObject{{"key", "A"}, {"name", "S"}, {"source", "fonti/coda/S.pdf"}, {"file", "S"}, {"pagine", true}}}},
-                               {"corso", QJsonArray{QJsonObject{{"key", "L1"}, {"name", "Lezione 1 · Limiti"}, {"source", "src/src1.tex"}}}},
+                               {"corso", QJsonArray{QJsonObject{{"key", "L1"}, {"name", "Argomento 1 · Limiti"}, {"source", "src/src1.tex"}}}},
                                {"concetti", QJsonObject{{"A.1", QJsonObject{{"title", "Uno"}, {"from", 1}, {"to", 2}}}, {"A.2", QJsonObject{{"title", "Tre"}, {"from", 3}, {"to", 4}}}}},
                                {"destinazioni", QJsonArray{QJsonObject{{"into", "new"}, {"title", "Uno e due"}, {"date", ""}, {"concepts", QJsonArray{"A.1"}}, {"fare", true}},
                                                            QJsonObject{{"into", "L1"}, {"concepts", QJsonArray{"A.2"}}, {"fare", true}}}}};
@@ -1909,7 +1911,7 @@ private slots:
                  qPrintable(prepared.tasks.first().message));
         QVERIFY(QFileInfo::exists(p.path("fonti/usate/smistate/S.pdf")));
         // i pezzi di un PDF ricordano le pagine prese
-        const sources::Map family = sources::map(p, false);
+        const sources::Map family = sources::map(p);
         QCOMPARE(family.children.size(), 2);
         QCOMPARE(family.children[0].name, "S · Tre.pdf");
         QCOMPARE(family.children[0].parents[0].pages, "3-4");
@@ -1940,7 +1942,7 @@ private slots:
         sources::remember(p, "fonti/coda/B · Nuovo.pdf", {sources::Parent{"B.pdf", {}, sources::pageRanges({8, 3, 4, 5}), {"Integrali"}}}, "Nuovo");
         files::write(p.path("fonti/coda/C · Perso.tex"), "c\n");                                             // nessun C fra le usate: non è una figlia
 
-        const sources::Map m = sources::map(p, false);
+        const sources::Map m = sources::map(p);
         QStringList names;
         for (const sources::Original &o : m.originals)
             names << o.name;
@@ -1952,7 +1954,7 @@ private slots:
         QCOMPARE(b.children.size(), 2);                                                   // Serie (dalle righe «% da») e il pezzo in arrivo
         QCOMPARE(b.lessons, QStringList{"src/src2.tex"});
         QVERIFY(alone.lessons.isEmpty() && alone.children.isEmpty());
-        QCOMPARE(old.lessons, QStringList{"src/src2.tex"});                               // per data: la cartella «lezione 2»
+        QVERIFY(old.lessons.isEmpty());                                                   // la cartella non dice niente: solo i marcatori
         QCOMPARE(old.previous, QStringList{"fonti/usate/lezione 2/precedenti/2026-11-20 vecchia.pdf"});
         const sources::Child &fresh = m.children[1];               // per nome: A · Limiti, B · Nuovo, insieme · Serie
         QCOMPARE(fresh.name, "B · Nuovo.pdf");
@@ -1970,7 +1972,7 @@ private slots:
         QCOMPARE(sources::freshName(p, "A · Altro.tex"), "fonti/coda/A · Altro.tex");
         // spostato con un nome libero, il pezzo resta lui per il registro
         QVERIFY(QFile::rename(p.path("fonti/coda/B · Nuovo.pdf"), p.path("fonti/usate/lezione 2/B · Nuovo (2).pdf")));
-        const sources::Map moved = sources::map(p, false);
+        const sources::Map moved = sources::map(p);
         QCOMPARE(moved.children[1].name, "B · Nuovo (2).pdf");
         QCOMPARE(moved.children[1].purpose, "Nuovo");
         QVERIFY(!moved.children[1].arriving);
@@ -1987,25 +1989,13 @@ private slots:
         const Project p(root);
         QString main = files::read(p.path("main.tex"));
         files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/src1.tex}\n\\clearpage\n\n\\end{document}"));
-        auto lesson = [&](int n, const QString &date) {
-            files::write(p.path(QStringLiteral("src/src%1.tex").arg(n)), QStringLiteral("\\section{S%1}\n\\lezione{%1}{%2}\n").arg(n).arg(date));
-        };
-        lesson(1, "01/10/2026");
-        lesson(5, "15/10/2026");
-        lesson(6, "08/10/2026");                                                         // il numero dopo, la data prima
-        lesson(7, "20/10/2026");
-        lesson(8, "");
-        for (int n : {7, 5, 6})
-            QVERIFY(newlesson::addToMain(p, QStringLiteral("src/src%1.tex").arg(n)));
-        QVERIFY(!newlesson::addToMain(p, "src/src5.tex"));                              // c'è già
-        QCOMPARE(p.inputs(), (QStringList{"src/src1.tex", "src/src6.tex", "src/src5.tex", "src/src7.tex"}));
-        QVERIFY(newlesson::addToMain(p, "src/src8.tex", "src/src6.tex"));                // senza data: dove dice il piano
-        QCOMPARE(p.inputs(), (QStringList{"src/src1.tex", "src/src6.tex", "src/src8.tex", "src/src5.tex", "src/src7.tex"}));
-        QVERIFY(files::read(p.path("main.tex")).contains("\\input{src/src6.tex}\n\\clearpage\n\n\\input{src/src8.tex}\n\\clearpage\n"));
-        reorganize::startByTopic(p);
-        lesson(2, "02/10/2026");
-        QVERIFY(newlesson::addToMain(p, "src/src2.tex"));
-        QCOMPARE(p.inputs().last(), "src/src2.tex");
+        for (int n : {1, 2, 3})
+            files::write(p.path(QStringLiteral("src/src%1.tex").arg(n)), QStringLiteral("\\section{S%1}\n\\lezione{%1}{}\n").arg(n));
+        for (int n : {3, 2})
+            QVERIFY(newlesson::addToMain(p, QStringLiteral("src/src%1.tex").arg(n)));      // in fondo: il posto lo dà reorganize::place
+        QVERIFY(!newlesson::addToMain(p, "src/src2.tex"));                              // c'è già
+        QCOMPARE(p.inputs(), (QStringList{"src/src1.tex", "src/src3.tex", "src/src2.tex"}));
+        QVERIFY(files::read(p.path("main.tex")).contains("\\input{src/src3.tex}\n\\clearpage\n\n\\input{src/src2.tex}\n\\clearpage\n"));
     }
 
     // Un documento con una tabella e un'immagine: pandoc lo legge con la tabella e la figura al suo posto, l'immagine
@@ -2050,7 +2040,6 @@ private slots:
         const QString root = dir.filePath("prova");
         QCOMPARE(Project::create(root), QString());
         const Project p(root);
-        reorganize::startByTopic(p);
         for (const char *name : {"A", "B", "C"})
             files::write(p.path(QStringLiteral("fonti/coda/%1.md").arg(name)), QStringLiteral("Testo %1.\n").arg(name));
         auto source = [](const QString &key) { return QJsonObject{{"key", key}, {"name", key}, {"source", "fonti/coda/" + key + ".md"}, {"file", key}, {"pagine", false}}; };
@@ -2070,10 +2059,9 @@ private slots:
             QCOMPARE(w.group, (QStringList{"Clinica", "Neurobiologia", "Terapia"}));
             QCOMPARE(w.after, "^");
         }
-        const QString package = Project::packageText("default", {}, {}, true);
+        const QString package = Project::packageText("default");
         QVERIFY(package.contains("\\providecommand{\\lezione}[2]{\\if\\relax\\detokenize{#2}\\relax\\else"));
         QVERIFY(!package.contains("Lezione~#1"));
-        QVERIFY(Project::packageText("default").contains("Lezione~#1"));                 // per data resta
         QVERIFY(newlesson::fuseMessage("src/src2.tex", 2, "", {"a.pdf"}, "Terapia").startsWith("Crea l'argomento «Terapia»"));
         QVERIFY(rules::structuralSection("figure").text.contains("si include così com'è"));
     }
@@ -2085,7 +2073,6 @@ private slots:
         const QString root = dir.filePath("prova");
         QCOMPARE(Project::create(root), QString());
         const Project p(root);
-        reorganize::startByTopic(p);
         QString main = files::read(p.path("main.tex"));
         files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/arg1.tex}\n\\clearpage\n\n\\input{src/arg2.tex}\n\\clearpage\n\n"
                                                                           "\\input{src/arg3.tex}\n\\clearpage\n\n\\input{src/arg4.tex}\n\\clearpage\n\n\\end{document}"));
@@ -2131,7 +2118,6 @@ private slots:
         const QString root = dir.filePath("prova");
         QCOMPARE(Project::create(root), QString());
         const Project p(root);
-        reorganize::startByTopic(p);
         QString main = files::read(p.path("main.tex"));
         files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/arg1.tex}\n\\clearpage\n\n\\end{document}"));
         files::write(p.path("src/arg1.tex"), "\\section{Limiti}\n");
@@ -2159,16 +2145,13 @@ private slots:
         QCOMPARE(reorganize::anchor(p, group, -1, "src/arg1.tex"), "src/arg1.tex");   // fuori da un gruppo: il posto dato
     }
 
-    // Un progetto nato per argomento: il materiale nuovo va negli argomenti, ogni pezzo ricorda la sua lezione, e si torna
-    // per data quando si vuole.
+    // Il materiale nuovo va negli argomenti, e ogni pezzo ricorda la sua lezione.
     void sortByTopic()
     {
         QTemporaryDir dir;
         const QString root = dir.filePath("prova");
         QCOMPARE(Project::create(root), QString());
         const Project p(root);
-        reorganize::startByTopic(p);
-        QVERIFY(Settings::load(p).byTopic());
         QString main = files::read(p.path("main.tex"));
         files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/arg1.tex}\n\\clearpage\n\n\\input{src/src2.tex}\n\\clearpage\n\n\\input{src/src3.tex}\n\\clearpage\n\n\\end{document}"));
         files::write(p.path("src/arg1.tex"), "\\section{Limiti}\n\\lezione{1}{01/10/2026}\n\\subsection{Definizione}\nIl limite.\n");
@@ -2226,13 +2209,6 @@ private slots:
         QCOMPARE(p.inputs().size(), 3);
         QVERIFY(files::read(p.path(p.inputs().first())).startsWith("\\section{Serie di potenze}"));    // in testa, come diceva il piano
         QVERIFY(!files::read(p.path(newlesson::PROCEDURES)).contains(written));
-
-        // per data: una lezione per \lezione, con il titolo che aveva
-        QCOMPARE(reorganize::toLessons(p), QString());
-        QVERIFY(!Settings::load(p).byTopic());
-        QCOMPARE(p.lessons().size(), 4);                                                    // con quella dell'agente
-        QCOMPARE(Project::lessonOf("src/src2.tex", files::read(p.path("src/src2.tex"))).title, "Serie");
-        QVERIFY(files::read(p.path("src/src3.tex")).contains("Il limite notevole."));
     }
 
     // Le fonti come le legge l'agente: di un .docx una copia in markdown (con le figure), di una lezione di un .tex la sua \section.
@@ -2349,8 +2325,9 @@ private slots:
         QCOMPARE(p.inputs(), (QStringList{"src/a.tex", "src/serie.tex"}));              // la copia non entra nel documento
     }
 
-    // Riorganizza: per argomenti e ritorno a un file per lezione; lo stesso contenuto, i file di prima tornano uguali.
-    void reorganizeCourse()
+    // Le sezioni del corso, con la lezione da cui viene ognuna; una lezione che va in un argomento porta con sé i suoi
+    // dubbi, che si decidono lì.
+    void courseSections()
     {
         QTemporaryDir dir;
         const QString root = dir.filePath("prova");
@@ -2371,40 +2348,16 @@ private slots:
         QCOMPARE(all[2].lesson, 2);
         QCOMPARE(all[0].lines.size(), 5);                                             // il \paragraph resta nella sua sezione
 
-        QVERIFY(!reorganize::toTopics(p, {{"Limiti", {"src/src1.tex#1"}}}).isEmpty());  // sezioni rimaste fuori: niente si tocca
-        QCOMPARE(files::read(p.path("src/src1.tex")), one);
-        QCOMPARE(reorganize::toTopics(p, {{"Limiti", {"src/src1.tex#1", "src/src2.tex#2"}}, {"Serie", {"src/src1.tex#2", "src/src2.tex#1"}}}), QString());
-        QCOMPARE(p.inputs(), (QStringList{"src/arg1.tex", "src/arg2.tex"}));
-        QVERIFY(!QFileInfo::exists(p.path("src/src1.tex")));
-        QCOMPARE(files::read(p.path("src/arg1.tex")),
-                 "\\section{Limiti}\n\\lezione{1}{01/10/2026}\n\n\\subsection{Definizione}\n% @L1.1 · a.pdf p.1\nTesto uno.\n\\paragraph{Nota.}\nResta dentro.\n"
-                 "\\lezione{2}{03/10/2026}\n\n\\subsection{Limiti notevoli}\n% @L2.2 · b.pdf p.3\nTesto quattro.\n");
-        QVERIFY(Settings::load(p).byTopic());
-        // i dubbi seguono il loro passo nel file per argomento, e lì si decidono
-        QCOMPARE(review::doubts(p, "src/arg1.tex").size(), 1);
-        QCOMPARE(review::doubts(p, "src/arg2.tex").size(), 0);
-        QCOMPARE(review::choose(p, "src/arg1.tex", "src2-d1", 1), QString());
-        QVERIFY(files::read(p.path("src/arg1.tex")).contains("Testo quarto."));
-        QCOMPARE(review::reopen(p, "src/arg1.tex", "src2-d1", true), QString());
-        QCOMPARE(review::counts(p, "src/arg1.tex").doubts, 1);
-        QVERIFY(!reorganize::toTopics(p, {}).isEmpty());                                // è già per argomenti
-
-        QCOMPARE(reorganize::toLessons(p), QString());
-        QCOMPARE(p.inputs(), (QStringList{"src/src1.tex", "src/src2.tex"}));
-        QCOMPARE(files::read(p.path("src/src1.tex")), one);
-        QCOMPARE(files::read(p.path("src/src2.tex")), two);
-        QVERIFY(!Settings::load(p).byTopic());
-        QVERIFY(!QFileInfo::exists(p.path("src/arg1.tex")));
-        QVERIFY(files::read(p.path("main.tex")).contains("\\input{src/src1.tex}\n\\clearpage\n\n\\input{src/src2.tex}\n\\clearpage\n\n\\end{document}"));
-
-        // senza modello che risponda bene, la proposta è un argomento per lezione
-        qputenv("TEXFIX_CLAUDE", "/usr/bin/false");
-        JobControl control;
-        const QList<reorganize::Topic> proposal = reorganize::propose(p, Settings(), &control);
-        qunsetenv("TEXFIX_CLAUDE");
-        QCOMPARE(proposal.size(), 2);
-        QCOMPARE(proposal[0].title, "Limiti");
-        QCOMPARE(proposal[1].sections, (QStringList{"src/src2.tex#1", "src/src2.tex#2"}));
+        // la lezione 2 in fondo all'argomento dei limiti: i suoi dubbi seguono il passo, e lì si decidono
+        QCOMPARE(reorganize::place(p, "src/src2.tex", "src/src1.tex", {}), QString());
+        QCOMPARE(p.inputs(), QStringList{"src/src1.tex"});
+        QCOMPARE(reorganize::sections(p).size(), 4);
+        QCOMPARE(reorganize::sections(p)[3].lesson, 2);
+        QCOMPARE(review::doubts(p, "src/src1.tex").size(), 1);
+        QCOMPARE(review::choose(p, "src/src1.tex", "src2-d1", 1), QString());
+        QVERIFY(files::read(p.path("src/src1.tex")).contains("Testo quarto."));
+        QCOMPARE(review::reopen(p, "src/src1.tex", "src2-d1", true), QString());
+        QCOMPARE(review::counts(p, "src/src1.tex").doubts, 1);
     }
 
     // Le fonti .tex: un documento diviso in lezioni per data, una lezione nuova per ciascuna, con le macro dell'autore.
@@ -2464,9 +2417,10 @@ private slots:
         QCOMPARE(r.failure, QString());
         QCOMPARE(r.written(), 2);
         QCOMPARE(r.lessons[0].source, "appunti.tex · lezione del 20/10/2026");
-        const QString first = files::read(p.path("src/src1.tex"));
-        QVERIFY2(first.startsWith("\\section{Serie}\n\\lezione{1}{20/10/2026}\n\n\\subsection{Uno}\n% @L1.1 · appunti.tex r.1-5\nTesto."), qPrintable(first));
-        QVERIFY(files::read(p.path("src/src2.tex")).contains("\\lezione{2}{22/10/2026}"));
+        QCOMPARE(p.inputs(), (QStringList{"src/arg1.tex", "src/arg2.tex"}));            // ogni lezione nel suo argomento
+        const QString first = files::read(p.path("src/arg1.tex"));
+        QVERIFY2(first.startsWith("\\section{Serie}\n\n\\lezione{1}{20/10/2026}\n\n\\subsection{Uno}\n% @L1.1 · appunti.tex r.1-5\nTesto."), qPrintable(first));
+        QVERIFY(files::read(p.path("src/arg2.tex")).contains("\\lezione{2}{22/10/2026}"));
         QVERIFY(files::read(dir.filePath("richieste")).contains("SOURCE TEXT (lines 1-5 of the lecture)"));
         QVERIFY(QFileInfo::exists(p.path("fonti/usate/più lezioni/appunti.tex")));      // tutte le lezioni scritte: la fonte è usata
         QVERIFY(Convert::queue(p).isEmpty());
@@ -3344,7 +3298,7 @@ private slots:
         const QJsonObject plan{{"titolo", "Aggiungi materiale"}, {"stato", "piano"}, {"tipo", "materiale"}, {"formato", "concetti"},
                                {"file", QJsonArray{"fonti/coda/B.md"}},
                                {"fonti", QJsonArray{QJsonObject{{"key", "B"}, {"name", "B"}, {"source", "fonti/coda/B.md"}, {"file", "B"}, {"pagine", false}}}},
-                               {"corso", QJsonArray{QJsonObject{{"key", "L1"}, {"name", "Lezione 1 · Limiti"}, {"source", "src/src1.tex"}}}},
+                               {"corso", QJsonArray{QJsonObject{{"key", "L1"}, {"name", "Argomento 1 · Limiti"}, {"source", "src/src1.tex"}}}},
                                {"concetti", QJsonObject{{"B.1", QJsonObject{{"title", "Esempio"}, {"from", 1}, {"to", 1}}}}},
                                {"destinazioni", QJsonArray{QJsonObject{{"into", "L1"}, {"concepts", QJsonArray{"B.1"}}, {"fare", true}, {"nota", ""}}}}};
         QVERIFY(plans::save(p, "20261122-190000", plan));
@@ -3381,7 +3335,7 @@ private slots:
         const QJsonObject plan{{"titolo", "Aggiungi materiale"}, {"stato", "piano"}, {"tipo", "materiale"}, {"formato", "concetti"},
                                {"file", QJsonArray{"fonti/coda/B.md"}},
                                {"fonti", QJsonArray{QJsonObject{{"key", "B"}, {"name", "B"}, {"source", "fonti/coda/B.md"}, {"file", "B"}, {"pagine", false}}}},
-                               {"corso", QJsonArray{QJsonObject{{"key", "L1"}, {"name", "Lezione 1 · Limiti"}, {"source", "src/src1.tex"}}}},
+                               {"corso", QJsonArray{QJsonObject{{"key", "L1"}, {"name", "Argomento 1 · Limiti"}, {"source", "src/src1.tex"}}}},
                                {"concetti", QJsonObject{{"B.1", QJsonObject{{"title", "Esempio"}, {"from", 1}, {"to", 1}}}}},
                                {"destinazioni", QJsonArray{QJsonObject{{"into", "L1"}, {"concepts", QJsonArray{"B.1"}}, {"fare", true}, {"nota", ""}}}}};
         QVERIFY(plans::save(p, "20261123-120000", plan));
@@ -3546,7 +3500,7 @@ private slots:
         const QJsonObject plan{{"titolo", "Aggiungi materiale"}, {"stato", "piano"}, {"tipo", "materiale"}, {"formato", "concetti"}, {"stima", 0.4},
                                {"file", QJsonArray{"fonti/coda/A.md", "fonti/coda/B.md"}},
                                {"fonti", QJsonArray{source("A"), source("B")}},
-                               {"corso", QJsonArray{QJsonObject{{"key", "L1"}, {"name", "Lezione 1 · Limiti"}, {"source", "src/src1.tex"}}}},
+                               {"corso", QJsonArray{QJsonObject{{"key", "L1"}, {"name", "Argomento 1 · Limiti"}, {"source", "src/src1.tex"}}}},
                                {"concetti", QJsonObject{{"A.1", QJsonObject{{"title", "Serie"}, {"from", 1}, {"to", 2}}},
                                                         {"B.1", QJsonObject{{"title", "Esempio"}, {"from", 1}, {"to", 1}}}}},
                                {"destinazioni", QJsonArray{QJsonObject{{"into", "new"}, {"title", "Serie"}, {"date", "05/10/2026"}, {"concepts", QJsonArray{"A.1"}}, {"fare", true}, {"nota", ""}},
@@ -3647,9 +3601,9 @@ private slots:
         QCOMPARE(r.failure, QString());
         QCOMPARE(r.tasksDone, 1);
         QVERIFY(QFileInfo::exists(dir.filePath("ripresa")));                              // l'agente ha continuato la sua conversazione
-        QCOMPARE(p.inputs(), (QStringList{"src/src1.tex", "src/src2.tex"}));
+        QCOMPARE(p.inputs(), (QStringList{"src/src1.tex", "src/arg1.tex"}));            // la lezione nuova nel suo argomento
         QCOMPARE(files::read(p.path("src/src1.tex")).count("Un esempio di limite."), 1);     // la lezione era tornata com'era prima del compito
-        QVERIFY(files::read(p.path("src/src2.tex")).contains("\\section{La serie geometrica}\n\\lezione{2}{05/10/2026}"));
+        QVERIFY(files::read(p.path("src/arg1.tex")).contains("\\section{Serie}\n\n\\lezione{2}{05/10/2026}"));   // il titolo dell'argomento è quello del piano
         QVERIFY(QFileInfo::exists(p.path("fonti/usate/smistate/A.md")));
         QVERIFY(!QFileInfo::exists(p.path("fonti/coda/B · Esempio.tex")));               // l'ha chiusa Texfix: fra le fonti usate
         QCOMPARE(run::load(p, "20261118-170000").value("stato").toString(), "finito");

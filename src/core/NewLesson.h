@@ -35,11 +35,8 @@ void chooseVersion(const Project &project, const QString &file, const QString &u
 // titolo, dopo): le colloca chiudi_lezione. Restano alla chiusura.
 constexpr const char *PROCEDURES = "salvataggi/procedure.json";
 void addPlacements(const Project &project, const QJsonObject &placements);
-// Mette una lezione nel documento, se non c'è. Per data: prima della prima lezione con una data più tardi (a parità di
-// data, con un numero più alto), perché le lezioni nuove di un lavoro sono pronte in un ordine qualsiasi; una lezione
-// senza data va dopo `after` (la lezione che il piano le indica), altrimenti in fondo. Per argomento: in fondo (poi la
-// colloca reorganize::place). Vero se l'ha messa.
-bool addToMain(const Project &project, const QString &lesson, const QString &after = {});
+// Mette una lezione nel documento, in fondo, se non c'è (poi la colloca reorganize::place). Vero se l'ha messa.
+bool addToMain(const Project &project, const QString &lesson);
 // Chiude una lezione scritta dall'agente: la mette nel documento se manca, aggiunge i marcatori dei blocchi che
 // mancano, porta le fonti fra quelle usate e, se ha una collocazione, la mette nel suo argomento
 // (reorganize::place). Restituisce che cosa ha fatto.
@@ -75,8 +72,7 @@ QStringList forAgent(const Project &project, const QStringList &sources);
 
 // Ciò che si chiede all'agente di un lavoro (core/Worker), dentro un piano già approvato: fondere più fonti in una lezione
 // nuova, integrare fonti nuove in una lezione.
-QString fuseMessage(const QString &file, int number, const QString &date, const QStringList &sources,
-                    const QString &topic = {});    // con topic: per argomento, «Crea l'argomento»
+QString fuseMessage(const QString &file, int number, const QString &date, const QStringList &sources, const QString &topic);
 QString integrateMessage(const QString &lesson, const QStringList &sources);
 
 }

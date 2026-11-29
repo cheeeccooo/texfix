@@ -94,7 +94,7 @@ void forget(const Project &project, const QStringList &children)
     files::write(project.path(REGISTRY), QString::fromUtf8(QJsonDocument(all).toJson()));
 }
 
-Map map(const Project &project, bool byTopic, const QHash<QString, QString> &texts)
+Map map(const Project &project, const QHash<QString, QString> &texts)
 {
     // ciò che c'è: le fonti usate (le versioni sostituite a parte) e ciò che è in arrivo
     QList<Found> found;
@@ -198,10 +198,7 @@ Map map(const Project &project, bool byTopic, const QHash<QString, QString> &tex
             if (source.contains(QStringLiteral(" · ")))
                 pieces << files::bare(source.section(QStringLiteral(" · "), 0, 0) + ".x");
         }
-        const QString folder = QStringLiteral("lezione %1").arg(lesson.number);
-        auto owns = [&](const QString &name, const QString &file) {
-            return named.contains(files::bare(name)) || (!byTopic && lesson.number > 0 && QFileInfo(file).dir().dirName() == folder);
-        };
+        auto owns = [&](const QString &name, const QString &) { return named.contains(files::bare(name)); };
         for (Child &c : out.children)
             if (!c.arriving && owns(c.name, c.file))
                 c.lessons << lesson.file;

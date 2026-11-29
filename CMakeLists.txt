@@ -147,7 +147,6 @@ qt_add_qml_module(texfix
         qml/GitPanel.qml
         qml/DiffView.qml
         qml/RenameSheet.qml
-        qml/OutlineSheet.qml
         qml/ProfileSheet.qml
         qml/MarkdownView.qml
     SOURCES

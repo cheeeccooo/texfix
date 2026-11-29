@@ -11,7 +11,6 @@ TxSheet {
     title: "Impostazioni del progetto"
     wantedWidth: 560
     signal importAsked()
-    signal programAsked()                              // si passa per argomento: prima la domanda sul programma
 
     readonly property var entries: [
         { key: "scrittura", label: "Come si scrive", hint: "Da studiare: prosa che spiega, correzioni dichiarate, aggiunte marcate. Fedele: uno a uno, niente di aggiunto." },
@@ -25,26 +24,8 @@ TxSheet {
     onAboutToShow: note = ""
     property string note
 
-    // per data o per argomento: con delle lezioni il cambio passa da Riorganizza (la scaletta, o il ritorno per data)
-    TxLabel { Layout.fillWidth: true; text: "Organizzazione"; font.weight: Font.Medium }
-    TxSegmented {
-        Layout.fillWidth: true
-        choices: [{ value: "data", label: "Per data" }, { value: "argomento", label: "Per argomento" }]
-        value: root.revision >= 0 && Workspace.byTopic ? "argomento" : "data"
-        onChosen: value => {
-            if ((value === "argomento") === Workspace.byTopic)
-                return
-            if (value === "argomento" && Workspace.program === "") {   // prima il programma del corso, se c'è
-                root.close()
-                return root.programAsked()
-            }
-            if (Workspace.lessons.length > 0)
-                root.close()                           // si apre la scaletta, o si torna per data
-            Workspace.setByTopic(value === "argomento")
-        }
-    }
+    TxLabel { Layout.fillWidth: true; text: "Il programma del corso"; font.weight: Font.Medium }
     RowLayout {                                        // il programma del corso: l'ordine che gli argomenti seguono
-        visible: root.revision >= 0 && Workspace.byTopic
         Layout.fillWidth: true
         spacing: Theme.gap
         TxLabel {
@@ -61,15 +42,6 @@ TxSheet {
         id: programDialog
         title: "Il programma, l'indice o la scaletta del corso"
         onAccepted: Workspace.setProgram(Workspace.localPath(selectedFile))
-    }
-    TxLabel {
-        Layout.fillWidth: true
-        text: Workspace.byTopic ? Theme.keys("Il materiale nuovo va negli argomenti. Tornare per data rimette un file per lezione; si annulla con ⌘Z.")
-                                : "Il materiale nuovo diventa lezioni in ordine di calendario. Passare per argomento propone una scaletta da sistemare."
-        color: Theme.textMuted
-        font.pixelSize: Theme.smallSize
-        wrapMode: Text.WordWrap
-        elide: Text.ElideNone
     }
     Item { implicitHeight: 4 }
 

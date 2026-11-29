@@ -254,13 +254,13 @@ Rectangle {
                     dot: modelData.state === "piano" ? Theme.warn : modelData.state === "esito" ? Theme.good : Theme.accent
                 }
             }
-            GroupTitle { text: Workspace.byTopic ? "Argomenti" : "Lezioni" }
+            GroupTitle { text: "Argomenti" }
             TxLabel {
                 visible: Workspace.lessons.length === 0
                 x: Theme.gap + 4
                 width: parent.width - 2 * Theme.gap - 8
                 height: implicitHeight + Theme.gap
-                text: "Ancora nessuna lezione."
+                text: "Ancora nessun argomento."
                 color: Theme.textFaint
                 wrapMode: Text.WordWrap
                 elide: Text.ElideNone
@@ -277,8 +277,8 @@ Rectangle {
                         readonly property var modelData: lessonBlock.modelData
                     file: modelData.file
                     name: modelData.title
-                    number: modelData.number > 0 && !Workspace.byTopic ? modelData.number : ""
-                    detail: modelData.detail !== "" ? modelData.detail : Workspace.byTopic ? "" : modelData.date
+                    number: ""
+                    detail: modelData.detail
                     dot: modelData.done ? Theme.good : root.dotColor(modelData.state)
                     done: modelData.done
                     status: modelData.status || ""

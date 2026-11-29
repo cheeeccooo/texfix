@@ -27,10 +27,9 @@ Return only a JSON object:
 Concepts in reading order; every part of the material belongs to one of them.)";
 
 const char *const MAP_PROMPT =
-    R"(You compare the concepts of a university course with the concepts of new material, to decide where the new material goes. A concept is a unit of content (a definition, a derivation, a circuit with its analysis, an example, an exercise), with an id. The course is made of UNITS (lectures, or topics) whose concepts have ids like L3.2; the new material is made of SOURCES whose concepts have ids like A.4.
+    R"(You compare the concepts of a university course with the concepts of new material, to decide where the new material goes. A concept is a unit of content (a definition, a derivation, a circuit with its analysis, an example, an exercise), with an id. The course is made of UNITS (topics) whose concepts have ids like L3.2; the new material is made of SOURCES whose concepts have ids like A.4.
 1. "shared": every concept that appears in more than one place, in the course and in the new material, or in two new sources. Two concepts are shared when they explain the same thing (the same definition, derivation, circuit, example), even with other words or another depth; not when one only uses or continues the other. For each: "name" (Italian, at most 8 words, plain words without formulas), "items" (the ids, at least two), "note" (Italian prose, one or two natural sentences of at most 35 words: what one version has that the other lacks, how they differ; not telegraphic, no lists of symbols; a formula only when it is the point, in LaTeX between $...$), "proposal": "one" when a single version is enough (then "keep": the id of the version whose place should host it, preferably the course's), "both" when they are really different treatments worth keeping, "skip" when the new versions add nothing.
-2. "place": where every new concept goes as its own content: into an existing unit ("into": its key, like "L3": it completes it) or into a new unit ("into": "new", with "title", Italian, at most 40 characters; in a course by lectures, "date" GG/MM/AAAA if the sources give it, else empty, and for a new lecture without a date "after": the key of the lecture it logically follows, or "first"; in a course by topics, always "after": the key of the unit it should follow, or "first", chosen so that the whole course reads in the most logical order, the order of THE COURSE PROGRAM when it is given). One entry per destination; concepts that belong together go in the same new unit even when they come from different sources; concepts in reading order. "why": one natural Italian sentence, at most 18 words.
-Material without a date, in a course by lectures, is sorted by logic, not put at the end: its concepts go into the lectures they complete; only what no lecture covers becomes a new lecture, with its "after".
+2. "place": where every new concept goes as its own content: into an existing unit ("into": its key, like "L3": it completes it) or into a new unit ("into": "new", with "title", Italian, at most 40 characters; "date" GG/MM/AAAA if the sources give it, else empty; always "after": the key of the unit it should follow, or "first", chosen so that the whole course reads in the most logical order, the order of THE COURSE PROGRAM when it is given). One entry per destination; concepts that belong together go in the same new unit even when they come from different sources; concepts in reading order. "why": one natural Italian sentence, at most 18 words.
 3. "skip": new concepts with nothing to keep (title pages, indexes, administrative notes), with "why".
 4. "order", only in a course by topics and only when another order of the units makes the course clearly more logical (prerequisites before what uses them, the order of THE COURSE PROGRAM when it is given): the whole sequence, existing keys like "L3" and new units as "new:<their title>". Leave it out when the order is already right; never move units only to move them.
 5. NEW VERSIONS. A source marked NEW VERSION replaces an old version of itself that the course already used: the course concepts marked [old version of «X»] were written from that old version, and the new version wins on content. For each concept of a new version: when a course concept from its old version says the same thing, it goes in "skip" (why: it is already in the course, unchanged); when a course concept from its old version treats the same thing differently (corrected, extended, cut, reordered), it is "shared" with that course concept, "proposal": "update", "keep": the course id, and its "place" is that course unit; when it only matches other course concepts it is shared as usual; when it is new it is placed as usual (into the unit it completes, or into a new unit; a lecture the new version adds becomes a new lecture with its own date). "gone": the course concepts marked as coming from an old version that the new version no longer contains at all, [{"concepts": [course ids], "why"}]; not the ones it only says differently.
@@ -222,13 +221,13 @@ QStringList program(const Project &project, Model &model)
     return out;
 }
 
-QJsonObject map(Model &model, const QList<Holder> &course, const QList<Holder> &fresh, bool byTopic, QString *failure, const QString &previous,
+QJsonObject map(Model &model, const QList<Holder> &course, const QList<Holder> &fresh, QString *failure, const QString &previous,
                 const QStringList &program, const QHash<QString, QString> &oldOf, const QHash<QString, QString> &versionOf)
 {
     QStringList request;
     if (!program.isEmpty())
         request << "THE COURSE PROGRAM (the order the course follows)" << program << QString();
-    request << QStringLiteral("THE COURSE, BY %1").arg(byTopic ? "TOPICS" : "LECTURES");
+    request << QStringLiteral("THE COURSE, BY TOPICS");
     for (const Holder &h : course) {
         request << QStringLiteral("UNIT %1: %2").arg(h.key, h.name);
         for (const Concept &c : h.concepts)
@@ -317,7 +316,6 @@ Survey survey(const Project &project, const QString &quality, const QStringList 
 {
     Survey out;
     Model model(quality, project.root(), control);
-    const bool byTopic = Settings::load(project).byTopic();
     const QLocale italian(QLocale::Italian);
     // che cosa leggere: le lezioni del corso, e di ogni fonte ciò che il corso non contiene già tale e quale
     struct Job {
@@ -329,9 +327,8 @@ Survey survey(const Project &project, const QString &quality, const QStringList 
     QHash<QString, QString> lessonName;
     const QList<Lesson> lessons = project.lessons();
     for (qsizetype i = 0; i < lessons.size(); ++i) {
-        const QString key = QStringLiteral("L%1").arg(byTopic ? int(i + 1) : lessons[i].number);
-        const QString name = byTopic ? QStringLiteral("Argomento %1 · %2").arg(i + 1).arg(lessons[i].title)
-                                     : QStringLiteral("Lezione %1 · %2").arg(lessons[i].number).arg(lessons[i].title);
+        const QString key = QStringLiteral("L%1").arg(i + 1);
+        const QString name = QStringLiteral("Argomento %1 · %2").arg(i + 1).arg(lessons[i].title);
         lessonName.insert(lessons[i].file, name);
         jobs << Job{key, name, lessons[i].file, files::read(project.path(lessons[i].file)), {}, true, false};
     }
@@ -428,7 +425,7 @@ Survey survey(const Project &project, const QString &quality, const QStringList 
         // le versioni nuove: quali concetti del corso vengono dalla vecchia (i blocchi che la nominano, lei o una sua figlia)
         QHash<QString, QString> oldOf, versionOf;
         if (!versions.isEmpty()) {
-            const sources::Map family = sources::map(project, byTopic);
+            const sources::Map family = sources::map(project);
             QHash<QString, QString> nameOfBare;        // il nome nudo di una fonte della famiglia vecchia → il nome della versione
             for (auto it = versions.begin(); it != versions.end(); ++it) {
                 const QString name = QFileInfo(it.key()).completeBaseName();
@@ -462,7 +459,7 @@ Survey survey(const Project &project, const QString &quality, const QStringList 
         }
         QString failure;
         try {
-            out.map = map(model, out.course, out.fresh, byTopic, &failure, previous, program(project, model), oldOf, versionOf);
+            out.map = map(model, out.course, out.fresh, &failure, previous, program(project, model), oldOf, versionOf);
         } catch (const LimitPause &) {
             failure = limited();
         }

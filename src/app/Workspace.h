@@ -155,10 +155,10 @@ public:
     Q_INVOKABLE QString openFolder(const QString &path);
     // I file di una cartella che sta per diventare un progetto, con la proposta: [{file, dove}], dove «coda», «docs».
     Q_INVOKABLE QVariantList folderFiles(const QString &path) const;
-    // Un progetto nuovo, per data o per argomento, anche da un profilo di partenza (vuoto: nessuno), in una cartella
+    // Un progetto nuovo, anche da un profilo di partenza (vuoto: nessuno), in una cartella
     // vuota o con dei file: placement dice dove va ognuno (file → «coda», «docs», «lascia»; Project::create). I
     // profili: i nomi; saveProfile salva le scelte del progetto aperto (vuoto se è andata).
-    Q_INVOKABLE QString newProject(const QString &path, const QString &profile = {}, bool byTopic = false, const QVariantMap &placement = {},
+    Q_INVOKABLE QString newProject(const QString &path, const QString &profile = {}, const QVariantMap &placement = {},
                                    const QString &style = {});   // style: uno della libreria (gli altri, «@…», li fa chi chiama)
     Q_INVOKABLE QStringList profiles() const;                              // i predefiniti, poi la libreria
     Q_INVOKABLE QStringList builtinProfiles() const;
@@ -348,23 +348,12 @@ public:
 public:
     QStringList console() const { return m_console; }
 
-    // Riorganizza. byTopic: i file sono per argomenti. proposeTopics chiede al modello gli argomenti (un lavoro) e
-    // poi outlineReady con la scaletta: topics [{title, sections [{id, title, lesson}]}]. applyTopics la scrive;
-    // backToLessons torna a un file per lezione. Ognuno è un passo della cronologia, poi si compila il documento.
-    // setByTopic: l'organizzazione del progetto dalle impostazioni; un progetto senza lezioni cambia e basta, gli altri
-    // passano da proposeTopics o da backToLessons.
-    Q_PROPERTY(bool byTopic READ byTopic NOTIFY settingsChanged)
     // Il programma (o l'indice, la scaletta) del corso: un file in docs/ che la mappa dei concetti segue per l'ordine
     // degli argomenti. setProgram lo copia in docs/ se viene da fuori; vuoto lo toglie.
     Q_PROPERTY(QString program READ program NOTIFY settingsChanged)
 public:
-    bool byTopic() const { return m_settings.byTopic(); }
     QString program() const { return m_settings.program; }
     Q_INVOKABLE void setProgram(const QString &path);
-    Q_INVOKABLE void proposeTopics();
-    Q_INVOKABLE QString applyTopics(const QVariantList &topics);          // vuoto se è andata
-    Q_INVOKABLE void backToLessons();
-    Q_INVOKABLE void setByTopic(bool on);
 
     // I tag di provenienza sul PDF: da quale fonte viene ogni blocco. showTags li mostra o li nasconde (non sposta una
     // riga: nel documento non c'è niente); tags: page, y, mark, source, sourcePage, path; tagSources: la legenda
@@ -495,7 +484,6 @@ signals:
     void tagsChanged();
     void styleProposed(const QString &name, const QVariantList &environments);
     void styleQuestions(const QString &name, const QVariantList &questions);
-    void outlineReady(const QVariantList &topics);
     void fileRenamed(const QString &from, const QString &to);
     void agentAsked(const QString &message, const QString &title);
     void proposalsChanged();   // una procedura da affidare all'agente, in una chat sua con il suo nome

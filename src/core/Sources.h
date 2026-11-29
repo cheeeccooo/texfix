@@ -46,8 +46,8 @@ struct Map {
 
 // Le fonti usate e le figlie (anche quelle ancora in arrivo), con le lezioni che le usano. `texts`: i testi delle
 // lezioni già letti (chi li ha li passa, gli altri si leggono qui). Una fonte usata è di una lezione se i marcatori dei
-// blocchi la nominano o, per data, se sta nella cartella «lezione N».
-Map map(const Project &project, bool byTopic, const QHash<QString, QString> &texts = {});
+// blocchi la nominano.
+Map map(const Project &project, const QHash<QString, QString> &texts = {});
 
 // Il pezzo appena fatto (relativo alla radice) e i suoi genitori, nel registro.
 void remember(const Project &project, const QString &child, const QList<Parent> &parents, const QString &purpose);

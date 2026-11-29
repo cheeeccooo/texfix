@@ -31,12 +31,12 @@ ApplicationWindow {
     }
 
     // Un progetto nuovo: il profilo e lo stile scelti (un nome; «@file:<percorso>» da caricare; «@agente» da creare con
-    // l'agente, prima il profilo poi lo stile), e per argomento il programma del corso.
+    // l'agente, prima il profilo poi lo stile), e il programma del corso.
     property bool styleAgentNext: false
-    function createProject(path, profile, byTopic, program, style, placement) {
+    function createProject(path, profile, program, style, placement) {
         const named = profile && !profile.startsWith("@") ? profile : ""
         // uno stile della libreria lo mette newProject (senza lasciare quello di partenza); da file o con l'agente, dopo
-        const error = Workspace.newProject(path, named, byTopic === true, placement || {}, style && !style.startsWith("@") ? style : "")
+        const error = Workspace.newProject(path, named, placement || {}, style && !style.startsWith("@") ? style : "")
         if (error === "" && program)
             Workspace.setProgram(program)
         if (error === "") {
@@ -124,8 +124,6 @@ ApplicationWindow {
         }
         Menu {
             title: "Progetto"
-            Action { text: "Riorganizza per argomenti…"; enabled: Workspace.hasProject && !Workspace.byTopic; onTriggered: { project.save(); Workspace.proposeTopics() } }
-            Action { text: "Riorganizza per data di lezione"; enabled: Workspace.hasProject && Workspace.byTopic; onTriggered: { project.save(); Workspace.backToLessons() } }
             MenuSeparator {}
             Action { text: "Riepilogo dubbi"; enabled: Workspace.hasProject; onTriggered: project.openFile("rivedi:dubbi") }
             Action { text: "Riepilogo correzioni"; enabled: Workspace.hasProject; onTriggered: project.openFile("rivedi:correzioni") }
@@ -224,7 +222,7 @@ ApplicationWindow {
         buttons: TxButton { text: "Va bene"; primary: true; onClicked: notice.close() }
     }
     RenameSheet { id: renameSheet }
-    ProfileSheet { id: profileSheet; onChosen: (path, profile, byTopic, program, style, placement) => window.createProject(path, profile, byTopic, program, style, placement) }
+    ProfileSheet { id: profileSheet; onChosen: (path, profile, program, style, placement) => window.createProject(path, profile, program, style, placement) }
     // ciò che l'agente propone per il profilo o lo stile: accanto a ciò che c'è, e decide l'utente
     TxSheet {
         id: proposalSheet
@@ -291,8 +289,6 @@ ApplicationWindow {
             Qt.callLater(() => Workspace.askAgent("crea-stile"))
         }
     }
-    OutlineSheet { id: outlineSheet }
-    Connections { target: Workspace; function onOutlineReady(topics) { outlineSheet.show(topics) } }
     FileDialog {
         id: materialDialog
         title: "Aggiungi materiale"
@@ -311,28 +307,7 @@ ApplicationWindow {
         fileMode: FileDialog.OpenFiles
         onAccepted: Workspace.addMaterial(Workspace.localPaths(selectedFiles), lesson)
     }
-    SettingsSheet { id: settingsSheet; onImportAsked: styleDialog.open(); onProgramAsked: programSheet.open() }
-    // il primo passaggio per argomento: il programma del corso, se c'è, dà l'ordine degli argomenti
-    TxSheet {
-        id: programSheet
-        title: "Il programma del corso"
-        TxLabel {
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            elide: Text.ElideNone
-            text: "Hai il programma, l'indice o la scaletta del corso? Con quello Texfix dispone gli argomenti nell'ordine del corso; senza, li dispone nell'ordine più logico per il materiale. Lo puoi aggiungere quando vuoi dalle impostazioni."
-        }
-        buttons: [
-            TxButton { text: "Non ce l'ho"; onClicked: { programSheet.close(); Workspace.setByTopic(true) } },
-            TxButton { text: "Scegli il file…"; primary: true; onClicked: { programSheet.close(); programAsk.open() } }
-        ]
-    }
-    FileDialog {
-        id: programAsk
-        title: "Il programma, l'indice o la scaletta del corso"
-        onAccepted: { Workspace.setProgram(Workspace.localPath(selectedFile)); Workspace.setByTopic(true) }
-        onRejected: Workspace.setByTopic(true)
-    }
+    SettingsSheet { id: settingsSheet; onImportAsked: styleDialog.open() }
     StyleRolesSheet { id: rolesSheet; onConfirmed: Workspace.applyStyle(styleName) }
     StyleMatchSheet { id: matchSheet }
     Connections {
@@ -350,8 +325,8 @@ ApplicationWindow {
     Connections {
         target: Workspace
         function onGesture(name, argument) {
-            if (name === "nuovo" || name === "nuovo-argomenti") {
-                window.createProject(argument.split(" ")[0], argument.split(" ").slice(1).join(" "), name === "nuovo-argomenti")
+            if (name === "nuovo") {
+                window.createProject(argument.split(" ")[0], argument.split(" ").slice(1).join(" "))
             } else if (name === "versione-nuova") {
                 Workspace.newVersion(argument.split(" ")[0], argument.split(" ")[1])
             } else if (name === "programma") {
@@ -362,8 +337,6 @@ ApplicationWindow {
                 const a = argument.split(" ")
                 const target = a.slice(0, -1).join(" ")
                 profileSheet.place(target.endsWith("/") ? { folder: target.slice(0, -1) } : { file: target }, a[a.length - 1])
-            } else if (name === "inizio-organizza") {         // nel foglio dell'inizio: data | argomento
-                profileSheet.organization = argument
             } else if (name === "crea-progetto") {
                 profileSheet.create()
             } else if (name === "profilo-usa") {
@@ -380,13 +353,6 @@ ApplicationWindow {
                     if (argument === "si") Workspace.say(Workspace.acceptProposal(kind)); else Workspace.discardProposal(kind)
                     proposalSheet.close()
                 }
-            } else if (name === "argomenti") {
-                Workspace.proposeTopics()
-            } else if (name === "applica-argomenti") {
-                Workspace.say(Workspace.applyTopics(outlineSheet.topics))
-                outlineSheet.close()
-            } else if (name === "per-data") {
-                Workspace.backToLessons()
             } else if (name === "impostazioni")
                 settingsSheet.open()
             else if (name === "stile")

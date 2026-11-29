@@ -3,8 +3,8 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 import Texfix
 
-// Il foglio dell'inizio, per un progetto nuovo e per una cartella che lo diventa. Per data o per argomento (e per
-// argomento il programma del corso, se c'è); poi il profilo, come si scrive (uno di Texfix, uno dei miei, uno da creare
+// Il foglio dell'inizio, per un progetto nuovo e per una cartella che lo diventa. Il programma del corso, se c'è; poi
+// il profilo, come si scrive (uno di Texfix, uno dei miei, uno da creare
 // con l'agente o da caricare); poi lo stile, allo stesso modo, con proposto quello che va con il profilo; se la cartella
 // ha dei file, dove va ognuno: in arrivo (da smistare), da consultare, o dov'è. Tutto il resto si cambia dopo, dalle
 // Impostazioni.
@@ -13,10 +13,7 @@ TxSheet {
     title: root.files.length > 0 ? "La cartella diventa un progetto" : "Il progetto nuovo"
     wantedWidth: 620
     property string path
-    // «data» o «argomento»: niente di scelto in partenza, il progetto si crea quando l'utente ha scelto
-    property string organization: ""
-    readonly property bool byTopic: organization === "argomento"
-    property string program                            // per argomento: il programma del corso, facoltativo
+    property string program                            // il programma del corso, facoltativo
     property string profile: "Neutro"                  // un nome, «@agente», «@file:<percorso>»
     property string style: "default"
     property var profiles: []
@@ -25,10 +22,9 @@ TxSheet {
     property var files: []
     property var placement: ({})
     property int revision: 0                           // cambia a ogni scelta: le righe rileggono, l'elenco resta dov'è
-    signal chosen(string path, string profile, bool byTopic, string program, string style, var placement)
+    signal chosen(string path, string profile, string program, string style, var placement)
     function ask(path) {
         root.path = path
-        organization = ""
         program = ""
         profiles = Workspace.profiles()
         styles = Workspace.styleLibrary()
@@ -58,25 +54,8 @@ TxSheet {
         onClicked: picked(value)
     }
 
-    TxLabel { Layout.fillWidth: true; text: "Come si organizza"; font.weight: Font.Medium }
-    TxSegmented {
-        Layout.fillWidth: true
-        choices: [{ value: "data", label: "Per data" }, { value: "argomento", label: "Per argomento" }]
-        value: root.organization
-        onChosen: value => root.organization = value
-    }
-    TxLabel {
-        Layout.fillWidth: true
-        wrapMode: Text.WordWrap
-        elide: Text.ElideNone
-        color: Theme.textMuted
-        font.pixelSize: Theme.smallSize
-        text: root.organization === "" ? "Per data: le lezioni di un corso, in ordine di calendario. Per argomento: un libro, una dispensa, un corso senza calendario, nell'ordine più logico. Si cambia anche dopo, dalle Impostazioni."
-              : root.byTopic ? "Un libro, una dispensa, un corso senza calendario: il materiale va negli argomenti, nell'ordine più logico, e ogni pezzo ricorda da dove viene."
-                           : "Le lezioni di un corso, in ordine di calendario. Ciò che non ha data va dove lo mette la logica del corso."
-    }
-    RowLayout {                                        // per argomento: il programma del corso, se c'è
-        visible: root.byTopic
+    TxLabel { Layout.fillWidth: true; text: "Il programma del corso"; font.weight: Font.Medium }
+    RowLayout {                                        // il programma del corso, se c'è
         Layout.fillWidth: true
         spacing: Theme.gap
         TxLabel {
@@ -148,10 +127,8 @@ TxSheet {
         return inside.length > 0 && inside.every(v => v === inside[0]) ? (inside[0] || "") : ""
     }
     function create() {
-        if (root.organization === "")
-            return
         root.close()
-        root.chosen(root.path, root.profile, root.byTopic, root.program, root.style, root.placement)
+        root.chosen(root.path, root.profile, root.program, root.style, root.placement)
     }
     function place(row, value) {
         const next = Object.assign({}, root.placement)
@@ -243,8 +220,6 @@ TxSheet {
         TxButton {
             text: "Crea il progetto"
             primary: true
-            enabled: root.organization !== ""
-            hint: enabled ? "" : "Scegli prima come si organizza: per data o per argomento"
             onClicked: root.create()
         }
     ]

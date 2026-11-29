@@ -22,9 +22,6 @@ struct Settings {
     QStringList packages;                  // i pacchetti che le figure chiedono oltre lo stile (circuitikz…)
     QStringList carried;                   // le definizioni delle macro dello stile di prima che le lezioni usano ancora
     QMap<QString, QString> done;           // lezione fatta → quando
-    // Il progetto è riorganizzato per argomenti: le lezioni com'erano (numero → file e titolo), per tornare indietro.
-    QJsonObject topics;
-    bool byTopic() const { return !topics.isEmpty(); }
     QString program;                       // il programma o l'indice del corso (in docs/), per l'ordine degli argomenti
 
     static Settings load(const Project &project);

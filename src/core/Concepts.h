@@ -55,14 +55,13 @@ Holder fromPages(const Project &project, Model &model, const QString &key, const
 // La mappa, come la restituisce il modello e la controlla Texfix:
 // shared [{name, items [id…], note, proposal: one|both|skip, keep: id}], place [{concepts [id…], into: «L3» | «new»,
 // title, date, after, why}], skip [{concepts [id…], why}], order [«L2», «new:titolo», …] (per argomento, solo se un
-// altro ordine è più logico). Ogni concetto nuovo sta in place o in skip; quelli in comune anche in shared. byTopic: il
-// corso è fatto di argomenti, non di lezioni. previous: la mappa di prima con le decisioni e le istruzioni dell'utente
+// altro ordine è più logico). Ogni concetto nuovo sta in place o in skip; quelli in comune anche in shared. previous: la mappa di prima con le decisioni e le istruzioni dell'utente
 // («Rivedi piano»), come la legge il modello. program: i temi del programma del corso, in ordine (program()).
 // Le versioni nuove (SPEC §3.4): versionOf dice quali fonti nuove sono la versione nuova di una fonte usata (chiave della
 // fonte → il suo nome), oldOf quali concetti del corso vengono dalla versione vecchia (id → il nome). Allora il modello
 // salta ciò che è uguale, propone «update» (la versione nuova vince) per ciò che è cambiato, e dice in gone [{concepts
 // [id del corso…], why}] ciò che la versione nuova non ha più.
-QJsonObject map(Model &model, const QList<Holder> &course, const QList<Holder> &fresh, bool byTopic, QString *failure,
+QJsonObject map(Model &model, const QList<Holder> &course, const QList<Holder> &fresh, QString *failure,
                 const QString &previous = {}, const QStringList &program = {}, const QHash<QString, QString> &oldOf = {},
                 const QHash<QString, QString> &versionOf = {});
 

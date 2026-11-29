@@ -38,9 +38,7 @@ int nextNumber(const Project &project)
 int lastFile(const Project &project)
 {
     static const RE numbered(R"(^(?:src|arg)(\d+)$)");
-    QStringList names = QDir(project.path("src")).entryList({"*.tex"}, QDir::Files);
-    for (const QJsonValue &v : Settings::load(project).topics.value("lezioni").toObject())
-        names << QFileInfo(v.toObject().value("file").toString()).fileName();
+    const QStringList names = QDir(project.path("src")).entryList({"*.tex"}, QDir::Files);
     int last = 0;
     for (const QString &name : std::as_const(names))
         last = qMax(last, numbered.match(QFileInfo(name).completeBaseName()).captured(1).toInt());
@@ -150,45 +148,13 @@ void chooseVersion(const Project &project, const QString &file, const QString &u
     files::write(project.path(CHOSEN_VERSIONS), QString::fromUtf8(QJsonDocument(saved).toJson()));
 }
 
-bool addToMain(const Project &project, const QString &lesson, const QString &after)
+bool addToMain(const Project &project, const QString &lesson)
 {
     const QStringList inputs = project.inputs();
     if (inputs.contains(lesson))
         return false;
     QString main = files::read(project.path(Project::MAIN));
     qsizetype at = main.lastIndexOf("\\end{document}");
-    if (!Settings::load(project).byTopic()) {
-        const Lesson mine = Project::lessonOf(lesson, files::read(project.path(lesson)));
-        const QDate date = QDate::fromString(mine.date, "dd/MM/yyyy");
-        static const QRegularExpression input(R"(^[ \t]*\\input\{\s*(src/[^}\s]+)\s*\}[ \t]*\n?(?:[ \t]*\\clearpage[ \t]*\n?)?(?:[ \t]*\n)?)",
-                                              QRegularExpression::MultilineOption);
-        const qsizetype body = main.indexOf("\\begin{document}");
-        for (auto it = input.globalMatch(main); it.hasNext();) {
-            const auto m = it.next();
-            QString file = m.captured(1);
-            if (!file.endsWith(".tex"))
-                file += ".tex";
-            if (!inputs.contains(file) || m.capturedStart() < body)
-                continue;
-            if (!date.isValid()) {                     // senza data: dopo la lezione che il piano dice, se c'è
-                if (after == "^") {                    // prima di tutte
-                    at = m.capturedStart();
-                    break;
-                }
-                if (file == after) {
-                    at = m.capturedEnd();
-                    break;
-                }
-                continue;
-            }
-            const Lesson other = Project::lessonOf(file, files::read(project.path(file)));
-            const QDate when = QDate::fromString(other.date, "dd/MM/yyyy");
-            if (when.isValid() && (when > date || (when == date && other.number > mine.number))) {
-                at = m.capturedStart();
-                break;
-            }
-        }
-    }
     const QString input = QStringLiteral("\\input{%1}\n\\clearpage\n\n").arg(lesson);
     return files::write(project.path(Project::MAIN), at < 0 ? main + '\n' + input : main.left(at) + input + main.mid(at));
 }
@@ -206,8 +172,7 @@ QStringList settle(const Project &project, const QStringList &boxes, const QStri
     QJsonObject saved = QJsonDocument::fromJson(files::read(project.path(PROCEDURES)).toUtf8()).object();
     QJsonObject placements = saved.value("collocazioni").toObject();
     const QJsonObject where = placements.value(lesson).toObject();
-    const bool byTopic = Settings::load(project).byTopic();
-    if (addToMain(project, lesson, byTopic ? QString() : where.value("dopo").toString()))
+    if (addToMain(project, lesson))
         did << QStringLiteral("lezione aggiunta al documento");
     if (const int images = figures::bringImages(project, lesson))
         did << (images == 1 ? QStringLiteral("un'immagine del documento portata in imgs/") : QStringLiteral("%1 immagini dei documenti portate in imgs/").arg(images));
@@ -230,12 +195,8 @@ QStringList settle(const Project &project, const QStringList &boxes, const QStri
         if (QFile::rename(from, files::freeName(to + '/' + name)))
             did << QStringLiteral("%1 portata fra le fonti usate").arg(name);
     }
-    // per argomento: la lezione va dove l'ha messa il piano, come quelle della conversione
-    if (!where.isEmpty() && !byTopic) {                // per data il posto l'ha già dato addToMain
-        placements.remove(lesson);
-        saved["collocazioni"] = placements;
-        files::write(project.path(PROCEDURES), QString::fromUtf8(QJsonDocument(saved).toJson()));
-    } else if (!where.isEmpty()) {
+    // la lezione va dove l'ha messa il piano, come quelle della conversione
+    if (!where.isEmpty()) {
         QStringList group;
         for (const QJsonValue &title : where.value("gruppo").toArray())
             group << title.toString();
@@ -382,19 +343,13 @@ QStringList forAgent(const Project &project, const QStringList &sources)
 
 QString fuseMessage(const QString &file, int number, const QString &date, const QStringList &sources, const QString &topic)
 {
-    if (!topic.isEmpty())                              // per argomento: un argomento, non una lezione (\lezione resta il segno dell'origine)
-        return QStringLiteral("Crea l'argomento «%1» fondendo queste fonti: %2.\n"
-                              "- Leggile tutte per intero. Se non è detto altro sotto, non c'è una fonte che comanda: la struttura la dà la più ricca, e "
-                              "dove due fonti dicono cose diverse scegli la più fedele e dillo nell'esito.\n"
-                              "- Scrivi `%3` (comincia con `\\section{%1}` e sotto `\\lezione{%4}{}`), compilala finché è pulita, poi chiama "
-                              "chiudi_lezione con il file e le fonti.")
-            .arg(topic, sources.join(", "), file).arg(number);
-    return QStringLiteral("Crea la lezione %1%2 fondendo queste fonti, che parlano della stessa lezione: %3.\n"
+    Q_UNUSED(date)                                     // la data del pezzo: al passo 3 (F9)
+    return QStringLiteral("Crea l'argomento «%1» fondendo queste fonti: %2.\n"
                           "- Leggile tutte per intero. Se non è detto altro sotto, non c'è una fonte che comanda: la struttura la dà la più ricca, e "
                           "dove due fonti dicono cose diverse scegli la più fedele e dillo nell'esito.\n"
-                          "- Scrivi `%4` (comincia con `\\section{…}` e sotto `\\lezione{%1}{%5}`), compilala finché è pulita, poi chiama "
-                          "chiudi_lezione con la lezione e le fonti.")
-        .arg(number).arg(date.isEmpty() ? QString() : " del " + date, sources.join(", "), file, date);
+                          "- Scrivi `%3` (comincia con `\\section{%1}` e sotto `\\lezione{%4}{}`), compilala finché è pulita, poi chiama "
+                          "chiudi_lezione con il file e le fonti.")
+        .arg(topic, sources.join(", "), file).arg(number);
 }
 
 QString integrateMessage(const QString &lesson, const QStringList &sources)

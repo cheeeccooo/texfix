@@ -79,7 +79,6 @@ Settings Settings::load(const Project &project)
         s.setValue(key, choices.value(QLatin1String(key)).toString());   // un valore sconosciuto lascia il predefinito
     s.profile = rules::Profile::parse(files::read(project.path(Project::PROFILE)));
     s.style = root.value("stile").toString();
-    s.topics = root.value("argomenti").toObject();
     s.program = root.value("programma").toString();
     for (const QJsonValue &name : root.value("pacchetti").toArray())
         s.packages << name.toString();
@@ -101,8 +100,6 @@ bool Settings::save(const Project &project) const
     QJsonObject root{{"formato", Project::FORMAT}, {"impostazioni", choices}, {"fatte", doneObject}};
     if (!style.isEmpty())
         root.insert("stile", style);
-    if (!topics.isEmpty())
-        root.insert("argomenti", topics);
     if (!program.isEmpty())
         root.insert("programma", program);
     if (!packages.isEmpty())

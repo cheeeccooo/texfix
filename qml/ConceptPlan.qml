@@ -267,9 +267,7 @@ Rectangle {
                     radius: 10
                     color: dest.item.into === "new" ? Theme.selected : Theme.panel
                     TxLabel { id: kind; anchors.centerIn: parent; font.pixelSize: Theme.smallSize - 1
-                              text: dest.item.into !== "new" ? (Workspace.byTopic ? "Si aggiunge a un argomento che hai" : "Si aggiunge a una lezione che hai")
-                                  : Workspace.byTopic ? "Argomento nuovo"
-                                  : "Lezione nuova" + (dest.item.date ? " · " + root.dateWords(dest.item.date) : " · senza data") }
+                              text: dest.item.into !== "new" ? "Si aggiunge a un argomento che hai" : "Argomento nuovo" }
                 }
                 Item { Layout.fillWidth: true }
             }
@@ -377,7 +375,7 @@ Rectangle {
                     TxLabel { Layout.fillWidth: true; text: "La scaletta del corso"; font.pixelSize: Theme.textSize + 2; font.weight: Font.DemiBold }
                     TxLabel {
                         Layout.fillWidth: true
-                        text: "Il corso non c'è ancora: da questo materiale nascono " + root.units.length + (Workspace.byTopic ? " argomenti" : " lezioni")
+                        text: "Il corso non c'è ancora: da questo materiale nascono " + root.units.length + " argomenti"
                               + ", in quest'ordine. Sotto, che cosa entra in ciascuno e da dove."
                         color: Theme.textMuted
                         font.pixelSize: Theme.smallSize
@@ -433,7 +431,7 @@ Rectangle {
                 visible: (root.plan.comuni || []).length > 0 || root.rightKeys.length > 0
                 title: "Dove va il materiale"
                 detail: column.width >= 560 ? "A sinistra il materiale nuovo, a destra la scaletta: ogni linea dice quanti concetti di un file vanno in quella "
-                                              + (Workspace.byTopic ? "parte" : "lezione") + ". Gli archi colorati a sinistra uniscono i file che hanno concetti in comune. Un clic su un nome mostra solo i suoi."
+                                              + "parte. Gli archi colorati a sinistra uniscono i file che hanno concetti in comune. Un clic su un nome mostra solo i suoi."
                                             : "Una riga per file nuovo: con chi ha concetti in comune, e quanti. Un clic mostra solo i suoi."
             }
             // poco spazio: al posto del grafo una riga per fonte nuova, con chi interseca e quanti concetti
@@ -610,13 +608,13 @@ Rectangle {
                         visible: root.rightKeys.some(k => !k.startsWith("new:"))
                         spacing: 6
                         Rectangle { width: 8; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter; color: Theme.textMuted }
-                        TxLabel { text: Workspace.byTopic ? "i tuoi argomenti" : "le tue lezioni"; color: Theme.textMuted; font.pixelSize: Theme.smallSize }
+                        TxLabel { text: "i tuoi argomenti"; color: Theme.textMuted; font.pixelSize: Theme.smallSize }
                     }
                     Row {
                         visible: root.rightKeys.some(k => k.startsWith("new:"))
                         spacing: 6
                         Rectangle { width: 8; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter; color: Theme.accent }
-                        TxLabel { text: Workspace.byTopic ? "argomenti nuovi" : "lezioni nuove"; color: Theme.textMuted; font.pixelSize: Theme.smallSize }
+                        TxLabel { text: "argomenti nuovi"; color: Theme.textMuted; font.pixelSize: Theme.smallSize }
                     }
                 }
             }

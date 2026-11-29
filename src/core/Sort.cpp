@@ -226,7 +226,7 @@ Outcome plan(const Project &project, const Settings &settings, const QStringList
     }
     // l'ordine nuovo degli argomenti, se il modello ne propone uno: per nome, con il posto che aveva ognuno
     QJsonArray order;
-    if (settings.byTopic()) {
+    {
         QHash<QString, QString> unitName;
         for (const QJsonValue &v : course)
             unitName.insert(v.toObject().value("key").toString(), v.toObject().value("name").toString());
@@ -321,7 +321,6 @@ QString previousPlan(const QJsonObject &document)
 Prepared prepare(const Project &project, const QJsonObject &document)
 {
     Prepared out;
-    const bool byTopic = Settings::load(project).byTopic();
     int number = newlesson::nextNumber(project);
     const int lastFile = newlesson::lastFile(project);
 
@@ -360,7 +359,7 @@ Prepared prepare(const Project &project, const QJsonObject &document)
     // nuovi (che prendono i loro nomi). Le versioni vecchie non si tengono: «Annulla tutto il lavoro» le rimette
     QSet<QString> skippedFiles;
     QStringList versionNames;
-    const sources::Map family = sources::map(project, byTopic);
+    const sources::Map family = sources::map(project);
     for (const QJsonValue &v : document.value("versioni").toArray()) {
         const QJsonObject version = v.toObject();
         const QString source = version.value("fonte").toString(), used = version.value("usata").toString();
@@ -631,11 +630,7 @@ Prepared prepare(const Project &project, const QJsonObject &document)
         }
         const int n = number++;
         Convert::Wanted where{n, d.value("date").toString()};
-        if (!byTopic && d.value("date").toString().trimmed().isEmpty()) {   // per data, senza data: dove dice la logica
-            const QString after = d.value("after").toString();
-            where.after = after == "first" ? QStringLiteral("^") : lessonOf.value(after);
-        }
-        if (byTopic) {                                 // un argomento nuovo: dopo quale (o in testa, o in fondo)
+        {                                              // un argomento nuovo: dopo quale (o in testa, o in fondo)
             where.title = title.isEmpty() ? QStringLiteral("Argomento %1").arg(n) : title;
             const QString after = rootAfter(d.value("after").toString());
             where.after = after == "first" ? QStringLiteral("^") : lessonOf.value(after);
@@ -681,17 +676,14 @@ Prepared prepare(const Project &project, const QJsonObject &document)
     for (const Fuse &f : std::as_const(fuses)) {
         const QString file = QStringLiteral("src/src%1.tex").arg(++next);
         out.tasks << Task{QStringLiteral("fondi"), file, QStringLiteral("Lezione nuova %1: %2").arg(f.number).arg(f.where.title.isEmpty() ? f.title : f.where.title), f.sources,
-                          newlesson::fuseMessage(file, f.number, f.date, f.named, f.where.byTopic() ? f.where.title : QString())
+                          newlesson::fuseMessage(file, f.number, f.date, f.named, f.where.title)
                               + "\n- " + f.concepts.join("\n- ")
                               + (f.notes.isEmpty() ? QString() : "\nIstruzioni dell'utente: " + f.notes.join("; "))};
-        if (f.where.byTopic())
-            out.placements.insert(file, QJsonObject{{"argomento", f.where.topic}, {"titolo", f.where.title}, {"dopo", f.where.after},
-                                                    {"gruppo", QJsonArray::fromStringList(f.where.group)}, {"posto", f.where.rank}});
-        else if (!f.where.after.isEmpty())             // per data, una lezione senza data: dopo quella che dice il piano
-            out.placements.insert(file, QJsonObject{{"dopo", f.where.after}});
+        out.placements.insert(file, QJsonObject{{"argomento", f.where.topic}, {"titolo", f.where.title}, {"dopo", f.where.after},
+                                                {"gruppo", QJsonArray::fromStringList(f.where.group)}, {"posto", f.where.rank}});
     }
     // l'ordine nuovo degli argomenti, se l'utente l'ha tenuto: si applica alla fine del lavoro, quando ci sono tutti
-    if (const QJsonObject order = document.value("ordine").toObject(); byTopic && order.value("valore").toBool())
+    if (const QJsonObject order = document.value("ordine").toObject(); order.value("valore").toBool())
         for (const QJsonValue &v : order.value("proposta").toArray())
             out.order << v.toObject().value("title").toString();
     // le fonti smistate (tutto ciò che contenevano è in un pezzo, nel corso o saltato) vanno fra le usate; i doppioni si tolgono

@@ -180,7 +180,7 @@ QVariantList Workspace::folderFiles(const QString &path) const
     return out;
 }
 
-QString Workspace::newProject(const QString &path, const QString &profile, bool byTopic, const QVariantMap &placement, const QString &style)
+QString Workspace::newProject(const QString &path, const QString &profile, const QVariantMap &placement, const QString &style)
 {
     QHash<QString, QString> where;
     for (auto it = placement.begin(); it != placement.end(); ++it)
@@ -192,8 +192,6 @@ QString Workspace::newProject(const QString &path, const QString &profile, bool 
     if (!profile.isEmpty())
         if (const QString p = profiles::setForProject(Project(path), profile); !p.isEmpty())
             problem = problem.isEmpty() ? p : problem + ' ' + p;
-    if (byTopic)
-        reorganize::startByTopic(Project(path));
     open(path);
     // lo stile scelto: il progetto nasce con quello di partenza, che senza lezioni non serve più e si toglie
     if (!style.isEmpty() && !style.startsWith('@') && style != m_settings.style) {
@@ -504,14 +502,13 @@ void Workspace::refreshTree()
     QStringList inMain;
     m_openDoubts = m_openDeclared = m_openFigures = m_openLayout = 0;
     m_openFigures = figures::unadopted(m_project, m_style);      // le figure scritte fuori, non ancora nel registro
-    // le fonti usate, e di chi sono (sources::map: della lezione che le nomina nei suoi marcatori, o della cartella
-    // «lezione N»; un originale smistato delle lezioni che hanno le sue figlie)
-    const bool byTopic = m_settings.byTopic();
+    // le fonti usate, e di chi sono (sources::map: della lezione che le nomina nei suoi marcatori; un originale delle
+    // lezioni che hanno le sue figlie)
     const QList<Lesson> known = m_project.lessons();
     QHash<QString, QString> textOf;
     for (const Lesson &lesson : known)
         textOf.insert(lesson.file, files::read(m_project.path(lesson.file)));
-    const sources::Map sourceMap = sources::map(m_project, byTopic, textOf);
+    const sources::Map sourceMap = sources::map(m_project, textOf);
     QList<std::pair<QString, QString>> used;           // (file, nome) di ogni fonte usata, originale o figlia, per nome
     QHash<QString, QStringList> usedBy;                // fonte usata → le sue lezioni
     m_versionTarget.clear();                           // di chi si carica una versione nuova: l'originale, anche dalla sua figlia
@@ -656,16 +653,15 @@ void Workspace::refreshTree()
         outcomes << QVariantMap{{"file", "salvataggi/esiti/" + name}, {"name", stem.section(" — ", 1)}, {"detail", stem.section(" — ", 0, 0)}};
     }
     QVariantList originals;                            // le fonti originali: a destra le lezioni che le usano
-    QHash<QString, QString> shortName;                 // lezione → «3», o il titolo per argomento
+    QHash<QString, QString> shortName;                 // argomento → il suo titolo
     for (const Lesson &lesson : known)
-        shortName.insert(lesson.file, byTopic || lesson.number <= 0 ? lesson.title : QString::number(lesson.number));
+        shortName.insert(lesson.file, lesson.title);
     for (const sources::Original &o : sourceMap.originals) {
         QStringList where;
         for (const QString &lesson : o.lessons)
             where << shortName.value(lesson);
         const QString detail = where.isEmpty() ? QStringLiteral("senza lezione")
-                             : byTopic ? (where.size() == 1 ? where.first() : QStringLiteral("%1 argomenti").arg(where.size()))
-                             : (where.size() == 1 ? QStringLiteral("lezione ") : QStringLiteral("lezioni ")) + where.join(", ");
+                             : where.size() == 1 ? where.first() : QStringLiteral("%1 argomenti").arg(where.size());
         originals << QVariantMap{{"file", o.file}, {"name", o.name}, {"detail", detail}, {"state", where.isEmpty() ? "sola" : ""}};
     }
     const QVariantList documents = listing("docs");
@@ -2199,8 +2195,6 @@ void Workspace::agentAction(const QJsonObject &arguments)
         decideDoubts(lesson, {});
     } else if (action == "ridisegna_figura") {
         redoFigure(arguments.value("figura").toString(), QStringLiteral("ridisegna"), arguments.value("commento").toString());
-    } else if (action == "proponi_argomenti") {
-        proposeTopics();
     }
 }
 
@@ -2381,17 +2375,16 @@ QVariantMap Workspace::sourceMap() const
 {
     if (!hasProject())
         return {};
-    QHash<QString, QString> label;                     // lezione → «Lezione 3 · Limiti», o il titolo dell'argomento
+    QHash<QString, QString> label;                     // argomento → il suo titolo
     for (const Lesson &lesson : m_project.lessons())
-        label.insert(lesson.file, m_settings.byTopic() || lesson.number <= 0 ? lesson.title
-                                  : QStringLiteral("Lezione %1 · %2").arg(lesson.number).arg(lesson.title));
+        label.insert(lesson.file, lesson.title);
     auto lessonsOf = [&](const QStringList &files) {
         QVariantList out;
         for (const QString &f : files)
             out << QVariantMap{{"file", f}, {"label", label.value(f, QFileInfo(f).completeBaseName())}};
         return out;
     };
-    const sources::Map map = sources::map(m_project, m_settings.byTopic());
+    const sources::Map map = sources::map(m_project);
     QVariantList originals, children;
     for (const sources::Original &o : map.originals) {
         QVariantList kids, previous;
@@ -3390,86 +3383,6 @@ void Workspace::revealFile(const QString &file) const
 
 void Workspace::copyText(const QString &text) const { QGuiApplication::clipboard()->setText(text); }
 
-void Workspace::proposeTopics()
-{
-    if (!hasProject())
-        return;
-    if (busy())
-        return say(QStringLiteral("C'è già un lavoro in corso."));
-    if (limited(QStringLiteral("Propongo gli argomenti"), [this] { proposeTopics(); }))
-        return;
-    if (byTopic())
-        return say(QStringLiteral("Il progetto è già per argomenti."));
-    startJob(QStringLiteral("Propongo gli argomenti"), [this, project = m_project, settings = m_settings](JobControl *control) {
-        double cost = 0;
-        QList<reorganize::Topic> topics;
-        QString failure;
-        try {
-            topics = reorganize::propose(project, settings, control, &cost);
-        } catch (const Stopped &) {
-            failure = QStringLiteral("Lavoro fermato.");
-        }
-        QHash<QString, reorganize::Section> byId;
-        for (const reorganize::Section &s : reorganize::sections(project))
-            byId.insert(s.id, s);
-        QVariantList outline;
-        for (const reorganize::Topic &topic : std::as_const(topics)) {
-            QVariantList sections;
-            for (const QString &id : topic.sections)
-                sections << QVariantMap{{"id", id}, {"title", byId.value(id).title}, {"lesson", byId.value(id).lesson}};
-            outline << QVariantMap{{"title", topic.title}, {"sections", sections}};
-        }
-        return std::function<void()>([this, outline, failure, cost] {
-            if (!failure.isEmpty())
-                return say(failure);
-            say(QStringLiteral("Scaletta degli argomenti pronta. Costo: %1 $.").arg(QLocale(QLocale::Italian).toString(cost, 'f', 2)));
-            emit outlineReady(outline);
-        });
-    });
-}
-
-QString Workspace::applyTopics(const QVariantList &topics)
-{
-    if (busy())
-        return QStringLiteral("C'è già un lavoro in corso.");
-    QList<reorganize::Topic> list;
-    for (const QVariant &t : topics) {
-        reorganize::Topic topic{t.toMap().value("title").toString(), {}};
-        for (const QVariant &s : t.toMap().value("sections").toList())
-            topic.sections << s.toMap().value("id").toString();
-        list << topic;
-    }
-    checkpoint(QStringLiteral("Modifiche a mano"));
-    const QString error = reorganize::toTopics(m_project, list);
-    if (!error.isEmpty())
-        return error;
-    checkpoint(QStringLiteral("Riorganizza per argomenti"));
-    m_states.clear();                                  // gli stati valevano per i file di prima
-    m_details.clear();
-    loadSettings();
-    refreshTree();
-    emit filesChanged();
-    m_compiler.compileDocument();
-    return {};
-}
-
-void Workspace::backToLessons()
-{
-    if (busy())
-        return say(QStringLiteral("C'è già un lavoro in corso."));
-    checkpoint(QStringLiteral("Modifiche a mano"));
-    const QString error = reorganize::toLessons(m_project);
-    if (!error.isEmpty())
-        return say(error);
-    checkpoint(QStringLiteral("Riorganizza per data di lezione"));
-    m_states.clear();
-    m_details.clear();
-    loadSettings();
-    refreshTree();
-    emit filesChanged();
-    m_compiler.compileDocument();
-}
-
 void Workspace::setProgram(const QString &path)
 {
     if (!hasProject())
@@ -3496,25 +3409,6 @@ void Workspace::setProgram(const QString &path)
     refreshTree();
     say(path.isEmpty() ? QStringLiteral("Il corso non ha più un programma.")
                        : QStringLiteral("Il programma del corso è %1: gli argomenti seguiranno il suo ordine.").arg(QFileInfo(settings.program).fileName()));
-}
-
-void Workspace::setByTopic(bool on)
-{
-    if (!hasProject() || on == m_settings.byTopic())
-        return;
-    if (!m_project.inputs().isEmpty())                 // con delle lezioni si riorganizza: la scaletta, o il ritorno per data
-        return on ? proposeTopics() : backToLessons();
-    checkpoint(QStringLiteral("Modifiche a mano"));
-    if (on) {
-        reorganize::startByTopic(m_project);
-    } else {
-        Settings settings = Settings::load(m_project);
-        settings.topics = {};
-        settings.save(m_project);
-    }
-    checkpoint(on ? QStringLiteral("Progetto per argomento") : QStringLiteral("Progetto per data"));
-    loadSettings();
-    refreshTree();
 }
 
 void Workspace::correctDoubt(const QString &lesson, const QString &id)

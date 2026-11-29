@@ -94,10 +94,10 @@ QJsonArray tools()
                           "la annulla con la cronologia): «compila» (il documento), «smista» (il materiale in arrivo: riconosce e fa il piano), "
                           "«risolvi_errori» (errori e righe fuori misura, di una lezione o di tutte), «impagina» (una lezione), «decidi_dubbi» "
                           "(il modello sceglie la lettura dei dubbi aperti di una lezione), «ridisegna_figura» (una figura, con un commento per "
-                          "il disegnatore), «proponi_argomenti» (la scaletta per riorganizzare per argomenti). Secondo come l'utente ha "
+                          "il disegnatore). Secondo come l'utente ha "
                           "scelto, parte subito o gli chiede prima conferma: la risposta lo dice.",
                  QJsonObject{{"azione", QJsonObject{{"type", "string"}, {"enum", QJsonArray{"compila", "smista", "risolvi_errori", "impagina", "decidi_dubbi",
-                                                                                            "ridisegna_figura", "proponi_argomenti"}}}},
+                                                                                            "ridisegna_figura"}}}},
                              {"lezione", QJsonObject{{"type", "string"}, {"description", "Il file della lezione, dove serve"}}},
                              {"figura", QJsonObject{{"type", "string"}, {"description", "Per «ridisegna_figura»: il nome della figura (src3-01)"}}},
                              {"commento", QJsonObject{{"type", "string"}, {"description", "Per «ridisegna_figura»: che cosa cambiare"}}}},
@@ -387,11 +387,6 @@ QString checkAction(const Project &project, const QString &name, const QJsonObje
                 why = QStringLiteral("Non c'è una figura «%1» nel registro: le figure si vedono in Rivedi figure (apri rivedi_figure).").arg(id);
             what = QStringLiteral("Ridisegna la figura %1").arg(id);
             model = true;
-        } else if (action == "proponi_argomenti") {
-            if (!Settings::load(project).topics.isEmpty())
-                why = QStringLiteral("Il corso è già per argomento.");
-            what = QStringLiteral("Proponi gli argomenti per riorganizzare il corso");
-            model = true;
         } else {
             why = QStringLiteral("Non so avviare «%1».").arg(action);
         }
@@ -455,7 +450,7 @@ Che cosa hai:
 - i file del progetto, in lettura: `main.tex` è il documento, le lezioni sono in `src/`, le immagini in `imgs/`, le fonti in `fonti/`, i documenti da consultare in `docs/`. Non hai una shell;
 - per sapere: stato_progetto (le lezioni e che cosa resta da decidere), dubbi (di una lezione), avvisi (errori e righe fuori misura dell'ultima compilazione);
 - per portare l'utente dove si decide: apri (una lezione a una riga, Rivedi dubbi, correzioni, figure, impaginazione, un piano, la finestra di un lavoro, il profilo, le impostazioni);
-- per far partire un'azione di Texfix: avvia (compila, smista, risolvi_errori, impagina, decidi_dubbi, ridisegna_figura, proponi_argomenti);
+- per far partire un'azione di Texfix: avvia (compila, smista, risolvi_errori, impagina, decidi_dubbi, ridisegna_figura);
 - per il materiale nuovo: aggiungi_materiale;
 - per cambiare le lezioni: consegna_piano;
 - per il profilo e lo stile: proponi_profilo, proponi_stile.
@@ -466,7 +461,6 @@ Che cosa usare:
 - dubbi: apri «rivedi_dubbi» sulla lezione, dove l'utente sceglie; se vuole che decida il modello, avvia «decidi_dubbi»;
 - impaginazione: avvia «impagina», poi apri «rivedi_impaginazione»;
 - figure: apri «rivedi_figure»; una da rifare con un'indicazione, avvia «ridisegna_figura» con il commento;
-- riorganizzare per argomenti: avvia «proponi_argomenti»;
 - ogni altra modifica alle lezioni, anche piccola (una frase, una formula, un riquadro, un blocco da spostare, lezioni da fondere o da rifare): consegna_piano. Ogni sezione del piano è un compito che un agente di Texfix esegue quando l'utente preme «Avvia», nella finestra del lavoro: scrivila perché basti da sola (quale lezione, quale blocco, che cosa fare). Dopo averlo consegnato fermati;
 - il profilo e lo stile: proponi_profilo o proponi_stile; l'utente li vede accanto a ciò che c'è e decide;
 - una domanda sul corso, su una lezione, su come funziona Texfix: rispondi leggendo i file.

@@ -67,7 +67,6 @@ struct Convert::Work {
     QDate texDate;                                     // la lezione del .tex, se il file ne ha più d'una
     int texNth = 1;                                    // la prima, la seconda… lezione di quel giorno
     QString note;                                      // dal piano: ciò che il corso spiega già e non si riscrive
-    QString after;                                     // per data, una lezione senza data: dopo quale lezione va
     QString only;                                      // dal piano: le pagine portano anche altro, si scrivono solo questi concetti
     bool assembled = false;                            // già nel documento da un lavoro interrotto: si riprende dalle figure
 };
@@ -623,7 +622,6 @@ Convert::Result Convert::run(const QStringList &sources, const QHash<QString, Wa
             const QString writtenDate = work.outline.value("date").toString().trimmed();
             work.note = wanted.value(work.source).note;
             work.only = wanted.value(work.source).only;
-            work.after = wanted.value(work.source).byTopic() ? QString() : wanted.value(work.source).after;
             if (const Wanted chosen = wanted.value(work.source); chosen.number > 0) {
                 work.lesson.number = chosen.number;    // scelti dall'utente, non dedotti
                 work.lesson.date = chosen.date;
@@ -702,7 +700,7 @@ Convert::Result Convert::run(const QStringList &sources, const QHash<QString, Wa
                     }
                     assemble(work);
                     work.lesson.file = work.file;
-                    newlesson::addToMain(m_project, work.file, work.after);
+                    newlesson::addToMain(m_project, work.file);
                     figures::bringImages(m_project, work.file);
                     assembled << work.source;              // da qui una ripresa non la riscrive
                     saveRunning();
@@ -817,10 +815,11 @@ Convert::Result Convert::run(const QStringList &sources, const QHash<QString, Wa
             QDir().mkpath(m_project.path(folder));
             QFile::rename(m_project.path(it.key()), files::freeName(m_project.path(folder + '/' + QFileInfo(it.key()).fileName())));
         }
-        // in un progetto per argomento ogni lezione scritta va nel suo argomento (ciò che ha da fare la lezione è fatto)
+        // ogni lezione scritta va nel suo argomento (ciò che ha da fare la lezione è fatto); senza un posto scelto diventa un
+        // argomento nuovo, in fondo
         for (Work &work : works) {
             const Wanted chosen = wanted.value(work.source);
-            if (work.lesson.file.isEmpty() || !chosen.byTopic())
+            if (work.lesson.file.isEmpty())
                 continue;
             if (const QString error = reorganize::place(m_project, work.lesson.file, chosen.topic, chosen.title,
                                                              reorganize::anchor(m_project, chosen.group, chosen.rank, chosen.after)); !error.isEmpty())

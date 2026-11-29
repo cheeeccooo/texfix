@@ -63,9 +63,9 @@ const char *const PACKAGE_TAIL = R"(
 \providecommand{\imgslot}[4][0.8\linewidth]{\fbox{\parbox[c][#3\dimexpr#1\relax][c]{\dimexpr#1-2\fboxsep-2\fboxrule\relax}{%
   \centering\small Figura da inserire: #4}}}
 
-% \lezione{N}{data}: la lezione da cui viene ciò che segue
-\providecommand{\lezione}[2]{\par\noindent\textbf{%
-  \if\relax\detokenize{#1}\relax\else Lezione~#1\if\relax\detokenize{#2}\relax\else\ --\ \fi\fi#2}\par\nobreak}
+% \lezione{N}{data}: dove comincia, dentro un argomento, il materiale di una lezione; si stampa solo la data, se c'è
+\providecommand{\lezione}[2]{\if\relax\detokenize{#2}\relax\else\par\noindent\textit{%
+  #2}\par\nobreak\fi}
 )";
 
 const char *const LATEXMKRC = R"(# Compilazione del documento: `latexmk` dalla cartella del progetto -> build/main.pdf (ausiliari in build/).
@@ -231,7 +231,7 @@ QStringList Project::complete() const
     QStringList carried;
     for (const QJsonValue &line : state.value("macro_portate").toArray())
         carried << line.toString();
-    const QString package = packageText(state.value("stile").toString(), packages, carried, !state.value("argomenti").toObject().isEmpty());
+    const QString package = packageText(state.value("stile").toString(), packages, carried);
     if (files::read(path(PACKAGE)) != package && files::write(path(PACKAGE), package))
         added << QString::fromUtf8(PACKAGE);
 
@@ -247,7 +247,7 @@ QStringList Project::complete() const
     return added;
 }
 
-QString Project::packageText(const QString &style, const QStringList &packages, const QStringList &carried, bool byTopic)
+QString Project::packageText(const QString &style, const QStringList &packages, const QStringList &carried)
 {
     QString middle = QStringLiteral("\n% Lo stile del progetto\n\\RequirePackage{%1}\n").arg(style);
     // le figure: TikZ e pgfplots ci sono sempre, i pacchetti che un disegno chiede si aggiungono
@@ -260,15 +260,7 @@ QString Project::packageText(const QString &style, const QStringList &packages, 
         for (const QString &line : carried)
             middle += line + '\n';
     }
-    QString tail = QString::fromUtf8(PACKAGE_TAIL);
-    if (byTopic)                                       // per argomento: dove comincia il materiale di un giorno, solo la data (se c'è)
-        tail.replace(QStringLiteral("\\if\\relax\\detokenize{#1}\\relax\\else Lezione~#1\\if\\relax\\detokenize{#2}\\relax\\else\\ --\\ \\fi\\fi#2"),
-                     QStringLiteral("#2"))
-            .replace(QStringLiteral("\\providecommand{\\lezione}[2]{\\par\\noindent\\textbf{%"),
-                     QStringLiteral("\\providecommand{\\lezione}[2]{\\if\\relax\\detokenize{#2}\\relax\\else\\par\\noindent\\textit{%"));
-    if (byTopic)
-        tail.replace(QStringLiteral("#2}\\par\\nobreak}"), QStringLiteral("#2}\\par\\nobreak\\fi}"));
-    return QString::fromUtf8(PACKAGE_HEAD) + middle + tail;
+    return QString::fromUtf8(PACKAGE_HEAD) + middle + QString::fromUtf8(PACKAGE_TAIL);
 }
 
 QStringList Project::inputs() const { return inputsOf(files::read(path(MAIN))); }
