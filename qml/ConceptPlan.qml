@@ -59,14 +59,37 @@ Rectangle {
             }
         return out
     }
-    function holderOf(id) { return id.split(".")[0] }
+    // un concetto unito («U4», il primo passo) ha le sue parti nelle fonti: per colori e nomi conta la prima
+    function isUnit(id) { return /^U\d+$/.test(id) }
+    function partsOf(id) { const c = (root.plan.concetti || {})[id]; return c && c.items ? Array.from(c.items) : [id] }
+    function sourcesOf(id) { return partsOf(id).map(x => x.split(".")[0]).filter((k, i, a) => a.indexOf(k) === i) }
+    function holderOf(id) { return isUnit(id) ? (sourcesOf(id)[0] || id) : id.split(".")[0] }
     function nameOf(key) { return root.holders[key] ? root.holders[key].name : key.startsWith("new:") ? key.slice(4) : key }
     function colorOf(key) { return root.holders[key] ? root.holders[key].color : key.startsWith("new:") ? Theme.accent : Theme.textFaint }
     function titleOf(id) { const c = (root.plan.concetti || {})[id]; return c ? c.title : id }
     function whatOf(id) { const c = (root.plan.concetti || {})[id]; return c ? c.what : "" }
     readonly property var sharedIds: (plan.comuni || []).reduce((all, g) => all.concat(Array.from(g.items)), [])
-    readonly property var sharedHolders: sharedIds.map(holderOf).filter((k, i, a) => a.indexOf(k) === i)
-    function touches(d) { return d.concepts.some(id => root.sharedHolders.includes(root.holderOf(id))) }
+    readonly property var sharedHolders: sharedIds.reduce((all, id) => all.concat(sourcesOf(id)), []).filter((k, i, a) => a.indexOf(k) === i)
+    function touches(d) { return d.concepts.some(id => root.sourcesOf(id).some(k => root.sharedHolders.includes(k))) }
+    // le lezioni di una destinazione: i concetti uniti dello stesso giorno insieme, ogni approfondimento a sé, quelli senza data
+    function lessonsOf(d) {
+        const deepen = {}
+        for (const e of d.deepen || [])
+            deepen[e.unit] = e.of
+        const out = []
+        for (const id of d.concepts) {
+            const date = ((root.plan.concetti || {})[id] || {}).date || ""
+            const key = deepen[id] ? "a:" + id : "d:" + date
+            let group = out.find(g => g.key === key)
+            if (!group) {
+                group = { key: key, ids: [], title: deepen[id] ? "Approfondimento della lezione del " + root.dateWords(deepen[id])
+                                                   : date ? "Lezione del " + root.dateWords(date) : "Senza data", order: deepen[id] || date || "~" }
+                out.push(group)
+            }
+            group.ids.push(id)
+        }
+        return out
+    }
     // Un titolo o un'etichetta, leggibile: la matematica breve come si scrive a mano («h_ie» con il pedice, «\tau» come τ),
     // per i testi su una riga; la prosa vera passa da TxRendered, compilata come nel PDF.
     function pretty(text) {
@@ -109,7 +132,7 @@ Rectangle {
     readonly property var pairs: {
         const out = {}
         for (const g of plan.comuni || []) {
-            const keys = g.items.map(holderOf).filter((k, i, a) => a.indexOf(k) === i)
+            const keys = Array.from(g.items).reduce((all, id) => all.concat(sourcesOf(id)), []).filter((k, i, a) => a.indexOf(k) === i)
             for (let i = 0; i < keys.length; ++i)
                 for (let j = i + 1; j < keys.length; ++j) {
                     const k = [keys[i], keys[j]].sort().join("|")
@@ -151,7 +174,7 @@ Rectangle {
             const d = index >= 0 ? dests[index] : null
             return { key: key, fresh: key.startsWith("new:"), title: key.startsWith("new:") ? key.slice(4) : nameOf(key),
                      index: index, date: d ? d.date || "" : "", fare: d ? d.fare : true, count: d ? d.concepts.length : 0,
-                     from: d ? d.concepts.map(holderOf).filter((k, i, a) => a.indexOf(k) === i && leftKeys.includes(k)) : [] }
+                     from: d ? d.concepts.reduce((all, id) => all.concat(sourcesOf(id)), []).filter((k, i, a) => a.indexOf(k) === i && leftKeys.includes(k)) : [] }
         })
     }
     // dove finisce un concetto: la lezione del corso che lo ha, o quella della scaletta che lo riceve
@@ -168,14 +191,20 @@ Rectangle {
     readonly property var flows: {
         const out = {}
         for (const d of plan.destinazioni || [])
-            for (const id of d.concepts) {
-                const h = holderOf(id)
-                if (leftKeys.includes(h)) {
-                    const k = h + "|" + unitKey(d)
-                    out[k] = (out[k] || 0) + 1
-                }
-            }
+            for (const id of d.concepts)
+                for (const h of sourcesOf(id))
+                    if (leftKeys.includes(h)) {
+                        const k = h + "|" + unitKey(d)
+                        out[k] = (out[k] || 0) + 1
+                    }
         return out
+    }
+    // in mezzo nel grafo: i concetti uniti (il primo passo), nell'ordine di lettura
+    readonly property var midKeys: (plan.uniti || []).map(u => u.id)
+    // dove va un concetto unito: la lezione della scaletta che lo riceve
+    function targetOf(id) {
+        const d = (plan.destinazioni || []).find(d => d.concepts.includes(id))
+        return d ? unitKey(d) : ""
     }
 
     component Chip: Rectangle {
@@ -244,7 +273,7 @@ Rectangle {
         border.width: 1
         border.color: Theme.border
         opacity: item.fare ? 1 : 0.55
-        visible: root.focusKey === "" || root.unitKey(item) === root.focusKey || item.concepts.some(id => root.holderOf(id) === root.focusKey)
+        visible: root.focusKey === "" || root.unitKey(item) === root.focusKey || item.concepts.some(id => id === root.focusKey || root.sourcesOf(id).includes(root.focusKey))
         ColumnLayout {
             id: destColumn
             x: Theme.gap + 2; y: Theme.gap + 2
@@ -294,22 +323,32 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: 6
                 Repeater {
-                    model: dest.item.concepts.map(root.holderOf).filter((k, i, a) => a.indexOf(k) === i)
+                    model: dest.item.concepts.reduce((all, id) => all.concat(root.sourcesOf(id)), []).filter((k, i, a) => a.indexOf(k) === i)
                     Chip {
                         required property string modelData
+                        readonly property int count: dest.item.concepts.filter(id => root.sourcesOf(id).includes(modelData)).length
                         key: modelData
-                        label: root.nameOf(modelData) + " · " + dest.item.concepts.filter(id => root.holderOf(id) === modelData).length
-                               + (dest.item.concepts.filter(id => root.holderOf(id) === modelData).length === 1 ? " concetto" : " concetti")
+                        label: root.nameOf(modelData) + " · " + count + (count === 1 ? " concetto" : " concetti")
                     }
                 }
             }
-            Caption { text: "Concetti" }
-            Flow {
-                Layout.fillWidth: true
-                spacing: 6
-                Repeater {
-                    model: dest.item.concepts
-                    ConceptChip { required property string modelData; conceptId: modelData; maxWidth: destColumn.width }
+            // i concetti, lezione per lezione: dentro un argomento le lezioni vanno per data, gli approfondimenti in fondo alla loro
+            Repeater {
+                model: root.lessonsOf(dest.item)
+                ColumnLayout {
+                    id: lesson
+                    required property var modelData
+                    Layout.fillWidth: true
+                    spacing: 4
+                    Caption { text: lesson.modelData.title }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        Repeater {
+                            model: lesson.modelData.ids
+                            ConceptChip { required property string modelData; conceptId: modelData; maxWidth: destColumn.width }
+                        }
+                    }
                 }
             }
             Caption { visible: root.editable || (dest.item.nota || "") !== ""; text: "Istruzioni" }
@@ -347,9 +386,10 @@ Rectangle {
             TxLabel { Layout.fillWidth: true; text: root.plan.riepilogo || ""; color: Theme.textMuted; wrapMode: Text.WordWrap; elide: Text.ElideNone }
             TxLabel {
                 Layout.fillWidth: true
-                text: (root.plan.comuni || []).length + " concetti in comune · "
-                      + (root.plan.destinazioni || []).filter(d => d.into === "new").length + " lezioni nuove · "
-                      + (root.plan.destinazioni || []).filter(d => d.into !== "new").length + " aggiunte a lezioni che hai · "
+                text: ((root.plan.uniti || []).length > 0 ? (root.plan.uniti || []).length + " concetti · " : "")
+                      + (root.plan.comuni || []).length + " in comune con il corso · "
+                      + (root.plan.destinazioni || []).filter(d => d.into === "new").length + " argomenti nuovi · "
+                      + (root.plan.destinazioni || []).filter(d => d.into !== "new").length + " aggiunte ad argomenti che hai · "
                       + (root.plan.gia || []).length + " già nel corso"
                 font.pixelSize: Theme.smallSize
                 wrapMode: Text.WordWrap
@@ -430,8 +470,8 @@ Rectangle {
             Heading {
                 visible: (root.plan.comuni || []).length > 0 || root.rightKeys.length > 0
                 title: "Dove va il materiale"
-                detail: column.width >= 560 ? "A sinistra il materiale nuovo, a destra la scaletta: ogni linea dice quanti concetti di un file vanno in quella "
-                                              + "parte. Gli archi colorati a sinistra uniscono i file che hanno concetti in comune. Un clic su un nome mostra solo i suoi."
+                detail: column.width >= 560 ? "Le fonti, i concetti che ne nascono (uno per cosa spiegata, anche da più fonti insieme) e dove va ognuno nella "
+                                              + "scaletta. Un clic su un nome mostra solo ciò che lo riguarda."
                                             : "Una riga per file nuovo: con chi ha concetti in comune, e quanti. Un clic mostra solo i suoi."
             }
             // poco spazio: al posto del grafo una riga per fonte nuova, con chi interseca e quanti concetti
@@ -471,25 +511,85 @@ Rectangle {
                 id: graphBox
                 visible: ((root.plan.comuni || []).length > 0 || root.rightKeys.length > 0) && column.width >= 560
                 Layout.fillWidth: true
+                // tre colonne: le fonti, i concetti uniti (il primo passo), la scaletta (il secondo). Senza concetti uniti (un piano
+                // di prima) le fonti vanno dritte alla scaletta
+                readonly property bool three: root.midKeys.length > 0
                 readonly property int rowH: 30
+                readonly property int midH: 24
                 readonly property int pad: 26
-                implicitHeight: pad * 2 + Math.max(root.leftKeys.length, root.rightKeys.length) * rowH + legend.implicitHeight + Theme.gap
+                readonly property real sideH: Math.max(root.leftKeys.length, root.rightKeys.length) * rowH
+                readonly property real middleH: root.midKeys.length * midH
+                readonly property real bodyH: Math.max(sideH, middleH)
+                implicitHeight: pad * 2 + bodyH + legend.implicitHeight + Theme.gap
                 radius: Theme.radius
                 color: Theme.surface
                 border.width: 1
                 border.color: Theme.border
-                // le posizioni dallo spazio che c'è: a sinistra il posto degli archi fra file nuovi (se ce ne sono), in mezzo quello
-                // delle linee, ai nomi il resto
-                readonly property bool arcs: Object.keys(root.pairs).some(k => k.split("|").every(x => root.leftKeys.includes(x)))
-                readonly property real leftX: arcs ? 56 : 12
-                readonly property real nodeW: Math.max(110, Math.min(320, (width - leftX - 16 - Math.max(140, width * 0.28)) / 2))
-                readonly property real rightX: width - nodeW - 16
+                readonly property real gapW: three ? Math.max(56, width * 0.1) : Math.max(140, width * 0.28)
+                readonly property real nodeW: three ? Math.max(100, (width - 24 - 2 * gapW) / 3) : Math.max(110, Math.min(320, (width - 28 - gapW) / 2))
+                readonly property real leftX: 12
+                readonly property real midX: leftX + nodeW + gapW
+                readonly property real rightX: width - nodeW - 12
+                // la colonna di un nome e la sua altezza: ogni colonna sta al centro dell'altezza del grafo
+                function columnOf(key) { return root.leftKeys.includes(key) ? 0 : root.midKeys.includes(key) ? 1 : 2 }
                 function yOf(key) {
-                    const l = root.leftKeys.indexOf(key)
-                    if (l >= 0)
-                        return pad + l * rowH + rowH / 2
-                    const offset = (Math.max(root.leftKeys.length, root.rightKeys.length) - root.rightKeys.length) * rowH / 2
-                    return pad + offset + root.rightKeys.indexOf(key) * rowH + rowH / 2
+                    const c = columnOf(key)
+                    const list = c === 0 ? root.leftKeys : c === 1 ? root.midKeys : root.rightKeys
+                    const h = c === 1 ? midH : rowH
+                    return pad + (bodyH - list.length * h) / 2 + list.indexOf(key) * h + h / 2
+                }
+                function xOf(key, side) {          // side: l'uscita a destra (true) o l'entrata a sinistra
+                    const c = columnOf(key)
+                    const x = c === 0 ? leftX : c === 1 ? midX : rightX
+                    return side ? x + nodeW : x
+                }
+                // le linee: fonte → concetto unito (quante parti), concetto unito → scaletta; senza i concetti uniti, fonte → scaletta
+                readonly property var lines: {
+                    const out = []
+                    if (three) {
+                        for (const u of root.plan.uniti || []) {
+                            const count = {}
+                            for (const id of u.items)
+                                count[id.split(".")[0]] = (count[id.split(".")[0]] || 0) + 1
+                            for (const k in count)
+                                if (root.leftKeys.includes(k))
+                                    out.push({ a: k, b: u.id, n: count[k], skip: u.valore === "skip" })
+                            const target = root.targetOf(u.id)
+                            if (target !== "" && root.rightKeys.includes(target))
+                                out.push({ a: u.id, b: target, n: 1, skip: u.valore === "skip" })
+                        }
+                    } else {
+                        for (const k in root.flows) {
+                            const [a, b] = k.split("|")
+                            if (root.rightKeys.includes(b))
+                                out.push({ a: a, b: b, n: root.flows[k], skip: false })
+                        }
+                    }
+                    return out
+                }
+                // ciò che riguarda il nome scelto: le sue linee e quelle dei nomi che tocca
+                readonly property var related: {
+                    const focus = root.focusKey
+                    if (focus === "")
+                        return []
+                    const out = [focus]
+                    for (const l of lines) {           // i vicini
+                        if (l.a === focus && !out.includes(l.b))
+                            out.push(l.b)
+                        if (l.b === focus && !out.includes(l.a))
+                            out.push(l.a)
+                    }
+                    if (columnOf(focus) !== 1) {       // da una fonte (o da un argomento) attraverso i concetti, fino all'altra parte
+                        const near = out.slice(1)
+                        for (const l of lines)
+                            for (const k of near) {
+                                if (l.a === k && columnOf(l.b) !== columnOf(focus) && !out.includes(l.b))
+                                    out.push(l.b)
+                                if (l.b === k && columnOf(l.a) !== columnOf(focus) && !out.includes(l.a))
+                                    out.push(l.a)
+                            }
+                    }
+                    return out
                 }
                 Canvas {
                     id: edges
@@ -497,63 +597,17 @@ Rectangle {
                     onPaint: {
                         const ctx = getContext("2d")
                         ctx.reset()
-                        ctx.font = Theme.smallSize + "px sans-serif"
-                        const labels = []                  // i numeri già messi: uno non va sopra l'altro
-                        const many = Object.keys(root.flows).length > 40   // tante linee: i numeri solo di quelle scelte
-                        // le linee verso la scaletta (quanti concetti vanno lì), poi gli archi fra file nuovi (concetti in comune)
-                        const lines = Object.keys(root.flows).map(k => [k, root.flows[k], true])
-                                      .concat(Object.keys(root.pairs).filter(k => k.split("|").every(x => root.leftKeys.includes(x))).map(k => [k, root.pairs[k], false]))
-                        for (const [k, n, flow] of lines) {
-                            const [a, b] = k.split("|")
-                            const la = root.leftKeys.includes(a), lb = flow ? false : root.leftKeys.includes(b)
-                            if (flow && !root.rightKeys.includes(b))
-                                continue
-                            const on = root.focusKey === "" || a === root.focusKey || b === root.focusKey
-                            ctx.globalAlpha = on ? (flow ? 0.6 : 0.75) : 0.1
-                            ctx.strokeStyle = flow ? Theme.textFaint : Theme.accent
-                            ctx.lineWidth = Math.min(1 + n / 2, 6)
-                            const ya = graphBox.yOf(a), yb = graphBox.yOf(b)
+                        for (const l of graphBox.lines) {
+                            const on = root.focusKey === "" || (graphBox.related.includes(l.a) && graphBox.related.includes(l.b))
+                            ctx.globalAlpha = l.skip ? 0.15 : on ? 0.6 : 0.08
+                            ctx.strokeStyle = graphBox.columnOf(l.a) === 0 ? root.colorOf(l.a) : Theme.textFaint
+                            ctx.lineWidth = Math.min(1 + l.n, 5)
+                            const x1 = graphBox.xOf(l.a, true), x2 = graphBox.xOf(l.b, false)
+                            const y1 = graphBox.yOf(l.a), y2 = graphBox.yOf(l.b)
                             ctx.beginPath()
-                            if (la !== lb) {
-                                const [yl, yr] = la ? [ya, yb] : [yb, ya]
-                                const x1 = graphBox.leftX + graphBox.nodeW, x2 = graphBox.rightX
-                                ctx.moveTo(x1, yl)
-                                ctx.bezierCurveTo(x1 + (x2 - x1) * 0.45, yl, x2 - (x2 - x1) * 0.45, yr, x2, yr)
-                                ctx.stroke()
-                                if (many && (root.focusKey === "" || !on))
-                                    continue
-                                // il numero sta sulla sua linea: a metà, o più avanti e più indietro se lì c'è già un altro
-                                const dx = (x2 - x1) * 0.45
-                                const at = t => {
-                                    const u = 1 - t
-                                    return [u * u * u * x1 + 3 * u * u * t * (x1 + dx) + 3 * u * t * t * (x2 - dx) + t * t * t * x2,
-                                            u * u * u * yl + 3 * u * u * t * yl + 3 * u * t * t * yr + t * t * t * yr]
-                                }
-                                let mx = 0, my = 0
-                                for (const t of [0.5, 0.38, 0.62, 0.28, 0.72, 0.2, 0.8]) {
-                                    [mx, my] = at(t)
-                                    if (!labels.some(p => Math.hypot(p[0] - mx, p[1] - my) < 24))
-                                        break
-                                }
-                                labels.push([mx, my])
-                                ctx.globalAlpha = on ? 1 : 0.15
-                                ctx.fillStyle = Theme.surface
-                                ctx.strokeStyle = Theme.border
-                                ctx.lineWidth = 1
-                                ctx.beginPath()
-                                ctx.arc(mx, my, 10, 0, 2 * Math.PI)
-                                ctx.fill()
-                                ctx.stroke()
-                                ctx.fillStyle = Theme.text
-                                ctx.textAlign = "center"
-                                ctx.fillText(String(n), mx, my + 4)
-                            } else {                   // due file nuovi: un arco a sinistra
-                                const x = la ? graphBox.leftX : graphBox.rightX + graphBox.nodeW
-                                const bulge = Math.min(60, 20 + Math.abs(ya - yb) * 0.3) * (la ? -1 : 1)
-                                ctx.moveTo(x, ya)
-                                ctx.bezierCurveTo(x + bulge, ya, x + bulge, yb, x, yb)
-                                ctx.stroke()
-                            }
+                            ctx.moveTo(x1, y1)
+                            ctx.bezierCurveTo(x1 + (x2 - x1) * 0.45, y1, x2 - (x2 - x1) * 0.45, y2, x2, y2)
+                            ctx.stroke()
                         }
                     }
                     Connections {
@@ -565,29 +619,46 @@ Rectangle {
                     onWidthChanged: requestPaint()
                 }
                 Repeater {
-                    model: root.leftKeys.concat(root.rightKeys)
+                    model: root.leftKeys.concat(root.midKeys).concat(root.rightKeys)
                     Rectangle {
                         id: node
                         required property string modelData
-                        readonly property bool atLeft: root.leftKeys.includes(modelData)
-                        readonly property bool lonely: atLeft ? !root.sharedHolders.includes(modelData) && !Object.keys(root.flows).some(k => k.startsWith(modelData + "|"))
-                                                              : !Object.keys(root.flows).some(k => k.endsWith("|" + modelData))
-                        x: atLeft ? graphBox.leftX : graphBox.rightX
+                        readonly property int col: graphBox.columnOf(modelData)
+                        readonly property var unit: col === 1 ? (root.plan.uniti || []).find(u => u.id === modelData) : null
+                        readonly property bool lonely: !graphBox.lines.some(l => l.a === modelData || l.b === modelData)
+                        readonly property bool dim: root.focusKey !== "" && !graphBox.related.includes(modelData)
+                        x: col === 0 ? graphBox.leftX : col === 1 ? graphBox.midX : graphBox.rightX
                         y: graphBox.yOf(modelData) - height / 2
                         width: graphBox.nodeW
-                        height: 24
-                        radius: 12
+                        height: col === 1 ? 20 : 24
+                        radius: height / 2
+                        opacity: dim || (unit && unit.valore === "skip") ? 0.35 : 1
                         color: root.focusKey === modelData ? Theme.selected : nodeArea.containsMouse ? Theme.hover : Theme.panel
                         border.width: 1
-                        border.color: lonely ? Theme.border : root.colorOf(modelData)
-                        Rectangle { x: 10; anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: 4; color: root.colorOf(node.modelData) }
-                        TxLabel { id: nodeText; x: 24; width: parent.width - 32; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Theme.smallSize; color: node.lonely ? Theme.textMuted : Theme.text
-                                  text: node.atLeft ? root.nameOf(node.modelData) : (root.units.findIndex(u => u.key === node.modelData) + 1) + ". " + root.nameOf(node.modelData) }
-                        LatexTip { text: nodeText.text; visible: nodeArea.containsMouse && nodeText.truncated }
+                        border.color: lonely ? Theme.border : col === 1 && node.unit && node.unit.items.length > 1 ? Theme.accent : root.colorOf(root.holderOf(modelData))
+                        Rectangle { x: 9; anchors.verticalCenter: parent.verticalCenter; width: 7; height: 7; radius: 3.5; color: root.colorOf(root.holderOf(node.modelData)) }
+                        Text {
+                            id: nodeText
+                            x: 22; width: parent.width - 30
+                            anchors.verticalCenter: parent.verticalCenter
+                            elide: Text.ElideRight
+                            textFormat: Text.RichText
+                            font.pixelSize: node.col === 1 ? Theme.smallSize - 1 : Theme.smallSize
+                            color: node.lonely ? Theme.textMuted : Theme.text
+                            text: node.col === 0 ? root.nameOf(node.modelData)
+                                  : node.col === 1 ? root.pretty(node.unit ? node.unit.name : node.modelData)
+                                  : (root.units.findIndex(u => u.key === node.modelData) + 1) + ". " + root.pretty(root.nameOf(node.modelData))
+                        }
+                        LatexTip {
+                            text: node.col === 1 && node.unit ? (node.unit.name + (node.unit.date ? " · " + root.dateWords(node.unit.date) : "")
+                                                                 + (node.unit.note ? "\n\n" + node.unit.note : "")) : nodeText.text
+                            visible: nodeArea.containsMouse && (nodeText.truncated || node.col === 1)
+                        }
                         MouseArea { id: nodeArea; anchors.fill: parent; hoverEnabled: true; onClicked: root.focusKey = root.focusKey === node.modelData ? "" : node.modelData }
                     }
                 }
-                TxLabel { x: graphBox.leftX; y: 6; text: "MATERIALE NUOVO"; color: Theme.textMuted; font.pixelSize: Theme.smallSize - 1; font.letterSpacing: 0.6 }
+                TxLabel { x: graphBox.leftX; y: 6; text: "LE FONTI"; color: Theme.textMuted; font.pixelSize: Theme.smallSize - 1; font.letterSpacing: 0.6 }
+                TxLabel { visible: graphBox.three; x: graphBox.midX; y: 6; text: "I CONCETTI"; color: Theme.textMuted; font.pixelSize: Theme.smallSize - 1; font.letterSpacing: 0.6 }
                 TxLabel { x: graphBox.rightX; y: 6; text: "LA SCALETTA"; color: Theme.textMuted; font.pixelSize: Theme.smallSize - 1; font.letterSpacing: 0.6 }
                 Flow {
                     id: legend
@@ -603,6 +674,12 @@ Rectangle {
                             Rectangle { width: 8; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter; color: parent.modelData.color }
                             TxLabel { text: parent.modelData.file; color: Theme.textMuted; font.pixelSize: Theme.smallSize }
                         }
+                    }
+                    Row {
+                        visible: graphBox.three && (root.plan.uniti || []).some(u => u.items.length > 1)
+                        spacing: 6
+                        Rectangle { width: 14; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter; color: "transparent"; border.width: 1; border.color: Theme.accent }
+                        TxLabel { text: "concetti che stanno in più fonti"; color: Theme.textMuted; font.pixelSize: Theme.smallSize }
                     }
                     Row {
                         visible: root.rightKeys.some(k => !k.startsWith("new:"))
@@ -623,6 +700,84 @@ Rectangle {
                 Layout.fillWidth: true
                 TxLabel { Layout.fillWidth: true; text: "Solo ciò che riguarda " + root.nameOf(root.focusKey); color: Theme.textMuted; font.pixelSize: Theme.smallSize }
                 TxButton { text: "Mostra tutti"; flat: true; onClicked: root.focusKey = "" }
+            }
+            // il primo passo: i concetti che più fonti spiegano, con la scelta
+            Heading {
+                visible: (root.plan.uniti || []).some(u => (u.proposta || "") !== "")
+                title: "Le fonti fra loro"
+                detail: "Concetti che più fonti nuove spiegano: una versione sola (le fonde l'agente, con ciò che ognuna aggiunge), tutte, o nessuna."
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: Theme.gap
+                Repeater {
+                    model: (root.plan.uniti || []).map((u, i) => ({ u: u, i: i })).filter(e => (e.u.proposta || "") !== "")
+                    Rectangle {
+                        id: joined
+                        required property var modelData
+                        readonly property var unit: modelData.u
+                        visible: root.focusKey === "" || root.focusKey === unit.id || root.sourcesOf(unit.id).includes(root.focusKey)
+                        width: column.cards === 2 ? (column.width - Theme.gap) / 2 : column.width
+                        implicitHeight: joinedColumn.implicitHeight + 2 * Theme.gap + 4
+                        height: implicitHeight
+                        radius: Theme.radius + 2
+                        color: Theme.surface
+                        border.width: 1
+                        border.color: Theme.border
+                        opacity: unit.valore === "skip" ? 0.6 : 1
+                        ColumnLayout {
+                            id: joinedColumn
+                            x: Theme.gap + 2; y: Theme.gap + 2
+                            width: parent.width - 2 * Theme.gap - 4
+                            spacing: 8
+                            Text {
+                                Layout.fillWidth: true
+                                text: root.pretty(joined.unit.name) + (joined.unit.date ? " <font color=\"" + Theme.textMuted + "\">· " + root.dateWords(joined.unit.date) + "</font>" : "")
+                                textFormat: Text.RichText
+                                color: Theme.text
+                                font.pixelSize: Theme.textSize + 1
+                                font.weight: Font.DemiBold
+                                wrapMode: Text.WordWrap
+                            }
+                            Caption { text: "Dove compare" }
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: 6
+                                Repeater {
+                                    model: root.sourcesOf(joined.unit.id)
+                                    Chip {
+                                        required property string modelData
+                                        key: modelData
+                                        tip: Array.from(joined.unit.items).filter(id => id.split(".")[0] === modelData).map(root.whatOf).join("\n\n")
+                                    }
+                                }
+                            }
+                            Caption { visible: (joined.unit.note || "") !== ""; text: "Che cosa cambia" }
+                            TxRendered { visible: (joined.unit.note || "") !== ""; text: joined.unit.note || ""; textColor: Theme.text; zoom: 0.5 }
+                            Caption { text: "Che cosa fare" }
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: Theme.gap / 2
+                                Repeater {
+                                    model: [["one", "Una versione sola"], ["both", "Tienile tutte"], ["skip", "Salta"]]
+                                    TxButton {
+                                        required property var modelData
+                                        readonly property bool on: joined.unit.valore === modelData[0]
+                                        text: (on ? "✓ " : "") + modelData[1]
+                                        primary: on
+                                        enabled: root.editable
+                                        onClicked: { Workspace.setPlanField(root.planId, "uniti", joined.modelData.i, "valore", modelData[0]); root.instructions = Workspace.planHasInstructions(root.planId) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Heading {
+                visible: (root.plan.comuni || []).length > 0
+                title: "In comune con il corso"
+                detail: "Concetti che il corso spiega già: dove tenerne una versione sola, o tutte."
             }
             RowLayout {                        // due colonne quando c'è spazio, ognuna scorre per conto suo: niente buchi fra le righe
                 Layout.fillWidth: true
@@ -655,7 +810,7 @@ Rectangle {
                                     return (head.startsWith("Argomento") ? "nell'" : "nella ") + head.toLowerCase() + (rest.length ? " (" + rest.join(" · ") + ")" : "")
                                 }
                                 property bool open: false
-                                visible: root.focusKey === "" || shared.unit === root.focusKey || group.items.some(id => root.holderOf(id) === root.focusKey)
+                                visible: root.focusKey === "" || shared.unit === root.focusKey || group.items.some(id => id === root.focusKey || root.sourcesOf(id).includes(root.focusKey))
                                 Layout.fillWidth: true
                                 Layout.alignment: Qt.AlignTop
                                 implicitHeight: sharedColumn.implicitHeight + 2 * Theme.gap + 4

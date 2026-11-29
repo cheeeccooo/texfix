@@ -132,6 +132,12 @@ nome, `fatta` dentro `salvataggi/lezioni/<srcN>.json`, dubbi come stringhe «P1:
 - **[C]** *(se le fonti si ritrovano per nome)* «notes_LabSS (1).pdf» deve ritrovare notes_LabSS_1.pdf: si confronta il nome senza maiuscole e punteggiatura. Il numero di « (2)» resta: è il nome libero di un file diverso con lo stesso nome. Questa regola sta in un posto solo (`files::bare`).
 
 ### 3.4 Aggiungi materiale (decisioni del 18/11/2026)
+- **[S]** **In due passi** (decisione del 28/11/2026). Prima le fonti nuove fra loro: i loro concetti, ognuno con la data
+  in cui è stato spiegato se la fonte la dice, diventano concetti uniti (uno per cosa spiegata, con le parti di ogni
+  fonte); dove più fonti spiegano la stessa cosa il piano chiede: una versione sola (le fonde l'agente), tienile tutte,
+  salta. Poi i concetti uniti contro il corso: in comune con ciò che c'è, o collocati (un argomento che c'è o nuovo, con
+  il posto; dentro, la lezione del loro giorno, l'approfondimento di una lezione, o senza data). Il grafo del piano ha
+  tre colonne: le fonti, i concetti, la scaletta. Un'istruzione rifà solo il passo che riguarda.
 Una porta sola per il materiale nuovo. Non ci sono più Nuova lezione, il tasto Converti, «Smista in lezioni» né
 «Fai il piano»: c'è **Aggiungi materiale**, e il resto lo decide Texfix con un piano che l'utente approva. Il materiale
 si smista **per concetti**, non per date o per file: un concetto (una definizione, una derivazione, un circuito con la

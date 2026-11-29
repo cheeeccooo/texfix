@@ -182,7 +182,17 @@ Rivedi dubbi, correzioni, figure e impaginazione: le voci (R) del censimento che
 **Prove:** un progetto di prova con dubbi, aggiunte, figure e mosse (fatto a mano, senza modello); gesti e foto per ogni
 revisione, prima e dopo ⌘Z; la misura nuova.
 
-## Passo 4 — Lo smistamento in due passi · da fare
+## Passo 4 — Lo smistamento in due passi · in corso
+
+Fatto (29/11/2026): la lettura con le date; `concepts::unite` (il primo passo, con la proposta fra fonti diverse, tenuto
+finché fonti e decisioni non cambiano); la mappa sui concetti uniti con «deepen»; il piano `versione_formato` 2 con
+«uniti»; `prepare` e la stima che lo traducono (`flatten`) e dividono ogni destinazione per lezione; «una versione sola»
+fra fonti diverse fusa dall'agente; la collocazione che ritrova un argomento nuovo dello stesso piano; il grafo in tre
+colonne, «Le fonti fra loro», le lezioni dentro ogni destinazione; `plans::newId` (S12). F12 non serve più: la stima va
+per concetti. Prova `sortTwoSteps`, le prove dello smistamento riscritte sui due passi, foto del piano.
+Resta: la prova con il modello vero, da far approvare all'utente con il costo stimato.
+
+Il testo di com'era previsto:
 
 **Primo passo, le fonti fra loro:**
 - la lettura dei concetti dice anche la data in cui è stato spiegato ogni concetto;

@@ -21,6 +21,8 @@ QList<Info> open(const Project &project);
 QJsonObject load(const Project &project, const QString &id);
 bool save(const Project &project, const QString &id, const QJsonObject &plan);
 // Un piano nuovo da ciò che consegna l'agente (titolo, riepilogo, sezioni con le voci, domande con le opzioni).
+// Un nome libero per un lavoro nuovo (l'ora, con «b» se c'è già).
+QString newId(const Project &project);
 QString create(const Project &project, const QJsonObject &delivered, QString *error = nullptr);
 void discard(const Project &project, const QString &id);
 // Chiude un lavoro eseguito: l'esito e sotto il piano seguito, in salvataggi/esiti/. Restituisce il file.

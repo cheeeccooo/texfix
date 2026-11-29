@@ -2373,10 +2373,10 @@ void Workspace::setPlanAnswer(const QString &id, int question, const QString &an
 void Workspace::setPlanField(const QString &id, const QString &list, int index, const QString &key, const QVariant &value)
 {
     static const QHash<QString, QStringList> values{{"comuni", {"one", "both", "skip", "update"}}, {"versioni", {"porta", "nuovo", "salta"}},
-                                                    {"tolti", {"chiedi", "tieni"}}};
+                                                    {"tolti", {"chiedi", "tieni"}}, {"uniti", {"one", "both", "skip"}}};
     QJsonObject plan = plans::load(m_project, id);
     QJsonArray items = plan.value(list).toArray();
-    if (!hasProject() || index < 0 || index >= items.size() || !QStringList{"comuni", "destinazioni", "versioni", "salta", "tolti"}.contains(list))
+    if (!hasProject() || index < 0 || index >= items.size() || !QStringList{"comuni", "destinazioni", "versioni", "salta", "tolti", "uniti"}.contains(list))
         return;
     // le parti da saltare che l'utente tiene: solo concetti di quella voce
     const auto keeps = [&] {

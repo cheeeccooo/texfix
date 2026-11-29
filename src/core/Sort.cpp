@@ -392,9 +392,11 @@ Outcome plan(const Project &project, const Settings &settings, const QStringList
     const Estimate guess = estimate(project, document, settings.quality);   // ciò che il piano farà, con le medie imparate
     document["stima"] = guess.total();
     document["stima_parti"] = QJsonObject{{"lezioni", guess.lessons}, {"agente", guess.agent}};
-    out.plan = plans::create(project, QJsonObject{{"titolo", "Aggiungi materiale"}, {"sezioni", QJsonArray{QJsonObject{{"titolo", "-"}, {"voci", QJsonArray{"-"}}}}}}, &out.failure);
-    if (!out.plan.isEmpty())
-        plans::save(project, out.plan, document);
+    out.plan = plans::newId(project);
+    if (!plans::save(project, out.plan, document)) {
+        out.failure = QStringLiteral("Non riesco a scrivere il piano.");
+        out.plan.clear();
+    }
     return out;
 }
 

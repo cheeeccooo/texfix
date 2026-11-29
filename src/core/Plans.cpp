@@ -59,11 +59,17 @@ QString create(const Project &project, const QJsonObject &delivered, QString *er
     for (const QJsonValue &q : delivered.value("domande").toArray())
         if (!q.toObject().value("testo").toString().isEmpty())
             questions.append(QJsonObject{{"testo", q.toObject().value("testo")}, {"opzioni", q.toObject().value("opzioni").toArray()}, {"risposta", ""}});
+    const QString id = newId(project);
+    save(project, id, QJsonObject{{"titolo", delivered.value("titolo").toString().trimmed()}, {"riepilogo", delivered.value("riepilogo").toString()},
+                                  {"stato", "piano"}, {"sezioni", sections}, {"domande", questions}, {"commento", ""}});
+    return id;
+}
+
+QString newId(const Project &project)
+{
     QString id = QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss");
     while (QFileInfo::exists(dir(project, id)))
         id += 'b';
-    save(project, id, QJsonObject{{"titolo", delivered.value("titolo").toString().trimmed()}, {"riepilogo", delivered.value("riepilogo").toString()},
-                                  {"stato", "piano"}, {"sezioni", sections}, {"domande", questions}, {"commento", ""}});
     return id;
 }
 
