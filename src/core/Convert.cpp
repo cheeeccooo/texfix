@@ -115,6 +115,16 @@ QList<Convert::Source> Convert::queue(const Project &project)
 }
 
 // La scaletta di una fonte: titolo, numero e data, i blocchi di pagine. Dalla cache se la fonte non è cambiata.
+namespace {
+// le pagine portano anche concetti di altri posti: la scaletta (titolo e sottosezioni) dice solo i suoi
+QString outlineOnly(const QString &only)
+{
+    return only.isEmpty() ? QString()
+        : QStringLiteral("\n\nONLY THESE CONCEPTS go into this unit (the pages also carry material for other units of the course): %1\n"
+                         "The title and the subsection titles name only these concepts, never the material of the other units.").arg(only);
+}
+}
+
 void Convert::plan(Work &work)
 {
     const QString cache = workDir(QStringLiteral("%1/scaletta.json").arg(work.key));
@@ -132,7 +142,7 @@ void Convert::plan(Work &work)
         Model model(m_settings.quality, m_project.root(), m_control);
         for (int attempt = 0; attempt < 2 && work.outline.isEmpty() && count > 150; ++attempt) {
             try {
-                const QJsonObject o = Model::json(model.ask("outline", prompts::outlineTex(), {QStringLiteral("N = %1 lines.\n\n%2").arg(count).arg(numbered)}, work.name)).toObject();
+                const QJsonObject o = Model::json(model.ask("outline", prompts::outlineTex(), {QStringLiteral("N = %1 lines.%3\n\n%2").arg(count).arg(numbered, outlineOnly(work.only))}, work.name)).toObject();
                 int next = 1;
                 bool ok = !o.value("chunks").toArray().isEmpty();
                 for (const QJsonValue &c : o.value("chunks").toArray()) {
@@ -169,7 +179,7 @@ void Convert::plan(Work &work)
         QStringList parts;
         for (int i = 0; i < n; ++i)
             parts << QStringLiteral("P%1").arg(i + 1) << work.pages.thumb[i];
-        parts << QStringLiteral("The file has %1 pages. Plan it.").arg(n);
+        parts << QStringLiteral("The file has %1 pages. Plan it.").arg(n) + outlineOnly(work.only);
         for (int attempt = 0; attempt < 2 && work.outline.isEmpty(); ++attempt) {
             try {
                 const QJsonObject o = Model::json(model.ask("outline", prompts::outline(), parts, work.name)).toObject();
@@ -541,7 +551,7 @@ Convert::Result Convert::run(const QStringList &sources, const QHash<QString, Wa
         for (Work &work : works) {
             if (!work.lesson.failure.isEmpty())
                 continue;
-            planning.push_back(std::async(std::launch::async, [this, &work, &site] {
+            planning.push_back(std::async(std::launch::async, [this, &work, &site, &wanted] {
                 Site here(work.source);
                 site(work, QStringLiteral("Scaletta"), QStringLiteral("in_corso"));
                 try {
@@ -560,6 +570,7 @@ Convert::Result Convert::run(const QStringList &sources, const QHash<QString, Wa
                             m_control->log(QStringLiteral("Attenzione: %1.").arg(work.pages.note));
                         reading.done(work.pages.isText ? QStringLiteral("testo") : work.pages.full.size() == 1 ? QStringLiteral("1 pagina") : QStringLiteral("%1 pagine").arg(work.pages.full.size()));
                     }
+                    work.only = wanted.value(work.source).only;   // la scaletta lo sa già: i titoli dicono solo questi concetti
                     plan(work);
                     site(work, QStringLiteral("Scaletta"), QStringLiteral("fatta"));
                 } catch (const Stopped &) {

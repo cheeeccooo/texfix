@@ -182,7 +182,7 @@ Rivedi dubbi, correzioni, figure e impaginazione: le voci (R) del censimento che
 **Prove:** un progetto di prova con dubbi, aggiunte, figure e mosse (fatto a mano, senza modello); gesti e foto per ogni
 revisione, prima e dopo ⌘Z; la misura nuova.
 
-## Passo 4 — Lo smistamento in due passi · in corso
+## Passo 4 — Lo smistamento in due passi · fatto
 
 Fatto (29/11/2026): la lettura con le date; `concepts::unite` (il primo passo, con la proposta fra fonti diverse, tenuto
 finché fonti e decisioni non cambiano); la mappa sui concetti uniti con «deepen»; il piano `versione_formato` 2 con
@@ -190,7 +190,19 @@ finché fonti e decisioni non cambiano); la mappa sui concetti uniti con «deepe
 fra fonti diverse fusa dall'agente; la collocazione che ritrova un argomento nuovo dello stesso piano; il grafo in tre
 colonne, «Le fonti fra loro», le lezioni dentro ogni destinazione; `plans::newId` (S12). F12 non serve più: la stima va
 per concetti. Prova `sortTwoSteps`, le prove dello smistamento riscritte sui due passi, foto del piano.
-Resta: la prova con il modello vero, da far approvare all'utente con il costo stimato.
+Prova con il modello vero (29/11/2026, approvata dall'utente) su `../prova-passo4`, un progetto vuoto con due fonti
+della stessa lezione (`appunti_2026-09-29.tex`, 568 righe, e `notes_LabSS_1.pdf`, 6 pagine a mano), qualità bilanciata:
+il piano 0,28 $ in 50 s (18 concetti uniti, 10 fra le due fonti con che cosa aggiunge ognuna; due argomenti nuovi), «Avvia»
+1,29 $ in 6 minuti (stimati 2,09; la seconda volta la stima imparata era 1,30 e il lavoro 1,41). Trovato e corretto:
+un approfondimento che fa l'argomento perdeva la data (`\lezione{}{}`) e la lezione del suo giorno gli finiva sotto; un
+pezzo con la data va prima di quelli senza; il primo `\subsection` di un approfondimento (preso dal resto della pagina)
+si toglie, e il suo titolo è quello dell'approfondimento; la scaletta della conversione sa dei «soli questi concetti»;
+le lezioni scritte dall'agente hanno marcatori senza la fonte, e le fonti risultavano «senza lezione»: il registro ricorda
+le lezioni di ogni fonte (`sources::usedBy`, da `chiudi_lezione`); un originale rinominato si portava anche le figlie della
+versione di prima; approfondimento è solo un concetto senza data (la mappa ne aveva dato uno con la data); l'agente legge
+i nomi uniti; cantieri ed esito senza i numeri provvisori; i nomi lunghi del grafo con «…». Rifatta su `../prova-passo4b`
+(la lettura riusata): tutto al suo posto, le fonti con i loro argomenti. Per il passo 5: la stima non distingue
+l'argomento nuovo da più fonti (lo scrive l'agente: «agente 0» nel piano).
 
 Il testo di com'era previsto:
 

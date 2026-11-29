@@ -107,7 +107,8 @@ QJsonObject flatten(const QJsonObject &document)
             if (ids.isEmpty())
                 continue;
             const QJsonObject u = unitOf.value(id);
-            const bool deep = deepenOf.contains(id) && !deepenOf.value(id).isEmpty();
+            // approfondimento è solo un concetto senza data (come chiede il prompt): uno con la data è della lezione del suo giorno
+            const bool deep = deepenOf.contains(id) && !deepenOf.value(id).isEmpty() && u.value("date").toString().isEmpty();
             const QString key = deep ? "approfondimento:" + id : "data:" + u.value("date").toString();
             auto at = std::find_if(parts.begin(), parts.end(), [&](const auto &p) { return p.first == key; });
             if (at == parts.end()) {

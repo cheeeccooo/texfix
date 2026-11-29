@@ -2723,7 +2723,7 @@ void Workspace::runFinished(const run::Result &result)
                 open << plural(lesson.errors, "errore", "errori");
             if (lesson.rows)
                 open << plural(lesson.rows, "riga fuori misura", "righe fuori misura");
-            lines << QStringLiteral("Lezione %1 · %2: %3.").arg(lesson.number).arg(lesson.title, open.isEmpty() ? QStringLiteral("niente da rivedere") : open.join(", "));
+            lines << QStringLiteral("%1: %2.").arg(lesson.title, open.isEmpty() ? QStringLiteral("niente da rivedere") : open.join(", "));   // il numero era provvisorio
         }
         for (const QJsonValue &v : state.value("compiti").toArray()) {
             const QJsonObject t = v.toObject();

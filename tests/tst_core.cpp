@@ -1552,7 +1552,9 @@ private slots:
             QJsonObject{{"name", "Un esercizio"}, {"items", QJsonArray{"B.2"}}}}}}));
         files::writeBytes(dir.filePath("mappa.json"), answer(QJsonObject{{"shared", QJsonArray()},
             {"place", QJsonArray{QJsonObject{{"concepts", QJsonArray{"U1", "U2"}}, {"into", "new"}, {"title", "Limiti"}, {"after", "first"},
-                                             {"deepen", QJsonArray{QJsonObject{{"unit", "U2"}, {"of", "05/10/2026"}}}}, {"why", "nuovo"}}}},
+                                             {"deepen", QJsonArray{QJsonObject{{"unit", "U2"}, {"of", "05/10/2026"}},
+                                                                    // U1 ha la data: è della lezione, non un approfondimento (come con il modello vero)
+                                                                    QJsonObject{{"unit", "U1"}, {"of", "05/10/2026"}}}}, {"why", "nuovo"}}}},
             {"skip", QJsonArray{QJsonObject{{"concepts", QJsonArray{"U3"}}, {"why", "altro"}}}}}));
         files::write(dir.filePath("claude"), QString("#!/bin/sh\nin=$(mktemp)\ncat > \"$in\"\ncat \"$in\" >> '%1/richieste'\n"
                                                      "for a; do case \"$a\" in *'List its CONCEPTS'*) if grep -q 'MATERIAL «A»' \"$in\"; then cat '%1/a.json'; else cat '%1/b.json'; fi; exit 0;; "
