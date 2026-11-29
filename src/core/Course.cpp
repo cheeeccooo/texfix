@@ -171,6 +171,17 @@ QString place(const Project &project, const QString &lesson, const Where &where,
     QStringList body = lines.mid(1);                   // senza il \lezione: ciò che si unisce a un pezzo che c'è
     while (!body.isEmpty() && body.first().trimmed().isEmpty())
         body.removeFirst();
+    if (!where.deepening.isEmpty()) {                  // il titolo di un approfondimento è il suo \approfondimento: un primo
+        static const QRegularExpression subsection(R"(^\s*\\subsection\*?\{)");   // \subsection prima del testo si toglie
+        for (qsizetype i = 0; i < body.size(); ++i) {
+            const QString t = body[i].trimmed();
+            if (t.isEmpty() || t.startsWith('%'))
+                continue;
+            if (subsection.match(body[i]).hasMatch())
+                body.removeAt(i);
+            break;
+        }
+    }
 
     QStringList main = files::read(project.path(Project::MAIN)).split('\n');
     QString target = where.topic;
@@ -183,8 +194,8 @@ QString place(const Project &project, const QString &lesson, const Where &where,
         target = QStringLiteral("src/arg%1.tex").arg(k);
         const QString title = where.title.trimmed().isEmpty() ? info.title : where.title.trimmed();
         QStringList written = lines;
-        if (!where.deepening.isEmpty())                // un approfondimento senza la sua lezione: un pezzo senza data a sé
-            written = QStringList{QStringLiteral("\\lezione{}{}"), QString(), QStringLiteral("\\approfondimento{%1}").arg(where.deepening)} + body;
+        if (!where.deepening.isEmpty())                // un approfondimento senza la sua lezione: il pezzo del suo giorno, con lui solo
+            written = QStringList{lines.first(), QString(), QStringLiteral("\\approfondimento{%1}").arg(where.deepening)} + body;
         if (!files::write(project.path(target), QStringLiteral("\\section{%1}\n\n%2\n").arg(title, written.join('\n'))))
             return QStringLiteral("Non riesco a scrivere %1.").arg(target);
         const QStringList inputs = project.inputs();
@@ -232,10 +243,11 @@ QString place(const Project &project, const QString &lesson, const Where &where,
                 insert << QString() << body;
             }
         } else {
-            // un pezzo nuovo: prima del primo con una data più tardi; senza data (o senza uno più tardi), in fondo
+            // un pezzo nuovo: prima del primo con una data più tardi o senza data (quelli senza data stanno in fondo);
+            // senza data, in fondo
             if (when.isValid())
                 for (const Piece &p : there)
-                    if (const QDate d = dateOf(p.date); d.isValid() && d > when) {
+                    if (const QDate d = dateOf(p.date); !d.isValid() || d > when) {
                         at = p.first;
                         break;
                     }

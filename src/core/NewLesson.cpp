@@ -177,8 +177,11 @@ QStringList settle(const Project &project, const QStringList &boxes, const QStri
         did << QStringLiteral("lezione aggiunta al documento");
     if (const int images = figures::bringImages(project, lesson))
         did << (images == 1 ? QStringLiteral("un'immagine del documento portata in imgs/") : QStringLiteral("%1 immagini dei documenti portate in imgs/").arg(images));
+    QStringList used;                                  // i nomi delle fonti, come stanno fra le usate: per il registro
     for (const QString &source : sources) {
         const QString file = texsource::parseSpec(source).path, from = project.path(file), name = QFileInfo(file).fileName();
+        if (file.startsWith("fonti/usate/"))
+            used << name;
         if (!file.startsWith("fonti/coda/") || !QFileInfo::exists(from))
             continue;
         if (Pages::kindOf(file) == "tex") {            // un .tex con più lezioni resta finché il corso non le ha tutte
@@ -188,9 +191,12 @@ QStringList settle(const Project &project, const QStringList &boxes, const QStri
                 continue;
             }
         }
-        if (!sources::archive(project, file).isEmpty())
+        if (const QString now = sources::archive(project, file); !now.isEmpty()) {
+            used << QFileInfo(now).fileName();
             did << QStringLiteral("%1 portata fra le fonti usate").arg(name);
+        }
     }
+    QString final = lesson;                            // dove sta la lezione alla fine (un argomento la prende)
     // la lezione va dove l'ha messa il piano, come quelle della conversione
     if (!where.isEmpty()) {
         QStringList group;
@@ -198,15 +204,18 @@ QStringList settle(const Project &project, const QStringList &boxes, const QStri
             group << title.toString();
         const QString after = course::anchor(project, group, where.value("posto").toInt(-1), where.value("dopo").toString());
         const QString error = course::place(project, lesson, course::Where{where.value("argomento").toString(), where.value("titolo").toString(), after,
-                                                                           where.value("approfondimento").toString()});
-        if (!error.isEmpty())
+                                                                           where.value("approfondimento").toString()}, &final);
+        if (!error.isEmpty()) {
+            sources::usedBy(project, used, lesson);
             return did << QStringLiteral("la lezione resta a sé: %1").arg(error);
+        }
         did << (where.value("argomento").toString().isEmpty() ? QStringLiteral("la lezione è diventata l'argomento «%1»").arg(where.value("titolo").toString())
                                                                : QStringLiteral("la lezione è andata nel suo posto in %1").arg(where.value("argomento").toString()));
         placements.remove(lesson);
         saved["collocazioni"] = placements;
         files::write(project.path(PROCEDURES), QString::fromUtf8(QJsonDocument(saved).toJson()));
     }
+    sources::usedBy(project, used, final.isEmpty() ? lesson : final);
     return did.isEmpty() ? QStringList{QStringLiteral("era già tutto a posto")} : did;
 }
 

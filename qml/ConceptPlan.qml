@@ -106,6 +106,8 @@ Rectangle {
              .replace(/\^([A-Za-z0-9+-]+)/g, "<sup>$1</sup>")
         return s
     }
+    // lo stesso in testo semplice, per ciò che si accorcia con «…» (RichText non si accorcia)
+    function flat(text) { return pretty(text).replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&") }
     // un suggerimento con la prosa compilata come nel PDF: largo quanto il testo, fino a un limite di lettura
     component LatexTip: ToolTip {
         id: tip
@@ -637,22 +639,32 @@ Rectangle {
                         border.width: 1
                         border.color: lonely ? Theme.border : col === 1 && node.unit && node.unit.items.length > 1 ? Theme.accent : root.colorOf(root.holderOf(modelData))
                         Rectangle { x: 9; anchors.verticalCenter: parent.verticalCenter; width: 7; height: 7; radius: 3.5; color: root.colorOf(root.holderOf(node.modelData)) }
+                        readonly property string raw: node.col === 0 ? root.nameOf(node.modelData)
+                                                    : node.col === 1 ? (node.unit ? node.unit.name : node.modelData)
+                                                    : root.nameOf(node.modelData)
+                        readonly property string number: node.col === 2 ? (root.units.findIndex(u => u.key === node.modelData) + 1) + ". " : ""
+                        Text {                     // misura il nome intero: se non ci sta, si scrive semplice e con «…»
+                            id: fullText
+                            visible: false
+                            textFormat: Text.RichText
+                            font: nodeText.font
+                            text: node.number + (node.col === 0 ? node.raw : root.pretty(node.raw))
+                        }
                         Text {
                             id: nodeText
+                            readonly property bool fits: fullText.implicitWidth <= width
                             x: 22; width: parent.width - 30
                             anchors.verticalCenter: parent.verticalCenter
                             elide: Text.ElideRight
-                            textFormat: Text.RichText
+                            textFormat: fits ? Text.RichText : Text.PlainText
                             font.pixelSize: node.col === 1 ? Theme.smallSize - 1 : Theme.smallSize
                             color: node.lonely ? Theme.textMuted : Theme.text
-                            text: node.col === 0 ? root.nameOf(node.modelData)
-                                  : node.col === 1 ? root.pretty(node.unit ? node.unit.name : node.modelData)
-                                  : (root.units.findIndex(u => u.key === node.modelData) + 1) + ". " + root.pretty(root.nameOf(node.modelData))
+                            text: fits ? fullText.text : node.number + (node.col === 0 ? node.raw : root.flat(node.raw))
                         }
                         LatexTip {
                             text: node.col === 1 && node.unit ? (node.unit.name + (node.unit.date ? " · " + root.dateWords(node.unit.date) : "")
-                                                                 + (node.unit.note ? "\n\n" + node.unit.note : "")) : nodeText.text
-                            visible: nodeArea.containsMouse && (nodeText.truncated || node.col === 1)
+                                                                 + (node.unit.note ? "\n\n" + node.unit.note : "")) : node.number + node.raw
+                            visible: nodeArea.containsMouse && (!nodeText.fits || node.col === 1)
                         }
                         MouseArea { id: nodeArea; anchors.fill: parent; hoverEnabled: true; onClicked: root.focusKey = root.focusKey === node.modelData ? "" : node.modelData }
                     }

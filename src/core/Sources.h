@@ -9,7 +9,8 @@
 // pezzi, uno per ogni posto in cui vanno i suoi concetti, e un pezzo può mettere insieme più file. Usati, gli originali
 // stanno in `fonti/usate/`, i pezzi in `fonti/usate/pezzi/` (prima sono in arrivo). Chi è figlio di chi lo ricorda il
 // registro `salvataggi/fonti.json`, scritto quando il pezzo nasce: i genitori, le loro pagine, i concetti, a che cosa
-// serve. Di quale lezione è una fonte lo dicono solo i marcatori dei blocchi che la nominano.
+// serve. Di quale lezione è una fonte lo dicono i marcatori dei blocchi che la nominano e, per le lezioni chiuse
+// dall'agente, il registro (usedBy).
 namespace tx::sources {
 
 constexpr const char *REGISTRY = "salvataggi/fonti.json";
@@ -43,20 +44,23 @@ struct Map {
 
 // Le fonti usate e le figlie (anche quelle ancora in arrivo), con le lezioni che le usano. `texts`: i testi delle
 // lezioni già letti (chi li ha li passa, gli altri si leggono qui). Una fonte usata è di una lezione se i marcatori dei
-// blocchi la nominano.
+// blocchi la nominano o se il registro lo dice (usedBy).
 Map map(const Project &project, const QHash<QString, QString> &texts = {});
 
 // Il pezzo appena fatto (relativo alla radice) e i suoi genitori, nel registro.
 void remember(const Project &project, const QString &child, const QList<Parent> &parents, const QString &purpose);
 // Toglie dal registro i pezzi che non ci sono più (per nome).
 void forget(const Project &project, const QStringList &children);
+// Le fonti (per nome, pezzi o originali) da cui è stata scritta una lezione: lo ricorda il registro, perché l'agente non
+// sempre scrive la fonte nei marcatori. Per map valgono come i marcatori.
+void usedBy(const Project &project, const QStringList &names, const QString &lesson);
 // Un nome per un pezzo nuovo in `fonti/coda/` che nessuna fonte ha, in arrivo o usata: due pezzi con lo stesso nome in
 // due lezioni sarebbero lo stesso pezzo per il registro (un nome rimasto solo nel registro si riusa: la voce si
 // riscrive). Relativo alla radice.
 QString freshName(const Project &project, const QString &name);
 // Porta fra le fonti usate un file in arrivo (relativo alla radice): un pezzo del registro in `fonti/usate/pezzi/`, il
 // resto in `fonti/usate/`. Se il nome c'è già: un file uguale non si tiene due volte (resta quello che c'era); uno
-// diverso prende un nome libero, e il registro lo segue. Dove sta adesso, relativo alla radice; vuoto se non c'è riuscito.
+// diverso prende un nome libero, e il registro lo segue (le sue figlie: quelle ancora in arrivo). Dove sta adesso, relativo alla radice; vuoto se non c'è riuscito.
 QString archive(const Project &project, const QString &file);
 // Dove sta una fonte dato il suo nome (come lo dicono i marcatori, i dubbi, le figure): fra le usate, i pezzi o in
 // arrivo. Relativo alla radice; vuoto se non c'è.

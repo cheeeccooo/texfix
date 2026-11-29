@@ -628,6 +628,8 @@ Convert::Result Convert::run(const QStringList &sources, const QHash<QString, Wa
             const QString writtenDate = work.outline.value("date").toString().trimmed();
             work.note = wanted.value(work.source).note;
             work.only = wanted.value(work.source).only;
+            if (const QString deepening = wanted.value(work.source).deepening; !deepening.isEmpty())
+                work.outline["title"] = deepening;     // un approfondimento: il suo titolo, non quello che la pagina suggerisce
             if (const Wanted chosen = wanted.value(work.source); chosen.number > 0) {
                 work.lesson.number = chosen.number;    // scelti dall'utente, non dedotti
                 work.lesson.date = chosen.date;

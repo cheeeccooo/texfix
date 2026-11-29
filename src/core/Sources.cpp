@@ -34,6 +34,22 @@ bool sameBytes(const QString &a, const QString &b)
 }
 }
 
+void usedBy(const Project &project, const QStringList &names, const QString &lesson)
+{
+    if (names.isEmpty() || lesson.isEmpty())
+        return;
+    QJsonObject all = QJsonDocument::fromJson(files::read(project.path(REGISTRY)).toUtf8()).object();
+    QJsonObject used = all.value("lezioni").toObject();   // il nome di una fonte → le lezioni scritte da lei
+    for (const QString &name : names) {
+        QJsonArray lessons = used.value(name).toArray();
+        if (!lessons.contains(lesson))
+            lessons.append(lesson);
+        used.insert(name, lessons);
+    }
+    all["lezioni"] = used;
+    files::write(project.path(REGISTRY), QString::fromUtf8(QJsonDocument(all).toJson()));
+}
+
 QString pageRanges(QList<int> pages)
 {
     std::sort(pages.begin(), pages.end());
@@ -137,9 +153,16 @@ Map map(const Project &project, const QHash<QString, QString> &texts)
 
     // le lezioni: chi le nomina nei marcatori dei blocchi; un originale anche attraverso le figlie
     static const QRegularExpression marker(R"(^% @L\d+\.\d+ · (.+?)(?: (?:pp?\.|r\.)\s*[\d-]+)?\s*$)", QRegularExpression::MultilineOption);
+    QHash<QString, QSet<QString>> recorded;            // lezione → le fonti che il registro dice
+    {
+        const QJsonObject used = QJsonDocument::fromJson(files::read(project.path(REGISTRY)).toUtf8()).object().value("lezioni").toObject();
+        for (auto it = used.begin(); it != used.end(); ++it)
+            for (const QJsonValue &l : it.value().toArray())
+                recorded[l.toString()] << files::bare(it.key());
+    }
     for (const Lesson &lesson : project.lessons()) {
         const QString text = texts.contains(lesson.file) ? texts.value(lesson.file) : files::read(project.path(lesson.file));
-        QSet<QString> named;
+        QSet<QString> named = recorded.value(lesson.file);
         for (auto it = marker.globalMatch(text); it.hasNext();)
             named << files::bare(it.next().captured(1));
         for (Child &c : out.children)
@@ -177,8 +200,10 @@ QString archive(const Project &project, const QString &file)
     if (now != name) {                                 // un nome libero: il registro lo segue
         if (piece) {
             children.insert(now, children.take(name));
-        } else {
+        } else {                                       // solo le figlie ancora in arrivo sono sue: le usate sono del file di prima
             for (auto it = children.begin(); it != children.end(); ++it) {
+                if (!QFileInfo::exists(project.path("fonti/coda/" + it.key())))
+                    continue;
                 QJsonObject entry = it->toObject();
                 QJsonArray parents = entry.value("genitori").toArray();
                 for (qsizetype i = 0; i < parents.size(); ++i)

@@ -76,6 +76,11 @@ QJsonObject flatten(const QJsonObject &document)
         return QJsonArray::fromStringList(out);
     };
     QJsonObject out = document;
+    QJsonObject unitNames;                             // il concetto di una fonte → il nome del concetto unito di cui è parte
+    for (const QJsonObject &u : std::as_const(unitOf))
+        for (const QJsonValue &item : u.value("items").toArray())
+            unitNames.insert(item.toString(), u.value("name"));
+    out["nomi_uniti"] = unitNames;
     QJsonArray shared;
     for (const QJsonValue &v : document.value("comuni").toArray()) {
         QJsonObject g = v.toObject();
@@ -719,11 +724,14 @@ Prepared prepare(const Project &project, const QJsonObject &plan)
                 groups[rootAfter(d.value("after").toString())] << d.value("title").toString().trimmed();
         }
     // le pagine di una fonte e le righe vicine portano anche concetti di altri posti: l'agente prende solo i suoi
+    // per l'agente, un concetto si chiama con il nome unito: le versioni di fonti diverse sono una cosa sola
+    const QJsonObject unitNames = document.value("nomi_uniti").toObject();
+    auto spokenOf = [&](const QString &id) { return unitNames.value(id).toString(titleOf(id)); };
     auto onlyThese = [&](const QStringList &ids, const QString &here) {
         QStringList what, others;
         for (const QString &id : ids)
-            if (!what.contains("«" + titleOf(id) + "»"))
-                what << "«" + titleOf(id) + "»";
+            if (!what.contains("«" + spokenOf(id) + "»"))
+                what << "«" + spokenOf(id) + "»";
         for (const QString &d : std::as_const(destinations))
             if (d != here && !d.isEmpty())
                 others << "«" + d + "»";
@@ -770,8 +778,8 @@ Prepared prepare(const Project &project, const QJsonObject &plan)
             into.notes += onlyThese(ids, lessonName(lessonOf.value(d.value("into").toString())));
             QStringList what;
             for (const QString &id : std::as_const(ids))
-                if (!what.contains("«" + titleOf(id) + "»"))
-                    what << "«" + titleOf(id) + "»";
+                if (!what.contains("«" + spokenOf(id) + "»"))
+                    what << "«" + spokenOf(id) + "»";
             into.notes << (!deepening.isEmpty()
                                ? QStringLiteral("Approfondimento della lezione del %2: %1. In fondo a quella lezione dell'argomento, come "
                                                 "`\\approfondimento{%3}` (se la lezione non c'è, in un pezzo nuovo `\\lezione{}{%2}`, al suo posto in ordine di data).")
@@ -837,7 +845,9 @@ Prepared prepare(const Project &project, const QJsonObject &plan)
     int next = lastFile + int(out.sources.size());
     for (const Fuse &f : std::as_const(fuses)) {
         const QString file = QStringLiteral("src/src%1.tex").arg(++next);
-        out.tasks << Task{QStringLiteral("fondi"), file, QStringLiteral("Lezione nuova %1: %2").arg(f.number).arg(f.where.title.isEmpty() ? f.title : f.where.title), f.sources,
+        out.tasks << Task{QStringLiteral("fondi"), file, (f.where.title.isEmpty() ? f.title : f.where.title)
+                              + (!f.where.deepening.isEmpty() ? QStringLiteral(" · approfondimento «%1»").arg(f.where.deepening)
+                                 : !f.date.isEmpty() ? QStringLiteral(" · lezione del %1").arg(f.date) : QString()), f.sources,
                           newlesson::fuseMessage(file, f.number, f.date, f.named, f.where.title)
                               + "\n- " + f.concepts.join("\n- ")
                               + (f.notes.isEmpty() ? QString() : "\nIstruzioni dell'utente: " + f.notes.join("; "))};

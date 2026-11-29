@@ -39,7 +39,8 @@ struct Where {
 };
 // Una lezione appena scritta (un file nel documento, con il suo `\lezione{N}{data}`) va nel suo posto e il suo file si
 // toglie. In un argomento che c'è: se ha già un pezzo della stessa data il contenuto va in fondo a quel pezzo (prima dei
-// suoi approfondimenti), altrimenti diventa un pezzo nuovo prima del primo con una data più tardi (senza data, in fondo).
+// suoi approfondimenti), altrimenti diventa un pezzo nuovo prima del primo con una data più tardi o senza data (senza
+// data, in fondo). Un approfondimento va in fondo al pezzo del suo giorno, con il suo titolo al posto del primo \subsection.
 // Un argomento nuovo si ricorda con il suo titolo (newTopic): un'altra lezione per un argomento nuovo con lo stesso titolo
 // va in quello. Vuoto se è andata; `placed`: il file in cui è andata.
 QString place(const Project &project, const QString &lesson, const Where &where, QString *placed = nullptr);

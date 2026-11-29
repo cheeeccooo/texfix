@@ -1386,7 +1386,9 @@ private slots:
         const QJsonObject concepts{{"concepts", QJsonArray{QJsonObject{{"title", "Primo"}, {"what", "il primo"}, {"where", "s"}, {"from", 1}, {"to", 2}},
                                                           QJsonObject{{"title", "Secondo"}, {"what", "il secondo"}, {"where", "s"}, {"from", 3}, {"to", 4}}}}};
         // il primo passo: un concetto unito per concetto (le date: Serie è del 5 ottobre; il resto dalle lezioni di B.tex)
-        auto unit = [](const QString &id, const QString &date) { return QJsonObject{{"name", id}, {"items", QJsonArray{id}}, {"date", date}}; };
+        auto unit = [](const QString &id, const QString &date) {
+            return QJsonObject{{"name", id.endsWith(".1") ? "Primo" : "Secondo"}, {"items", QJsonArray{id}}, {"date", date}};
+        };
         const QJsonObject united{{"units", QJsonArray{unit("A.1", ""), unit("A.2", "05/10/2026"), unit("B.1", "05/10/2026"), unit("B.2", ""),
                                                      unit("C.1", ""), unit("C.2", "")}}};
         // il secondo: U1 = A.1, U2 = A.2, U3 = B.1, U4 = B.2, U5 = C.1, U6 = C.2
@@ -2094,6 +2096,16 @@ private slots:
         QCOMPARE(sources::find(p, "B · Nuovo.pdf"), "fonti/usate/pezzi/B · Nuovo.pdf");
         QCOMPARE(sources::find(p, "B · Altro.pdf"), "fonti/coda/B · Altro.pdf");
         QCOMPARE(sources::find(p, "nessuna.pdf"), QString());
+
+        // una lezione scritta dall'agente con marcatori senza la fonte: le sue fonti le dice il registro (chiudi_lezione)
+        QVERIFY(moved.originals[std::find_if(moved.originals.begin(), moved.originals.end(), [](const auto &o) { return o.name == "sola.txt"; }) - moved.originals.begin()].lessons.isEmpty());
+        sources::usedBy(p, {"sola.txt", "B · Nuovo.pdf"}, "src/src1.tex");
+        const sources::Map told = sources::map(p);
+        for (const sources::Original &o : told.originals)
+            if (o.name == "sola.txt")
+                QCOMPARE(o.lessons, QStringList{"src/src1.tex"});
+            else if (o.name == "B.pdf")                                                  // attraverso la figlia
+                QVERIFY2(o.lessons == (QStringList{"src/src1.tex", "src/src2.tex"}), qPrintable(o.lessons.join(",")));
     }
 
     void addToMainOrder()
@@ -2317,8 +2329,23 @@ private slots:
         QCOMPARE(course::place(p, "src/src8.tex", course::Where{{}, "Continuità", "src/arg1.tex", "Bolzano"}, &placed), QString());
         QCOMPARE(placed, "src/arg3.tex");
         QCOMPARE(p.inputs(), (QStringList{"src/arg1.tex", "src/arg3.tex", "src/arg2.tex"}));
-        QCOMPARE(files::read(p.path("src/arg3.tex")), "\\section{Continuità}\n\n\\lezione{}{}\n\n\\approfondimento{Bolzano}\nIl teorema di Bolzano.\n");
+        QCOMPARE(files::read(p.path("src/arg3.tex")), "\\section{Continuità}\n\n\\lezione{8}{}\n\n\\approfondimento{Bolzano}\nIl teorema di Bolzano.\n");
         QCOMPARE(course::newTopic(p, "Continuità"), "src/arg3.tex");
+        // come con il modello vero: l'approfondimento del 29/09 arriva per primo e fa l'argomento, con la sua data e senza il
+        // \subsection che la conversione gli aveva dato; la lezione dello stesso giorno, dopo, va sopra di lui; un pezzo con
+        // la data va prima di quelli senza data
+        lesson("src/src9.tex", "\\section{Serie di Fourier}\n\\lezione{9}{29/09/2026}\n% @L9.1\n\\subsection{Dalla serie alla trasformata}\nLe armoniche.\n");
+        QCOMPARE(course::place(p, "src/src9.tex", course::Where{{}, "Serie di Fourier", "src/arg3.tex", "Ricostruzione"}, &placed), QString());
+        QCOMPARE(placed, "src/arg4.tex");
+        lesson("src/src10.tex", "\\section{Serie di Fourier}\n\\lezione{10}{29/09/2026}\n\\subsection{La serie}\nI coefficienti.\n");
+        QCOMPARE(course::place(p, "src/src10.tex", course::Where{{}, "Serie di Fourier", {}, {}}, &placed), QString());
+        QCOMPARE(placed, "src/arg4.tex");
+        QCOMPARE(files::read(p.path("src/arg4.tex")), "\\section{Serie di Fourier}\n\n\\lezione{9}{29/09/2026}\n\n\\subsection{La serie}\nI coefficienti.\n\n"
+                                                      "\\approfondimento{Ricostruzione}\n% @L9.1\nLe armoniche.\n");
+        lesson("src/src11.tex", "\\section{Altro}\n\\lezione{11}{20/10/2026}\nIl teorema degli zeri.\n");
+        QCOMPARE(course::place(p, "src/src11.tex", course::Where{"src/arg3.tex", {}, {}, {}}), QString());
+        QCOMPARE(files::read(p.path("src/arg3.tex")), "\\section{Continuità}\n\n\\lezione{11}{20/10/2026}\nIl teorema degli zeri.\n\n"
+                                                      "\\lezione{8}{}\n\n\\approfondimento{Bolzano}\nIl teorema di Bolzano.\n");
         QVERIFY(files::read(p.path("texfix.sty")).contains("\\providecommand{\\approfondimento}[1]"));
         if (hasLatexmk()) {                                                             // il documento compila
             Compiler compiler;

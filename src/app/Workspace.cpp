@@ -3337,10 +3337,7 @@ QVariantMap Workspace::run() const
             part = 0.4;
         }
         progress += part;
-        QString title = site.value("title").toString();
-        if (site.value("number").toInt() > 0 && site.value("kind") == "converti")
-            title = QStringLiteral("Lezione %1 · %2").arg(site.value("number").toInt()).arg(title);
-        s["title"] = title;
+        s["title"] = site.value("title").toString();   // senza il numero: è provvisorio, si rifà alla fine in ordine di data
         s["now"] = doing.value(site.value("key").toString());
         sites << s;
     }
