@@ -159,9 +159,29 @@ Il passo indica dove si fa: **2** pulizia, **3** argomenti con le date, **4** sm
 | F16 | `reorder`, `anchor` | Trovano gli argomenti per titolo: due con lo stesso titolo si confondono. | Per file. | 3 |
 | F17 | Piccole | `run::execute` dice «i compiti, due alla volta» (sono 1 o 2, secondo la velocità); FiguresView dice «G rigenera» ma la scorciatoia G non c'è; ChatPane vuota dice «chiedi all'agente di cambiare…», ma l'agente consegna un piano. | Correggere i testi. | 2 |
 
+## (R) Le revisioni: dubbi, correzioni, figure, impaginazione
+
+Aggiunte il 29/11/2026, su richiesta dell'utente: interfaccia, funzionamento, ⌘Z, fluidità. Dalla lettura di
+`ReviewDeck`, `ReviewView`, `FiguresView`, `LayoutView`, `ProjectView` e delle funzioni di `Workspace` che chiamano;
+non ancora provate a mano (al passo 3 bis si fanno con un progetto di prova che ha dubbi, figure e mosse).
+
+| # | Tipo | Che cosa | Che cosa fare | Passo |
+|---|---|---|---|---|
+| R1 | F | **Una decisione si perde.** Entrare in una revisione non salva le schede; la decisione scrive la lezione su disco, ma un editor con modifiche in sospeso non la rilegge, e salvandolo la sovrascrive in silenzio. | Le schede si salvano quando si apre una revisione e prima di ogni decisione; un editor con modifiche in sospeso il cui file cambia su disco lo dice invece di sovrascrivere. | 2 |
+| R2 | F | **Una decisione e un lavoro sulla stessa lezione.** Scegliere una lettura, riaprire un dubbio, tenere o togliere un'aggiunta non guardano se un lavoro sta scrivendo quella lezione (lo fa solo `decideMove`, e male: F10): il lavoro può riscrivere il file e la scelta sparisce, mentre il registro dice che è fatta. | Una regola sola per tutte le decisioni: la lezione che un lavoro tiene ha le scelte spente, con il perché. Va con F10. | 3 bis |
+| R3 | F | Accettare o riaprire una figura (anche tutte) non è un passo della cronologia: ⌘Z la annulla come «Modifiche a mano» e il menu Modifica dice di annullare il passo prima. | Un passo «Figura accettata» / «Figure accettate». | 2 |
+| R4 | ⌘Z | Dopo ⌘Z o ⇧⌘Z in una revisione non si vede che cosa è tornato indietro: l'evidenza resta sull'elemento dopo, e in Rivedi impaginazione la scheda aperta può diventare un'altra (R6). | La revisione evidenzia e porta in vista l'elemento cambiato; la barra dice «Annullato: Dubbio deciso (lezione 3, dubbio 2)». | 3 bis |
+| R5 | fluidità | Ogni decisione fa: due passi di cronologia, `refreshTree` intero (dubbi, correzioni, mosse, figure e fonti di tutto il progetto: F5), `filesChanged` (ogni editor rilegge il suo file) e **due** riletture di tutta la revisione (su `filesChanged` e su `treeChanged`); i dubbi cercano ognuno la sua fonte camminando in `fonti/usate` (A20). | Una decisione rilegge solo la sua lezione (la revisione e il conto nell'albero), una volta; una misura in `texfix_bench` per «una decisione, dal clic alla vista». | 3 bis |
+| R6 | F | Rivedi impaginazione tiene la scheda aperta per **posizione** fra le mosse: quando le mosse cambiano (ricalcolate dopo una decisione, tolte) la scheda aperta diventa un'altra, e «alla prossima da decidere» si calcola sull'elenco di prima. | Per chiave (lezione e blocco), come `ReviewDeck`. | 3 bis |
+| R7 | fluidità | La panoramica dell'impaginazione rifà tutte le schede a ogni rilettura (il modello è un array nuovo) e le pagine in piccolo hanno `cache: false`: ogni decisione rilegge dal disco tutte le immagini. | Le schede per chiave (un `ListModel` come in `ReviewDeck`); l'immagine con l'impronta nell'indirizzo, così la cache vale. | 3 bis |
+| R8 | fluidità | `ReviewView.reload` riusa le righe di prima per **posizione**: un elemento in più in cima rifà tutti quelli sotto (e le loro formule); `FiguresView.reload` non ne riusa nessuna. | Per chiave, in tutte e due. | 3 bis |
+| R9 | interfaccia | I tasti non sono gli stessi: in dubbi, correzioni e figure ↑ ↓ cambiano elemento e ← → lezione; in impaginazione ← → cambiano scheda, ↑ ↓ niente, e la lezione non si cambia; S è «Decidi tu» in una e «all'agente» nell'altra. FiguresView dice «G rigenera» (F17). | Gli stessi tasti nelle quattro (↑ ↓ elemento, ← → lezione, Esc l'elenco; A accetta, R riapre, M a mano, S al modello o all'agente); Rivedi impaginazione tiene la sua panoramica con le pagine, ma con lo stesso modo di muoversi. | 3 bis |
+| R10 | interfaccia | Con le lezioni dentro gli argomenti (passo 3) le revisioni sono per file: l'elenco va per argomento, con la lezione di ogni elemento. | Con il passo 3. | 3 |
+| R11 | S | Il nome di un blocco in Rivedi impaginazione si ricava tagliando la frase della mossa (S14). | La mossa porta il suo nome. | 3 bis |
+
 ---
 
 ## Che cosa entra nel passo 2
 
 V1-V10, D1-D9 (ciò che si toglie; ciò che rinasce come data va al passo 3), M1-M8, S2 con A4, A5 e A20, F1, F6, F11, F14
-e F17. Il resto va ai passi indicati. Ogni gruppo è un commit a sé.
+F17, R1 e R3. Il resto va ai passi indicati. Ogni gruppo è un commit a sé.

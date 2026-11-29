@@ -132,6 +132,19 @@ Un commit per gruppo di voci, così ogni taglio si annulla da solo.
 
 **Prove:** collocazione, numerazione, approfondimento, lezione senza data in mezzo.
 
+## Passo 3 bis — Le revisioni · da fare
+
+Rivedi dubbi, correzioni, figure e impaginazione: le voci (R) del censimento che non sono già nel passo 2.
+- **Funzionamento:** una decisione non si perde mai (né per un editor con modifiche in sospeso, né per un lavoro sulla
+  stessa lezione); la scheda aperta si tiene per chiave.
+- **⌘Z:** ogni decisione è un passo con il suo nome; dopo ⌘Z la revisione mostra l'elemento tornato indietro.
+- **Fluidità:** una decisione rilegge solo la sua lezione, una volta; le schede e le immagini non si rifanno se non sono
+  cambiate. Una misura in `texfix_bench` per «una decisione, dal clic alla vista».
+- **Interfaccia:** gli stessi tasti e lo stesso modo di muoversi nelle quattro.
+
+**Prove:** un progetto di prova con dubbi, aggiunte, figure e mosse (fatto a mano, senza modello); gesti e foto per ogni
+revisione, prima e dopo ⌘Z; la misura nuova.
+
 ## Passo 4 — Lo smistamento in due passi · da fare
 
 **Primo passo, le fonti fra loro:**
