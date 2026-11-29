@@ -700,16 +700,13 @@ Prepared prepare(const Project &project, const QJsonObject &document)
             sorted = !lectures.isEmpty() && std::all_of(lectures.begin(), lectures.end(), [](const newlesson::TexLecture &t) { return !t.in.isEmpty(); });
         }
         if (!sorted) {                                 // già diventato una lezione: va con le sue fonti
-            if (const Lesson owner = newlesson::namedBy(project, file); !owner.file.isEmpty() && owner.number > 0) {
-                const QString used = project.path(QStringLiteral("fonti/usate/lezione %1").arg(owner.number));
-                QDir().mkpath(used);
-                QFile::rename(project.path(file), files::freeName(used + '/' + QFileInfo(file).fileName()));
-                out.done << QStringLiteral("%1 è già la lezione %2: va fra le sue fonti usate").arg(QFileInfo(file).fileName()).arg(owner.number);
+            if (const Lesson owner = newlesson::namedBy(project, file); !owner.file.isEmpty()) {
+                sources::archive(project, file);
+                out.done << QStringLiteral("%1 è già in «%2»: va fra le fonti usate").arg(QFileInfo(file).fileName(), owner.title);
             }
             continue;
         }
-        QDir().mkpath(project.path("fonti/usate/smistate"));
-        QFile::rename(project.path(file), files::freeName(project.path("fonti/usate/smistate/" + QFileInfo(file).fileName())));
+        sources::archive(project, file);
         out.done << QStringLiteral("%1 smistato per concetti: l'originale va fra le fonti usate").arg(QFileInfo(file).fileName());
     }
     return out;

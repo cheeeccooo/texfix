@@ -10,6 +10,7 @@
 #include "core/Pages.h"
 #include "core/Prompts.h"
 #include "core/Reorganize.h"
+#include "core/Sources.h"
 #include "core/TexSource.h"
 #include "core/Tools.h"
 
@@ -771,10 +772,8 @@ Convert::Result Convert::run(const QStringList &sources, const QHash<QString, Wa
                          {{"nota", m_settings.layout != "da_sola" ? QStringLiteral("a richiesta, nelle impostazioni del progetto")
                                    : fixed.errorsAfter > 0 ? QStringLiteral("la lezione ha ancora errori") : QStringLiteral("la lezione non compila")}});
                 }
-                const QString used = m_project.path(QStringLiteral("fonti/usate/lezione %1").arg(work.lesson.number));
-                QDir().mkpath(used);
                 if (!work.isTex)                       // un .tex può avere altre lezioni: lo si archivia alla fine, se sono tutte fatte
-                    QFile::rename(m_project.path(work.path), files::freeName(used + '/' + work.lesson.source));
+                    sources::archive(m_project, work.path);
                 site(work, QStringLiteral("Fine"), QStringLiteral("fatta"));
             } catch (const Stopped &) {
                 throw;
@@ -787,19 +786,15 @@ Convert::Result Convert::run(const QStringList &sources, const QHash<QString, Wa
         for (const Work &work : std::as_const(works))     // ciò che non è diventato una lezione, con il perché
             if (!work.lesson.failure.isEmpty())
                 site(work, QStringLiteral("Fine"), QStringLiteral("fallita"), {{"motivo", work.lesson.failure}});
-        // un .tex di cui sono state scritte tutte le lezioni va fra le fonti usate: nella cartella della sua lezione, se
-        // è una sola (un pezzo preparato dallo smistamento), altrimenti in «più lezioni»
+        // un .tex di cui sono state scritte tutte le lezioni va fra le fonti usate
         QHash<QString, bool> texDone;
-        QHash<QString, QSet<int>> texLessons;
         QSet<QString> written;
         for (const Work &work : std::as_const(works)) {
             if (!work.isTex)
                 continue;
             texDone[work.path] = texDone.value(work.path, true) && !work.lesson.file.isEmpty();
-            if (!work.lesson.file.isEmpty()) {
+            if (!work.lesson.file.isEmpty())
                 written << work.source;
-                texLessons[work.path] << work.lesson.number;
-            }
         }
         for (auto it = texDone.begin(); it != texDone.end(); ++it) {
             if (!it.value())
@@ -809,11 +804,7 @@ Convert::Result Convert::run(const QStringList &sources, const QHash<QString, Wa
                 left = left || (texsource::parseSpec(s.file).path == it.key() && !written.contains(s.file));
             if (left)
                 continue;
-            const QSet<int> numbers = texLessons.value(it.key());
-            const QString folder = numbers.size() == 1 && *numbers.begin() > 0 ? QStringLiteral("fonti/usate/lezione %1").arg(*numbers.begin())
-                                                                               : QStringLiteral("fonti/usate/più lezioni");
-            QDir().mkpath(m_project.path(folder));
-            QFile::rename(m_project.path(it.key()), files::freeName(m_project.path(folder + '/' + QFileInfo(it.key()).fileName())));
+            sources::archive(m_project, it.key());
         }
         // ogni lezione scritta va nel suo argomento (ciò che ha da fare la lezione è fatto); senza un posto scelto diventa un
         // argomento nuovo, in fondo

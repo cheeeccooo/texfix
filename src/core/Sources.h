@@ -6,11 +6,10 @@
 #include <QStringList>
 
 // Le fonti originali e le fonti figlie. Smistando per concetti (core/Sort) un file portato dall'utente si divide in
-// pezzi, uno per ogni posto in cui vanno i suoi concetti, e un pezzo può mettere insieme più file: l'originale va in
-// `fonti/usate/smistate/`, i pezzi in arrivo e poi fra le fonti usate della loro lezione. Chi è figlio di chi lo
-// ricorda il registro `salvataggi/fonti.json`, scritto quando il pezzo nasce: i genitori, le loro pagine, i concetti, a
-// che cosa serve. I pezzi nati prima del registro si riconoscono dal nome («A · Derivate.tex», figlio di A) e, per
-// quelli di più file («insieme · Serie.tex»), dalle righe `% da A` che hanno dentro.
+// pezzi, uno per ogni posto in cui vanno i suoi concetti, e un pezzo può mettere insieme più file. Usati, gli originali
+// stanno in `fonti/usate/`, i pezzi in `fonti/usate/pezzi/` (prima sono in arrivo). Chi è figlio di chi lo ricorda il
+// registro `salvataggi/fonti.json`, scritto quando il pezzo nasce: i genitori, le loro pagine, i concetti, a che cosa
+// serve. Di quale lezione è una fonte lo dicono solo i marcatori dei blocchi che la nominano.
 namespace tx::sources {
 
 constexpr const char *REGISTRY = "salvataggi/fonti.json";
@@ -27,16 +26,14 @@ struct Child {
     bool arriving = false;                 // ancora in arrivo (fonti/coda): non è ancora diventato una lezione
     QList<Parent> parents;
     QString purpose;                       // il posto a cui serve: il titolo della lezione nuova o del concetto
-    QString created;                       // AAAA-MM-GG; vuoto per un pezzo nato prima del registro
+    QString created;                       // AAAA-MM-GG
     QStringList lessons;                   // le lezioni che lo usano
 };
 
 struct Original {
     QString file, name;
-    QString folder;                        // «smistate», «lezione 3», «più lezioni»…
     QStringList lessons;                   // le lezioni che lo usano, da sé o attraverso le figlie, nell'ordine del corso
     QList<int> children;                   // gli indici in Map::children
-    QStringList previous;                  // le versioni sostituite (…/precedenti/AAAA-MM-GG nome), dalla più recente
 };
 
 struct Map {
@@ -57,6 +54,13 @@ void forget(const Project &project, const QStringList &children);
 // due lezioni sarebbero lo stesso pezzo per il registro (un nome rimasto solo nel registro si riusa: la voce si
 // riscrive). Relativo alla radice.
 QString freshName(const Project &project, const QString &name);
+// Porta fra le fonti usate un file in arrivo (relativo alla radice): un pezzo del registro in `fonti/usate/pezzi/`, il
+// resto in `fonti/usate/`. Se il nome c'è già: un file uguale non si tiene due volte (resta quello che c'era); uno
+// diverso prende un nome libero, e il registro lo segue. Dove sta adesso, relativo alla radice; vuoto se non c'è riuscito.
+QString archive(const Project &project, const QString &file);
+// Dove sta una fonte dato il suo nome (come lo dicono i marcatori, i dubbi, le figure): fra le usate, i pezzi o in
+// arrivo. Relativo alla radice; vuoto se non c'è.
+QString find(const Project &project, const QString &name);
 // Le pagine come si dicono: {3, 4, 5, 8} → «3-5, 8».
 QString pageRanges(QList<int> pages);
 

@@ -1,11 +1,11 @@
 #include "core/Provenance.h"
+#include "core/Sources.h"
 
 #include "core/Blocks.h"
 #include "core/Compiler.h"
 #include "core/Files.h"
 #include "core/SyncTex.h"
 
-#include <QDirIterator>
 #include <QFileInfo>
 #include <QRegularExpression>
 
@@ -35,10 +35,7 @@ QList<Source> sources(const Project &project, const Style &style)
             if (name.isEmpty() || seen.contains(name))
                 continue;
             seen << name;
-            QString path;
-            for (QDirIterator it(project.path("fonti"), {name}, QDir::Files, QDirIterator::Subdirectories); it.hasNext() && path.isEmpty();)
-                path = project.relative(it.next());
-            out << Source{markOf(int(out.size())), name, path};
+            out << Source{markOf(int(out.size())), name, sources::find(project, name)};
         }
     }
     return out;

@@ -1,4 +1,5 @@
 #include "core/Review.h"
+#include "core/Sources.h"
 
 #include "core/Convert.h"
 #include "core/Files.h"
@@ -363,9 +364,8 @@ QString decide(const Project &project, const Settings &settings, Model &model, c
         return QStringLiteral("Questo dubbio non c'è più.");
     // la fonte: la pagina in immagine, o il testo
     QStringList parts;
-    QString source;
-    for (QDirIterator it(project.path("fonti"), {doubt.source}, QDir::Files, QDirIterator::Subdirectories); it.hasNext();)
-        source = it.next();
+    const QString found = sources::find(project, doubt.source);
+    const QString source = found.isEmpty() ? QString() : project.path(found);
     if (!source.isEmpty()) {
         try {
             const Pages pages = Pages::read(source, project.path("build/lavori/dubbi/" + doubt.source));

@@ -5,6 +5,7 @@
 #include "core/Files.h"
 #include "core/Pages.h"
 #include "core/Reorganize.h"
+#include "core/Sources.h"
 #include "core/Settings.h"
 #include "core/TexSource.h"
 #include "core/Tools.h"
@@ -176,23 +177,18 @@ QStringList settle(const Project &project, const QStringList &boxes, const QStri
         did << QStringLiteral("lezione aggiunta al documento");
     if (const int images = figures::bringImages(project, lesson))
         did << (images == 1 ? QStringLiteral("un'immagine del documento portata in imgs/") : QStringLiteral("%1 immagini dei documenti portate in imgs/").arg(images));
-    const QString used = project.path(QStringLiteral("fonti/usate/lezione %1").arg(info.number));
     for (const QString &source : sources) {
         const QString file = texsource::parseSpec(source).path, from = project.path(file), name = QFileInfo(file).fileName();
         if (!file.startsWith("fonti/coda/") || !QFileInfo::exists(from))
             continue;
-        QString to = used;
         if (Pages::kindOf(file) == "tex") {            // un .tex con più lezioni resta finché il corso non le ha tutte
             const QList<TexLecture> lectures = texLectures(project, file);         // con la lezione appena aggiunta
             if (std::any_of(lectures.begin(), lectures.end(), [](const TexLecture &t) { return t.in.isEmpty() && t.sameDate.isEmpty(); })) {
                 did << QStringLiteral("%1 resta in arrivo: ha altre lezioni").arg(name);
                 continue;
             }
-            if (lectures.size() > 1)
-                to = project.path("fonti/usate/più lezioni");
         }
-        QDir().mkpath(to);
-        if (QFile::rename(from, files::freeName(to + '/' + name)))
+        if (!sources::archive(project, file).isEmpty())
             did << QStringLiteral("%1 portata fra le fonti usate").arg(name);
     }
     // la lezione va dove l'ha messa il piano, come quelle della conversione
@@ -369,9 +365,9 @@ Version versionOf(const Project &project, const QString &path)
     if (!info.isFile() || info.absoluteFilePath().startsWith(project.path("fonti/usate/")))
         return out;
     const QString bare = files::bare(info.fileName()), suffix = info.suffix().toLower();
-    for (QDirIterator it(project.path("fonti/usate"), QDir::Files, QDirIterator::Subdirectories); it.hasNext();) {
+    for (QDirIterator it(project.path("fonti/usate"), QDir::Files); it.hasNext();) {     // gli originali: un pezzo non ha versioni
         const QString used = it.next();
-        if (used.contains("/precedenti/") || files::bare(it.fileName()) != bare || QFileInfo(used).suffix().toLower() != suffix)
+        if (files::bare(it.fileName()) != bare || QFileInfo(used).suffix().toLower() != suffix)
             continue;
         out.used = project.relative(used);
         QFile a(path), b(used);

@@ -1291,11 +1291,10 @@ QVariantList Workspace::reviewItems(const QString &section, bool summary) const
     QVariantList out;
     if (!hasProject())
         return out;
-    // dove sta una fonte usata, per mostrarne la pagina
+    // dove sta una fonte, per mostrarne la pagina
     auto sourcePath = [this](const QString &name) {
-        for (QDirIterator it(m_project.path("fonti/usate"), {name}, QDir::Files, QDirIterator::Subdirectories); it.hasNext();)
-            return it.next();
-        return QString();
+        const QString found = sources::find(m_project, name);
+        return found.isEmpty() ? QString() : m_project.path(found);
     };
     for (const Lesson &lesson : m_project.lessons()) {
         const bool done = m_settings.isDone(lesson.file);
@@ -1417,12 +1416,10 @@ QString pageImageOf(const Project &project, const figures::Figure &figure, bool 
     }
     static QMutex rendering;                           // le figure si ridisegnano insieme: le pagine di una fonte si fanno una volta
     QMutexLocker lock(&rendering);
-    QString source;
-    for (QDirIterator it(project.path("fonti"), {figure.source}, QDir::Files, QDirIterator::Subdirectories); it.hasNext();)
-        source = it.next();
+    const QString source = sources::find(project, figure.source);
     if (source.isEmpty())
         return {};
-    return Pages::read(source, dir).full.value(figure.page - 1);
+    return Pages::read(project.path(source), dir).full.value(figure.page - 1);
 }
 }
 
@@ -2387,13 +2384,10 @@ QVariantMap Workspace::sourceMap() const
     const sources::Map map = sources::map(m_project);
     QVariantList originals, children;
     for (const sources::Original &o : map.originals) {
-        QVariantList kids, previous;
+        QVariantList kids;
         for (int c : o.children)
             kids << c;
-        for (const QString &p : o.previous)
-            previous << QVariantMap{{"file", p}, {"name", QFileInfo(p).fileName()}};
-        originals << QVariantMap{{"file", o.file}, {"name", o.name}, {"folder", o.folder}, {"lessons", lessonsOf(o.lessons)},
-                                 {"children", kids}, {"previous", previous}};
+        originals << QVariantMap{{"file", o.file}, {"name", o.name}, {"lessons", lessonsOf(o.lessons)}, {"children", kids}};
     }
     for (const sources::Child &c : map.children) {
         QVariantList parents;

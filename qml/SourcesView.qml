@@ -245,20 +245,10 @@ Rectangle {
                     }
                     TxLabel {
                         Layout.fillWidth: true
-                        text: (original.modelData.folder === "smistate" ? "Smistata per concetti" : "In «" + original.modelData.folder + "»")
-                              + " · " + (original.kids.length === 0 ? "usata intera, senza pezzi" : root.plural(original.kids.length, "fonte figlia", "fonti figlie"))
-                              + " · " + (original.modelData.lessons.length === 0 ? "nessuna lezione la usa"
+                        text: (original.kids.length === 0 ? "Usata intera, senza pezzi" : root.plural(original.kids.length, "fonte figlia", "fonti figlie"))
+                              + " · " + (original.modelData.lessons.length === 0 ? "nessun argomento la usa"
                                          : "la usa " + Array.from(original.modelData.lessons).map(l => l.label).join(", "))
                         color: Theme.textMuted
-                        font.pixelSize: Theme.smallSize
-                        wrapMode: Text.WordWrap
-                        elide: Text.ElideNone
-                    }
-                    TxLabel {
-                        Layout.fillWidth: true
-                        visible: original.modelData.previous.length > 0
-                        text: "Versioni sostituite: " + Array.from(original.modelData.previous).map(p => p.name).join(", ")
-                        color: Theme.textFaint
                         font.pixelSize: Theme.smallSize
                         wrapMode: Text.WordWrap
                         elide: Text.ElideNone

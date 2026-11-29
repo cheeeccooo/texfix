@@ -3,6 +3,7 @@
 
 #include <QDate>
 #include <QDir>
+#include <QFile>
 #include <QDirIterator>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -16,25 +17,21 @@
 namespace tx::sources {
 
 namespace {
-
-// «x (2).tex» → «x.tex»: il nome che un file aveva prima che uno spostamento gliene desse uno libero
-QString plainName(const QString &name)
-{
-    static const QRegularExpression copy(R"( \(\d+\)(?=\.[^.]*$|$))");
-    QString out = name;
-    return out.remove(copy);
-}
-
 QJsonObject registry(const Project &project)
 {
     return QJsonDocument::fromJson(files::read(project.path(REGISTRY)).toUtf8()).object().value("figlie").toObject();
 }
 
 struct Found {
-    QString file, name, folder;
+    QString file, name;
     bool arriving = false;
 };
 
+bool sameBytes(const QString &a, const QString &b)
+{
+    QFile x(a), y(b);
+    return x.size() == y.size() && x.open(QIODevice::ReadOnly) && y.open(QIODevice::ReadOnly) && x.readAll() == y.readAll();
+}
 }
 
 QString pageRanges(QList<int> pages)
@@ -86,44 +83,32 @@ void forget(const Project &project, const QStringList &children)
         return;
     QJsonObject all = QJsonDocument::fromJson(files::read(project.path(REGISTRY)).toUtf8()).object();
     QJsonObject known = all.value("figlie").toObject();
-    for (const QString &name : children) {
+    for (const QString &name : children)
         known.remove(name);
-        known.remove(plainName(name));
-    }
     all["figlie"] = known;
     files::write(project.path(REGISTRY), QString::fromUtf8(QJsonDocument(all).toJson()));
 }
 
 Map map(const Project &project, const QHash<QString, QString> &texts)
 {
-    // ciò che c'è: le fonti usate (le versioni sostituite a parte) e ciò che è in arrivo
+    // ciò che c'è: le fonti usate (originali e pezzi) e ciò che è in arrivo
     QList<Found> found;
-    QList<std::pair<QString, QString>> previous;       // (relativo, nome) delle versioni sostituite
     auto collect = [&](const char *dir, bool arriving) {
         for (QDirIterator it(project.path(dir), QDir::Files, QDirIterator::Subdirectories); it.hasNext();) {
             const QString path = it.next();
-            if (it.fileName().startsWith('.'))
-                continue;
-            if (path.contains("/precedenti/")) {
-                previous.append({project.relative(path), it.fileName()});
-                continue;
-            }
-            found << Found{project.relative(path), it.fileName(), QFileInfo(path).dir().dirName(), arriving};
+            if (!it.fileName().startsWith('.'))
+                found << Found{project.relative(path), it.fileName(), arriving};
         }
     };
     collect("fonti/usate", false);
     collect("fonti/coda", true);
     std::sort(found.begin(), found.end(), [](const Found &a, const Found &b) { return a.name.localeAwareCompare(b.name) < 0; });
 
-    // chi è figlio: chi ha il registro, o (prima del registro) un nome «genitore · posto» con il genitore fra le usate
+    // chi è figlio: chi ha il registro; gli altri usati sono originali
     const QJsonObject known = registry(project);
     Map out;
-    QList<Found> legacy;                               // i nomi con « · » senza registro: si decide dopo, con gli originali
-    QList<QJsonObject> entries;
     for (const Found &f : std::as_const(found)) {
-        QJsonObject entry = known.value(f.name).toObject();
-        if (entry.isEmpty())
-            entry = known.value(plainName(f.name)).toObject();
+        const QJsonObject entry = known.value(f.name).toObject();
         if (!entry.isEmpty()) {
             Child c{f.file, f.name, f.arriving, {}, entry.value("per").toString(), entry.value("creata").toString(), {}};
             for (const QJsonValue &v : entry.value("genitori").toArray()) {
@@ -134,80 +119,91 @@ Map map(const Project &project, const QHash<QString, QString> &texts)
                 c.parents << Parent{p.value("nome").toString(), {}, p.value("pagine").toString(), concepts};
             }
             out.children << c;
-        } else if (f.name.contains(QStringLiteral(" · "))) {
-            legacy << f;
         } else if (!f.arriving) {
-            out.originals << Original{f.file, f.name, f.folder, {}, {}, {}};
+            out.originals << Original{f.file, f.name, {}, {}};
         }
-    }
-    // l'originale di un nome: lo stesso file, poi lo stesso nome senza « (2)», poi lo stesso nome senza estensione
-    auto originalOf = [&](const QString &name, bool stemOnly) -> int {
-        for (int pass = 0; pass < 3; ++pass)
-            for (qsizetype i = 0; i < out.originals.size(); ++i) {
-                const QString have = out.originals[i].name;
-                if (stemOnly ? files::bare(have) == files::bare(name + ".x")
-                    : pass == 0 ? have == name : pass == 1 ? plainName(have) == plainName(name) : files::bare(have) == files::bare(name))
-                    return int(i);
-            }
-        return -1;
-    };
-    static const QRegularExpression from(R"(^% da (.+?)\s*$)", QRegularExpression::MultilineOption);
-    for (const Found &f : std::as_const(legacy)) {
-        QStringList stems{f.name.section(QStringLiteral(" · "), 0, 0)};
-        if (stems.first() == QStringLiteral("insieme") && f.name.endsWith(".tex", Qt::CaseInsensitive)) {
-            stems.clear();
-            for (auto it = from.globalMatch(files::read(project.path(f.file))); it.hasNext();)
-                if (const QString stem = it.next().captured(1).section(QStringLiteral(" · "), 0, 0); !stems.contains(stem))
-                    stems << stem;
-        }
-        QList<Parent> parents;
-        for (const QString &stem : std::as_const(stems))
-            if (const int at = originalOf(stem, true); at >= 0)
-                parents << Parent{out.originals[at].name, {}, {}, {}};
-        if (!parents.isEmpty())
-            out.children << Child{f.file, f.name, f.arriving, parents, f.name.section(QStringLiteral(" · "), 1).section('.', 0, -2), {}, {}};
-        else if (!f.arriving)
-            out.originals << Original{f.file, f.name, f.folder, {}, {}, {}};
     }
     auto byName = [](const auto &a, const auto &b) { return a.name.localeAwareCompare(b.name) < 0; };
     std::sort(out.originals.begin(), out.originals.end(), byName);
     std::sort(out.children.begin(), out.children.end(), byName);
     for (qsizetype c = 0; c < out.children.size(); ++c)
         for (Parent &p : out.children[c].parents)
-            if (const int at = originalOf(p.name, false); at >= 0) {
-                p.file = out.originals[at].file;
-                if (!out.originals[at].children.contains(int(c)))
-                    out.originals[at].children << int(c);
-            }
-    for (const auto &[file, name] : std::as_const(previous))   // «2026-11-20 appunti.pdf» accanto all'originale
-        for (Original &o : out.originals)
-            if (QFileInfo(file).dir().path().section('/', 0, -2) == QFileInfo(o.file).path()
-                && (name.mid(11) == o.name || plainName(name.mid(11)) == o.name))
-                o.previous << file;
-    for (Original &o : out.originals)
-        std::sort(o.previous.begin(), o.previous.end(), std::greater<>());
+            for (Original &o : out.originals)
+                if (o.name == p.name) {
+                    p.file = o.file;
+                    if (!o.children.contains(int(c)))
+                        o.children << int(c);
+                }
 
-    // le lezioni: chi le nomina nei marcatori dei blocchi; per data anche la cartella «lezione N»
+    // le lezioni: chi le nomina nei marcatori dei blocchi; un originale anche attraverso le figlie
     static const QRegularExpression marker(R"(^% @L\d+\.\d+ · (.+?)(?: (?:pp?\.|r\.)\s*[\d-]+)?\s*$)", QRegularExpression::MultilineOption);
     for (const Lesson &lesson : project.lessons()) {
         const QString text = texts.contains(lesson.file) ? texts.value(lesson.file) : files::read(project.path(lesson.file));
-        QSet<QString> named, pieces;                   // pieces: gli originali dei pezzi («derivate · Derivate.tex» → derivate)
-        for (auto it = marker.globalMatch(text); it.hasNext();) {
-            const QString source = it.next().captured(1);
-            named << files::bare(source);
-            if (source.contains(QStringLiteral(" · ")))
-                pieces << files::bare(source.section(QStringLiteral(" · "), 0, 0) + ".x");
-        }
-        auto owns = [&](const QString &name, const QString &) { return named.contains(files::bare(name)); };
+        QSet<QString> named;
+        for (auto it = marker.globalMatch(text); it.hasNext();)
+            named << files::bare(it.next().captured(1));
         for (Child &c : out.children)
-            if (!c.arriving && owns(c.name, c.file))
+            if (!c.arriving && named.contains(files::bare(c.name)))
                 c.lessons << lesson.file;
         for (Original &o : out.originals)
-            if (owns(o.name, o.file) || (o.folder == QStringLiteral("smistate") && pieces.contains(files::bare(o.name)))
+            if (named.contains(files::bare(o.name))
                 || std::any_of(o.children.begin(), o.children.end(), [&](int c) { return out.children[c].lessons.contains(lesson.file); }))
                 o.lessons << lesson.file;
     }
     return out;
+}
+
+QString archive(const Project &project, const QString &file)
+{
+    const QString from = project.path(file), name = QFileInfo(file).fileName();
+    if (!QFileInfo::exists(from))
+        return {};
+    QJsonObject all = QJsonDocument::fromJson(files::read(project.path(REGISTRY)).toUtf8()).object();
+    QJsonObject children = all.value("figlie").toObject();
+    const bool piece = children.contains(name);
+    const QString dir = project.path(piece ? "fonti/usate/pezzi" : "fonti/usate");
+    QDir().mkpath(dir);
+    QString to = dir + '/' + name;
+    if (QFileInfo::exists(to)) {
+        if (sameBytes(from, to)) {                     // lo stesso file: non si tiene due volte
+            QFile::remove(from);
+            return project.relative(to);
+        }
+        to = files::freeName(to);
+    }
+    if (!QFile::rename(from, to))
+        return {};
+    const QString now = QFileInfo(to).fileName();
+    if (now != name) {                                 // un nome libero: il registro lo segue
+        if (piece) {
+            children.insert(now, children.take(name));
+        } else {
+            for (auto it = children.begin(); it != children.end(); ++it) {
+                QJsonObject entry = it->toObject();
+                QJsonArray parents = entry.value("genitori").toArray();
+                for (qsizetype i = 0; i < parents.size(); ++i)
+                    if (QJsonObject p = parents[i].toObject(); p.value("nome").toString() == name) {
+                        p["nome"] = now;
+                        parents[i] = p;
+                    }
+                entry["genitori"] = parents;
+                *it = entry;
+            }
+        }
+        all["figlie"] = children;
+        files::write(project.path(REGISTRY), QString::fromUtf8(QJsonDocument(all).toJson()));
+    }
+    return project.relative(to);
+}
+
+QString find(const Project &project, const QString &name)
+{
+    if (name.isEmpty() || name.contains('/'))
+        return {};
+    for (const char *dir : {"fonti/usate/", "fonti/usate/pezzi/", "fonti/coda/"})
+        if (const QString rel = QString::fromUtf8(dir) + name; QFileInfo::exists(project.path(rel)))
+            return rel;
+    return {};
 }
 
 }
