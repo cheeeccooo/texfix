@@ -244,6 +244,7 @@ Item {
         function onFileRenamed(from, to) { editor.fileRenamed(from, to) }
         function onAgentAsked(message, title) { root.chatOpen = true; Chat.startProcedure(title, message) }
         function onFilesChanged() { root.refreshManual() }
+        function onLessonTouched(file) { root.refreshManual() }
         function onBuildFinished() {
             if (Workspace.errorCount > 0 && !root.reviewSaved)     // durante una revisione la finestra non cambia da sé
                 root.bottomOpen = true

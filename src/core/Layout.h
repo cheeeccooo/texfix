@@ -43,6 +43,8 @@ struct Placed {
     double top = 0;                        // quanto è sceso nella pagina il suo inizio, fra 0 e 1
     bool split() const { return lastPage > firstPage; }
 };
+// Il nome di un blocco per chi guarda: il ruolo del suo ambiente e il titolo («La definizione «Limite»», «La figura»).
+QString blockName(const Style &style, const QString &kind, const QString &title);
 QList<Placed> measure(const Project &project, const Style &style, const QString &lesson, JobControl *control = nullptr, QString *failure = nullptr);
 
 Result lesson(const Project &project, const Style &style, const QString &file, JobControl *control = nullptr);

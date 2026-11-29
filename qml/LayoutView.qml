@@ -15,13 +15,22 @@ Rectangle {
     signal repaginateAsked(string lesson)              // «Rifai l'impaginazione»: tutte le mosse della lezione da capo
 
     property var items: []
-    property int current: -1                           // la scheda aperta (fra le mosse); -1: la panoramica
+    // la scheda aperta, per chiave (lezione e blocco): resta lei anche quando le mosse si rifanno; vuota: la panoramica
+    property string currentKey: ""
+    function keyOf(row) { return row.type === "move" ? row.lesson + "|" + row.block : row.type + "|" + row.lesson }
     readonly property var moves: items.filter(i => i.type === "move")
-    readonly property var card: current >= 0 && current < moves.length ? moves[current] : null
-    // le lezioni con le loro mosse: lesson, title, todo, fresh, cards (con index fra le mosse)
+    readonly property var rowOf: {
+        const out = {}
+        for (const m of moves)
+            out[keyOf(m)] = m
+        return out
+    }
+    readonly property var card: currentKey !== "" ? rowOf[currentKey] || null : null
+    readonly property int current: currentKey !== "" ? moves.findIndex(m => keyOf(m) === currentKey) : -1
+    readonly property bool held: card !== null && Workspace.jobRunning && Workspace.held(card.lesson)
+    // le lezioni con le loro mosse: lesson, title, todo, fresh, cards (le righe)
     readonly property var groups: {
         const out = []
-        let n = 0
         for (const item of items) {
             if (item.type === "lesson")
                 out.push({ lesson: item.lesson, title: item.title, done: item.done === true, todo: false, fresh: false, cards: [] })
@@ -29,27 +38,105 @@ Rectangle {
                 out[out.length - 1].todo = true
                 out[out.length - 1].fresh = item.fresh
             } else if (out.length > 0)
-                out[out.length - 1].cards.push({ index: n++, row: item })
+                out[out.length - 1].cards.push(item)
         }
         return out
     }
+    readonly property var groupOf: {
+        const out = {}
+        for (const g of groups)
+            out[g.lesson] = g
+        return out
+    }
+    // le lezioni della panoramica, per chiave: una che c'era resta la stessa (le sue schede e le sue immagini non si rifanno)
+    ListModel { id: groupModel }
+    onGroupsChanged: sync(groupModel, groups.map(g => g.lesson))
+    function sync(model, keys) {
+        const wanted = {}
+        for (const k of keys)
+            wanted[k] = true
+        for (let i = model.count - 1; i >= 0; --i)
+            if (!wanted[model.get(i).key])
+                model.remove(i)
+        for (let i = 0; i < keys.length; ++i) {
+            if (i < model.count && model.get(i).key === keys[i])
+                continue
+            let at = -1
+            for (let j = i + 1; j < model.count; ++j)
+                if (model.get(j).key === keys[i]) {
+                    at = j
+                    break
+                }
+            if (at >= 0)
+                model.move(at, i, 1)
+            else
+                model.insert(i, { key: keys[i] })
+        }
+    }
 
-    function reload() {
-        items = Workspace.layoutItems()
-        if (current >= moves.length)
-            current = -1
+    // Si rilegge, ma una riga uguale a prima resta la stessa. Una lezione sola dopo una decisione; tutto altrimenti.
+    // Dopo ⌘Z (stepped) si apre la mossa tornata indietro.
+    function merged(fresh) {
+        const before = {}
+        for (const r of items)
+            before[keyOf(r)] = r
+        return fresh.map(r => { const o = before[keyOf(r)]; return o && JSON.stringify(o) === JSON.stringify(r) ? o : r })
+    }
+    property string pending: "-"                       // «-» niente; «» tutto; un file: quella lezione
+    property bool revealChange: false
+    function later(scope) {
+        pending = pending === "-" ? scope : pending === scope ? scope : ""
+        Qt.callLater(flush)
+    }
+    function flush() {
+        if (pending === "-" || !root.visible)
+            return
+        const scope = pending
+        pending = "-"
+        let fresh = null
+        if (scope !== "") {
+            const start = items.findIndex(i => i.type === "lesson" && i.lesson === scope)
+            if (start >= 0) {
+                let end = start + 1
+                while (end < items.length && items[end].type !== "lesson")
+                    ++end
+                fresh = items.slice(0, start).concat(Workspace.layoutItems(scope), items.slice(end))
+            }
+        }
+        if (fresh === null)
+            fresh = Workspace.layoutItems()
+        const next = merged(fresh)
+        if (revealChange) {                            // la prima mossa che è cambiata
+            revealChange = false
+            const before = {}
+            for (const r of items)
+                before[keyOf(r)] = r
+            const changed = next.find(r => r.type === "move" && before[keyOf(r)] !== r)
+            if (changed && currentKey !== "")
+                currentKey = keyOf(changed)
+        }
+        items = next
+        if (currentKey !== "" && !rowOf[currentKey]) { // la mossa non c'è più (rifatta): la prima da decidere della sua lezione
+            const lesson = currentKey.split("|")[0]
+            const g = groupOf[lesson]
+            const open = g ? g.cards.find(c => isOpen(c)) || g.cards[0] : null
+            currentKey = open ? keyOf(open) : ""
+        }
         // pagine in piccolo fatte da un'altra lezione: si rifanno subito (la lezione non si tocca)
         if (items.some(i => i.oldShots) && !Workspace.busy)
             Qt.callLater(Workspace.refreshShots)
     }
+    function reload() { later("") }
     Component.onCompleted: reload()
     onVisibleChanged: if (visible) reload()
-    Connections { target: Workspace; function onFilesChanged() { if (root.visible) root.reload() } }
-    Connections { target: Workspace; function onTreeChanged() { if (root.visible) root.reload() } }
-    Connections { target: Workspace; function onBusyChanged() { if (root.visible && !Workspace.busy) root.reload() } }
+    Connections { target: Workspace; function onFilesChanged() { root.later("") } }
+    Connections { target: Workspace; function onTreeChanged() { root.later("") } }
+    Connections { target: Workspace; function onLessonTouched(file) { root.later(file) } }
+    Connections { target: Workspace; function onStepped() { root.revealChange = true; root.later("") } }
+    Connections { target: Workspace; function onBusyChanged() { if (!Workspace.busy) root.later("") } }
 
-    function showLesson(lesson) { current = -1 }       // dall'albero: la panoramica
-    function showShots() { if (moves.length > 0) current = 0 }   // per le prove: la prima scheda
+    function showLesson(lesson) { currentKey = "" }    // dall'albero: la panoramica
+    function showShots() { if (moves.length > 0) currentKey = keyOf(moves[0]) }   // per le prove: la prima scheda
 
     readonly property var openStates: ["fatta", "proposta", "segnalata", "a_mano", "agente"]
     function isOpen(row) { return row.role !== "rifare" && openStates.includes(row.state) }
@@ -58,11 +145,8 @@ Rectangle {
     // la pagina su cui sta il blocco (la prima può essere quella prima, se il blocco comincia in cima)
     function mainPage(shots) { return shots.find(s => (s.rects || []).length > 0) || shots[0] }
     function plain(shot) { return { path: shot.path, rects: [], page: shot.page } }
-    // Il nome del blocco: l'inizio di ciò che è successo.
-    function nameOf(what) {
-        const m = /^(.*?)(?= cadeva| passava| cade | non ci stava| finiva| è più lungo|: | resta | lascia )/.exec(what || "")
-        return m ? m[1] : (what || "").split(".")[0]
-    }
+    // Il nome del blocco: lo dà il programma (R11)
+    function nameOf(row) { return row.name || (row.what || "").split(".")[0] }
     function badgeOf(row) {
         if (row.role === "rifare")
             return { text: "cambiata", color: Theme.idle }
@@ -74,24 +158,48 @@ Rectangle {
                   risolta: { text: "risolta a mano", color: Theme.good } })[row.state] || { text: "lasciata com'era", color: Theme.idle }
     }
     function act(state) {
-        if (!card || card.locked)
+        if (!card || card.locked || Workspace.held(card.lesson) && Workspace.jobRunning)
             return
         const at = current
-        Workspace.decideMove(card.lesson, card.block, state)
-        // alla prossima scheda ancora da decidere, se c'è
+        let next = ""                                  // la prossima scheda ancora da decidere, se c'è: per chiave
         for (let i = at + 1; i < moves.length; ++i)
-            if (isOpen(moves[i]))
-                return current = i
+            if (isOpen(moves[i])) {
+                next = keyOf(moves[i])
+                break
+            }
+        Workspace.decideMove(card.lesson, card.block, state)
+        if (next !== "")
+            currentKey = next
+    }
+    // R: riapre la scelta su questa mossa, se è l'ultima decisa della sua lezione (le altre si riaprono a ritroso)
+    function reopen() {
+        if (card && card.undo === card.block)
+            Workspace.reopenMove(card.lesson, card.block)
     }
     function manual() {
         if (card && !card.locked)
             root.manualAsked(card.lesson, card.block, card.line, card.what)
     }
-    function step(by) { if (card) current = Math.max(0, Math.min(moves.length - 1, current + by)) }
+    function step(by) { if (card) currentKey = keyOf(moves[Math.max(0, Math.min(moves.length - 1, current + by))]) }
+    // la lezione prima o dopo: la sua prima mossa da decidere (o la prima)
+    function stepLesson(by) {
+        if (!card)
+            return
+        const at = groups.findIndex(g => g.lesson === card.lesson)
+        for (let i = at + by; i >= 0 && i < groups.length; i += by)
+            if (groups[i].cards.length > 0) {
+                const open = groups[i].cards.find(c => isOpen(c)) || groups[i].cards[0]
+                return currentKey = keyOf(open)
+            }
+    }
 
-    Shortcut { sequence: "Escape"; enabled: root.visible && root.card !== null; onActivated: root.current = -1 }
-    Shortcut { sequence: "Left"; enabled: root.visible && root.card !== null; onActivated: root.step(-1) }
-    Shortcut { sequence: "Right"; enabled: root.visible && root.card !== null; onActivated: root.step(1) }
+    // gli stessi tasti delle altre revisioni: ↑ ↓ la mossa, ← → la lezione, Esc la panoramica
+    Shortcut { sequence: "Escape"; enabled: root.visible && root.card !== null; onActivated: root.currentKey = "" }
+    Shortcut { sequence: "Up"; enabled: root.visible && root.card !== null; onActivated: root.step(-1) }
+    Shortcut { sequence: "Down"; enabled: root.visible && root.card !== null; onActivated: root.step(1) }
+    Shortcut { sequence: "Left"; enabled: root.visible && root.card !== null; onActivated: root.stepLesson(-1) }
+    Shortcut { sequence: "Right"; enabled: root.visible && root.card !== null; onActivated: root.stepLesson(1) }
+    Shortcut { sequence: "R"; enabled: root.visible && root.card !== null; onActivated: root.reopen() }
     Shortcut { sequence: "A"; enabled: root.visible && root.card !== null; onActivated: root.act("accettata") }
     Shortcut { sequence: "S"; enabled: root.visible && root.card !== null; onActivated: if (root.isOpen(root.card)) root.act("agente") }
     Shortcut { sequence: "M"; enabled: root.visible && root.card !== null; onActivated: root.manual() }
@@ -108,8 +216,7 @@ Rectangle {
             anchors.fill: parent
             anchors.margins: 1
             source: parent.shot.path ? Workspace.fileUrl(parent.shot.path, true) : ""
-            cache: false
-            asynchronous: true
+            asynchronous: true                         // l'indirizzo ha l'impronta del file: la cache vale finché non cambia
             fillMode: Image.PreserveAspectFit
             smooth: true
             mipmap: true
@@ -155,7 +262,7 @@ Rectangle {
             Layout.margins: Theme.gap + 4
             Layout.leftMargin: 2 * Theme.gap + 4
             spacing: Theme.gap
-            TxButton { visible: root.card !== null; text: "←  Panoramica"; hint: "Tutte le schede (Esc)"; onClicked: root.current = -1 }
+            TxButton { visible: root.card !== null; text: "←  Panoramica"; hint: "Tutte le schede (Esc)"; onClicked: root.currentKey = "" }
             TxLabel {
                 Layout.fillWidth: true
                 text: root.card ? "Scheda " + (root.current + 1) + " di " + root.moves.length : "Rivedi impaginazione"
@@ -196,12 +303,16 @@ Rectangle {
                 width: overview.width - 4 * Theme.gap - 8
                 spacing: 2 * Theme.gap
                 Repeater {
-                    model: root.groups
+                    model: groupModel
                     Column {
                         id: lessonGroup
-                        required property var modelData
-                        readonly property int pending: modelData.cards.filter(c => root.isOpen(c.row)).length
-                        readonly property bool canRest: modelData.cards.some(c => c.row.state === "fatta" && c.row.role !== "rifare")
+                        required property string key
+                        readonly property var modelData: root.groupOf[key] || ({ lesson: key, title: "", cards: [], todo: false, fresh: false, done: false })
+                        readonly property int pending: modelData.cards.filter(c => root.isOpen(c)).length
+                        readonly property bool canRest: modelData.cards.some(c => c.state === "fatta" && c.role !== "rifare")
+                        ListModel { id: tileModel }
+                        onModelDataChanged: root.sync(tileModel, modelData.cards.map(c => root.keyOf(c)))
+                        Component.onCompleted: root.sync(tileModel, modelData.cards.map(c => root.keyOf(c)))
                         width: grid.width
                         spacing: Theme.gap
                         RowLayout {
@@ -255,11 +366,11 @@ Rectangle {
                             width: parent.width
                             spacing: Theme.gap + 2
                             Repeater {
-                                model: lessonGroup.modelData.cards
+                                model: tileModel
                                 Rectangle {
                                     id: tile
-                                    required property var modelData
-                                    readonly property var row: modelData.row
+                                    required property string key
+                                    readonly property var row: root.rowOf[key] || ({ what: "", state: "", role: "", undo: "" })
                                     readonly property var badge: root.badgeOf(row)
                                     readonly property bool now: row.role === "attuale"
                                     readonly property var shot: (row.after || []).length > 0 ? root.mainPage(row.after) : (row.before || []).length > 0 ? (root.hasMove(row) ? root.mainPage(row.before) : root.plain(root.mainPage(row.before))) : null
@@ -297,7 +408,7 @@ Rectangle {
                                         TxLabel {
                                             width: parent.width
                                             height: 2 * (Theme.textSize + 5)
-                                            text: root.nameOf(tile.row.what)
+                                            text: root.nameOf(tile.row)
                                             wrapMode: Text.WordWrap
                                             maximumLineCount: 2
                                             font.weight: Font.Medium
@@ -311,7 +422,7 @@ Rectangle {
                                             tone: (tile.row.after || []).length > 0 ? Theme.good : Theme.bad
                                         }
                                     }
-                                    MouseArea { id: tileArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.current = tile.modelData.index }
+                                    MouseArea { id: tileArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.currentKey = tile.key }
                                     // annulla la scelta di prima e torna lì (a ritroso, una alla volta)
                                     Rectangle {
                                         visible: tile.row.undo !== "" && (tileArea.containsMouse || undoArea.containsMouse) && !Workspace.busy
@@ -447,10 +558,10 @@ Rectangle {
                         Text { id: sameTag; anchors.centerIn: parent; text: "pagina invariata"; color: Theme.textMuted; font.pixelSize: Theme.smallSize; font.weight: Font.DemiBold }
                     }
                 }
-                TxLabel { Layout.fillWidth: true; text: root.card ? root.nameOf(root.card.what) : ""; font.weight: Font.DemiBold; font.pixelSize: Theme.textSize + 2; wrapMode: Text.WordWrap; elide: Text.ElideNone }
+                TxLabel { Layout.fillWidth: true; text: root.card ? root.nameOf(root.card) : ""; font.weight: Font.DemiBold; font.pixelSize: Theme.textSize + 2; wrapMode: Text.WordWrap; elide: Text.ElideNone }
                 TxLabel {
                     Layout.fillWidth: true
-                    text: root.card ? (root.groups.find(g => g.cards.some(c => c.index === root.current)) || { title: "" }).title : ""
+                    text: root.card ? (root.groupOf[root.card.lesson] || { title: "" }).title : ""
                     color: Theme.textFaint
                     font.pixelSize: Theme.smallSize
                 }
@@ -467,10 +578,18 @@ Rectangle {
                     elide: Text.ElideNone
                 }
                 Item { implicitHeight: Theme.gap }
+                TxLabel {                              // un lavoro sta scrivendo questa lezione: si decide quando ha finito
+                    Layout.fillWidth: true
+                    visible: root.held
+                    text: "Il lavoro in corso sta scrivendo questo argomento: le scelte tornano quando ha finito."
+                    color: Theme.warn
+                    wrapMode: Text.WordWrap
+                    elide: Text.ElideNone
+                }
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Theme.gap
-                    enabled: root.card !== null && root.card.locked !== true
+                    enabled: root.card !== null && root.card.locked !== true && !root.held
                     Choice {
                         visible: root.card !== null && root.card.state !== "a_mano" && root.card.state !== "agente"
                         text: root.card && root.card.state === "proposta" ? "Accetta: a pagina nuova  (A)" : "Accetta  (A)"
@@ -515,11 +634,11 @@ Rectangle {
                 }
                 RowLayout {
                     Layout.fillWidth: true
-                    TxButton { text: "←"; hint: "La scheda prima"; enabled: root.current > 0; onClicked: root.step(-1) }
+                    TxButton { text: "↑"; hint: "La scheda prima (↑)"; enabled: root.current > 0; onClicked: root.step(-1) }
                     Item { Layout.fillWidth: true }
                     TxButton { visible: root.card !== null && root.card.line > 0; text: "Apri alla riga"; flat: true; onClicked: root.lineAsked(root.card.lesson, root.card.line) }
                     Item { Layout.fillWidth: true }
-                    TxButton { text: "→"; hint: "La scheda dopo"; enabled: root.current < root.moves.length - 1; onClicked: root.step(1) }
+                    TxButton { text: "↓"; hint: "La scheda dopo (↓)"; enabled: root.current < root.moves.length - 1; onClicked: root.step(1) }
                 }
                 Item { Layout.fillHeight: true }
             }

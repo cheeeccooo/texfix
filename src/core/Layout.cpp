@@ -93,15 +93,7 @@ int groupStart(const QStringList &lines, const blocks::Block &block)
     return at;
 }
 
-QString nameOf(const Placed &p, const Style &style)
-{
-    QString role = p.kind == "figura" ? QStringLiteral("La figura") : QStringLiteral("Il riquadro");
-    if (const Style::Environment *env = style.environment(p.kind))
-        for (const Style::Role &r : Style::roles())
-            if (r.value == env->role)
-                role = r.label;
-    return p.title.isEmpty() ? role : QStringLiteral("%1 «%2»").arg(role, p.title);
-}
+QString nameOf(const Placed &p, const Style &style) { return blockName(style, p.kind, p.title); }
 
 QJsonObject toJson(const Move &m)
 {
@@ -1413,6 +1405,18 @@ QList<Shot> shots(const Project &project, const QString &file, const QString &bl
         out << shot;
     }
     return out;
+}
+}
+
+namespace tx::layout {
+QString blockName(const Style &style, const QString &kind, const QString &title)
+{
+    QString role = kind == "figura" ? QStringLiteral("La figura") : kind == "testo" ? QStringLiteral("Il paragrafo") : QStringLiteral("Il riquadro");
+    if (const Style::Environment *env = style.environment(kind))
+        for (const Style::Role &r : Style::roles())
+            if (r.value == env->role)
+                role = r.label;
+    return title.isEmpty() ? role : QStringLiteral("%1 «%2»").arg(role, title);
 }
 }
 

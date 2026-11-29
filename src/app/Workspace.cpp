@@ -14,6 +14,7 @@
 #include "core/AgentTools.h"
 #include "core/Profiles.h"
 #include "core/Provenance.h"
+#include "core/Blocks.h"
 #include "core/Course.h"
 #include "core/Review.h"
 #include "core/Run.h"
@@ -64,8 +65,14 @@ Workspace::Workspace()
         refreshTree();
         emit filesChanged();
     });
-    connect(&m_watcher, &QFileSystemWatcher::directoryChanged, &m_refresh, qOverload<>(&QTimer::start));
-    connect(&m_watcher, &QFileSystemWatcher::fileChanged, &m_refresh, qOverload<>(&QTimer::start));
+    // ciò che Texfix stesso ha appena scritto (una decisione) non rifà tutto subito: la vista l'ha già aggiornato, e
+    // l'albero intero aspetta che niente si muova più
+    m_treeSoon.setSingleShot(true);
+    m_treeSoon.setInterval(1200);
+    connect(&m_treeSoon, &QTimer::timeout, this, &Workspace::refreshTree);
+    auto changed = [this] { QDateTime::currentMSecsSinceEpoch() < m_selfUntil ? m_treeSoon.start() : m_refresh.start(); };
+    connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, changed);
+    connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, changed);
 
     // velocità e tetto dei lavori, come li ha lasciati l'utente
     tx::Model::setPace(settings().value("lavori/velocita", "veloce").toString());
@@ -505,6 +512,93 @@ QString pieceName(const course::Piece &piece)
 }
 }
 
+// La riga di una lezione (un argomento) nell'albero, e ciò che le resta da rivedere: la rifà refreshTree per tutte,
+// refreshLesson per una sola (una decisione).
+QVariantMap Workspace::lessonRow(const Lesson &lesson, const QString &text, const QVariantList &sources, LessonCounts &counts) const
+{
+    QVariantList pieces;                           // dentro l'argomento: le sue lezioni, con la data e gli approfondimenti
+    for (const course::Piece &piece : course::pieces(text))
+        pieces << QVariantMap{{"name", pieceName(piece)}, {"line", piece.first + 1},
+                              {"detail", piece.deepenings.isEmpty() ? QString() : plural(int(piece.deepenings.size()), "approfondimento", "approfondimenti")},
+                              {"deepenings", piece.deepenings}};
+    // ciò che c'è da rivedere nella lezione: quanto resta, e se c'è qualcosa da mostrare
+    int allDoubts = 0, allDeclared = 0, allFigures = 0;
+    review::Counts open;
+    for (const review::Doubt &d : review::doubts(m_project, lesson.file)) {
+        ++allDoubts;
+        open.doubts += d.open;
+    }
+    for (const review::Declared &d : review::declared(m_project, lesson.file)) {
+        ++allDeclared;
+        open.declared += d.state == "aperta";
+    }
+    allFigures = int(text.count("% img "));
+    const int allMoves = int(layout::moves(m_project, lesson.file).size()), movesLeft = layout::toReview(m_project, lesson.file);
+    QVariantList rows;
+    auto row = [&rows](const QString &name, const QString &panel, int all, int left) {
+        if (all > 0)
+            rows << QVariantMap{{"name", name}, {"panel", panel}, {"detail", left > 0 ? QString::number(left) : QStringLiteral("✓")}};
+    };
+    const bool done = m_settings.isDone(lesson.file);
+    if (!done) {
+        counts.doubts += open.doubts;
+        counts.declared += open.declared;
+    }
+    const int figuresLeft = figures::pending(m_project, lesson.file);
+    if (!done) {
+        counts.figures += figuresLeft;
+        // da impaginare solo ciò che compila pulito; le mosse da rivedere contano sempre
+        counts.layout += layout::toReview(m_project, lesson.file)
+                        + (m_states.value(lesson.file) == "good" && layout::needed(m_project, lesson.file) ? 1 : 0);
+    }
+    const int toReview = done ? 0 : open.doubts + open.declared + figuresLeft;
+    QString state = m_states.value(lesson.file, "idle"), detail = m_details.value(lesson.file);
+    if (toReview > 0 && state != "bad") {          // pronta solo quando non resta niente da decidere
+        state = "warn";
+        detail = QStringLiteral("%1 da rivedere").arg(toReview);
+    }
+    // lo stato a parole, per il suggerimento sulla lezione: la compilazione, poi ciò che resta da rivedere
+    QString status;
+    const QString compiled = m_states.value(lesson.file, "idle"), said = m_details.value(lesson.file);
+    if (done)
+        status = QStringLiteral("Fatta.");
+    else if (compiled == "bad")
+        status = QStringLiteral("Non compila") + (said.isEmpty() ? QString() : ": " + said) + '.';
+    else if (compiled == "warn")
+        status = QStringLiteral("Compila") + (said.isEmpty() ? QString() : ", con " + said) + '.';
+    else if (compiled == "good")
+        status = QStringLiteral("Compila senza problemi.");
+    else
+        status = QStringLiteral("Non ancora compilata.");
+    if (!done) {
+        QStringList left;
+        if (open.doubts)
+            left << plural(open.doubts, "dubbio", "dubbi");
+        if (open.declared)
+            left << plural(open.declared, "aggiunta o correzione", "aggiunte o correzioni");
+        if (figuresLeft)
+            left << plural(figuresLeft, "figura", "figure");
+        if (movesLeft)
+            left << plural(movesLeft, "mossa di impaginazione", "mosse di impaginazione");
+        if (!left.isEmpty())
+            status += QStringLiteral(" Da rivedere: ") + left.join(", ") + '.';
+        else if (compiled == "good")
+            status += QStringLiteral(" Niente da rivedere.");
+    }
+    row(QStringLiteral("Dubbi"), "rivedi:dubbi", allDoubts, done ? 0 : open.doubts);
+    row(QStringLiteral("Correzioni"), "rivedi:correzioni", allDeclared, done ? 0 : open.declared);
+    row(QStringLiteral("Impaginazione"), "rivedi:impaginazione", allMoves, done ? 0 : movesLeft);
+    row(QStringLiteral("Figure"), "rivedi:figure", allFigures, done ? 0 : figuresLeft);
+    return QVariantMap{{"file", lesson.file},
+                           {"rows", rows}, {"sources", sources}, {"pieces", pieces}, {"status", status},
+                           {"number", lesson.number},
+                           {"date", lesson.date},
+                           {"title", lesson.title.isEmpty() ? QFileInfo(lesson.file).completeBaseName() : lesson.title},
+                           {"state", state},
+                           {"done", m_settings.isDone(lesson.file)},
+                           {"detail", detail}};
+}
+
 void Workspace::refreshTree()
 {
     if (!hasProject())
@@ -512,6 +606,7 @@ void Workspace::refreshTree()
     readProposals();
     QVariantList lessons, others;
     QStringList inMain;
+    const auto counted = std::tuple(m_openDoubts, m_openDeclared, m_openFigures, m_openLayout);
     m_openDoubts = m_openDeclared = m_openFigures = m_openLayout = 0;
     m_openFigures = figures::unadopted(m_project, m_style);      // le figure scritte fuori, non ancora nel registro
     // le fonti usate, e di chi sono (sources::map: della lezione che le nomina nei suoi marcatori; un originale delle
@@ -551,87 +646,14 @@ void Workspace::refreshTree()
         for (const auto &[file, name] : std::as_const(used))
             if (usedBy.value(file).contains(lesson.file))
                 sources << QVariantMap{{"file", file}, {"name", name}};
-        QVariantList pieces;                           // dentro l'argomento: le sue lezioni, con la data e gli approfondimenti
-        for (const course::Piece &piece : course::pieces(text))
-            pieces << QVariantMap{{"name", pieceName(piece)}, {"line", piece.first + 1},
-                                  {"detail", piece.deepenings.isEmpty() ? QString() : plural(int(piece.deepenings.size()), "approfondimento", "approfondimenti")},
-                                  {"deepenings", piece.deepenings}};
-        // ciò che c'è da rivedere nella lezione: quanto resta, e se c'è qualcosa da mostrare
-        int allDoubts = 0, allDeclared = 0, allFigures = 0;
-        review::Counts open;
-        for (const review::Doubt &d : review::doubts(m_project, lesson.file)) {
-            ++allDoubts;
-            open.doubts += d.open;
-        }
-        for (const review::Declared &d : review::declared(m_project, lesson.file)) {
-            ++allDeclared;
-            open.declared += d.state == "aperta";
-        }
-        allFigures = int(text.count("% img "));
-        const int allMoves = int(layout::moves(m_project, lesson.file).size()), movesLeft = layout::toReview(m_project, lesson.file);
-        QVariantList rows;
-        auto row = [&rows](const QString &name, const QString &panel, int all, int left) {
-            if (all > 0)
-                rows << QVariantMap{{"name", name}, {"panel", panel}, {"detail", left > 0 ? QString::number(left) : QStringLiteral("✓")}};
-        };
-        const bool done = m_settings.isDone(lesson.file);
-        if (!done) {
-            m_openDoubts += open.doubts;
-            m_openDeclared += open.declared;
-        }
-        const int figuresLeft = figures::pending(m_project, lesson.file);
-        if (!done) {
-            m_openFigures += figuresLeft;
-            // da impaginare solo ciò che compila pulito; le mosse da rivedere contano sempre
-            m_openLayout += layout::toReview(m_project, lesson.file)
-                            + (m_states.value(lesson.file) == "good" && layout::needed(m_project, lesson.file) ? 1 : 0);
-        }
-        const int toReview = done ? 0 : open.doubts + open.declared + figuresLeft;
-        QString state = m_states.value(lesson.file, "idle"), detail = m_details.value(lesson.file);
-        if (toReview > 0 && state != "bad") {          // pronta solo quando non resta niente da decidere
-            state = "warn";
-            detail = QStringLiteral("%1 da rivedere").arg(toReview);
-        }
-        // lo stato a parole, per il suggerimento sulla lezione: la compilazione, poi ciò che resta da rivedere
-        QString status;
-        const QString compiled = m_states.value(lesson.file, "idle"), said = m_details.value(lesson.file);
-        if (done)
-            status = QStringLiteral("Fatta.");
-        else if (compiled == "bad")
-            status = QStringLiteral("Non compila") + (said.isEmpty() ? QString() : ": " + said) + '.';
-        else if (compiled == "warn")
-            status = QStringLiteral("Compila") + (said.isEmpty() ? QString() : ", con " + said) + '.';
-        else if (compiled == "good")
-            status = QStringLiteral("Compila senza problemi.");
-        else
-            status = QStringLiteral("Non ancora compilata.");
-        if (!done) {
-            QStringList left;
-            if (open.doubts)
-                left << plural(open.doubts, "dubbio", "dubbi");
-            if (open.declared)
-                left << plural(open.declared, "aggiunta o correzione", "aggiunte o correzioni");
-            if (figuresLeft)
-                left << plural(figuresLeft, "figura", "figure");
-            if (movesLeft)
-                left << plural(movesLeft, "mossa di impaginazione", "mosse di impaginazione");
-            if (!left.isEmpty())
-                status += QStringLiteral(" Da rivedere: ") + left.join(", ") + '.';
-            else if (compiled == "good")
-                status += QStringLiteral(" Niente da rivedere.");
-        }
-        row(QStringLiteral("Dubbi"), "rivedi:dubbi", allDoubts, done ? 0 : open.doubts);
-        row(QStringLiteral("Correzioni"), "rivedi:correzioni", allDeclared, done ? 0 : open.declared);
-        row(QStringLiteral("Impaginazione"), "rivedi:impaginazione", allMoves, done ? 0 : movesLeft);
-        row(QStringLiteral("Figure"), "rivedi:figure", allFigures, done ? 0 : figuresLeft);
-        lessons << QVariantMap{{"file", lesson.file},
-                               {"rows", rows}, {"sources", sources}, {"pieces", pieces}, {"status", status},
-                               {"number", lesson.number},
-                               {"date", lesson.date},
-                               {"title", lesson.title.isEmpty() ? QFileInfo(lesson.file).completeBaseName() : lesson.title},
-                               {"state", state},
-                               {"done", m_settings.isDone(lesson.file)},
-                               {"detail", detail}};
+        LessonCounts counts;
+        const QVariantMap entry = lessonRow(lesson, text, sources, counts);
+        m_lessonCounts.insert(lesson.file, counts);
+        m_openDoubts += counts.doubts;
+        m_openDeclared += counts.declared;
+        m_openFigures += counts.figures;
+        m_openLayout += counts.layout;
+        lessons << entry;
     }
     // il documento e, sotto, lo stile che usa; texfix.sty è del programma e non si mostra
     if (QFileInfo::exists(m_project.path(Project::MAIN)))
@@ -737,7 +759,12 @@ void Workspace::refreshTree()
             }
         v = image;
     }
-    if (gitChanged || originals != m_originals || outcomes != m_outcomes || jobs != m_jobs || lessons != m_lessons || others != m_documentFiles || queue != m_queue || documents != m_documents || images != m_images) {
+    const bool lessonsMoved = lessons != m_lessons || counted != std::tuple(m_openDoubts, m_openDeclared, m_openFigures, m_openLayout);
+    if (lessonsMoved) {
+        m_lessons = lessons;
+        emit lessonsChanged();
+    }
+    if (gitChanged || lessonsMoved || originals != m_originals || outcomes != m_outcomes || jobs != m_jobs || lessons != m_lessons || others != m_documentFiles || queue != m_queue || documents != m_documents || images != m_images) {
         m_jobs = jobs;
         m_outcomes = outcomes;
         m_originals = originals;
@@ -749,6 +776,32 @@ void Workspace::refreshTree()
         emit treeChanged();
     }
     watch();
+}
+
+// Dopo una decisione: solo la riga della sua lezione e i conti (l'albero intero si rifà poco dopo, quando niente si muove:
+// lì ci sono anche Version control, i piani, le fonti).
+void Workspace::refreshLesson(const QString &file)
+{
+    if (!hasProject())
+        return;
+    for (qsizetype i = 0; i < m_lessons.size(); ++i) {
+        QVariantMap old = m_lessons[i].toMap();
+        if (old.value("file").toString() != file)
+            continue;
+        LessonCounts counts;
+        const QVariantMap row = lessonRow(Project::lessonOf(file, read(file)), read(file), old.value("sources").toList(), counts);
+        const LessonCounts was = m_lessonCounts.value(file);
+        m_openDoubts += counts.doubts - was.doubts;
+        m_openDeclared += counts.declared - was.declared;
+        m_openFigures += counts.figures - was.figures;
+        m_openLayout += counts.layout - was.layout;
+        m_lessonCounts.insert(file, counts);
+        m_lessons[i] = row;
+        emit lessonsChanged();
+        break;
+    }
+    m_selfUntil = QDateTime::currentMSecsSinceEpoch() + 600;
+    m_treeSoon.start();
 }
 
 QString Workspace::read(const QString &file) const { return files::read(m_project.path(file)); }
@@ -941,6 +994,7 @@ void Workspace::moved(const History::Outcome &outcome)
     if (!outcome.ok)
         return;
     loadSettings();                                    // anche le impostazioni possono essere tornate indietro
+    emit stepped();
     refreshTree();
     emit filesChanged();                               // gli editor rileggono ciò che è cambiato
 }
@@ -1164,6 +1218,7 @@ void Workspace::proposeStyle(const QString &name)
         return say(QStringLiteral("Aspetta la fine del lavoro in corso."));
     if (limited(QStringLiteral("Leggo lo stile"), [this, name] { proposeStyle(name); }, "stile:" + name))
         return;
+    holdNext({});                                      // legge e basta
     startJob(QStringLiteral("Leggo lo stile"), [this, name, project = m_project, quality = m_settings.quality](JobControl *control) {
         QString note;
         try {
@@ -1208,6 +1263,23 @@ void Workspace::resume()
 {
     if (!m_runId.isEmpty())                            // il lavoro di «Avvia»: riprende tutto, conversione e compiti dell'agente
         resumeRun();
+}
+
+// Le lezioni che il lavoro in corso tiene: lì le decisioni aspettano, se no il lavoro riscriverebbe il file e la scelta
+// sparirebbe (R2). «*»: tutte.
+bool Workspace::held(const QString &lesson) const
+{
+    return jobRunning() && (m_jobHolds.contains(QStringLiteral("*")) || m_jobHolds.contains(lesson));
+}
+
+bool Workspace::refuseHeld(const QString &lesson)
+{
+    if (!hasProject())
+        return true;
+    if (!held(lesson))
+        return false;
+    say(QStringLiteral("Aspetta: «%1» lo sta scrivendo il lavoro in corso (%2).").arg(Project::lessonOf(lesson, read(lesson)).title, m_jobTitle));
+    return true;
 }
 
 // Un lavoro: gira qui dentro, in un thread suo (nessun altro processo, nessun file che fa da tramite); ciò che
@@ -1256,6 +1328,8 @@ void Workspace::startJob(const QString &title, std::function<std::function<void(
         });
     };
     m_jobTitle = title;
+    m_jobHolds = m_nextHolds;
+    m_nextHolds = QStringList{QStringLiteral("*")};
     m_jobProgress = 0;
     m_jobLabel.clear();
     m_jobThread = QThread::create([this, work = std::move(work), control = m_jobControl.get(), forRun] {
@@ -1303,7 +1377,7 @@ void Workspace::startJob(const QString &title, std::function<std::function<void(
     emit jobProgressChanged();
 }
 
-QVariantList Workspace::reviewItems(const QString &section, bool summary) const
+QVariantList Workspace::reviewItems(const QString &section, bool summary, const QString &only) const
 {
     QVariantList out;
     if (!hasProject())
@@ -1314,6 +1388,8 @@ QVariantList Workspace::reviewItems(const QString &section, bool summary) const
         return found.isEmpty() ? QString() : m_project.path(found);
     };
     for (const Lesson &lesson : m_project.lessons()) {
+        if (!only.isEmpty() && lesson.file != only)        // una lezione sola: dopo una decisione
+            continue;
         const bool done = m_settings.isDone(lesson.file);
         if (done && !summary)
             continue;
@@ -1382,24 +1458,31 @@ void Workspace::decided(const QString &lesson, const QString &title, const QStri
         emit settingsChanged();
     }
     checkpoint(title);
-    refreshTree();
-    emit filesChanged();
+    m_selfUntil = QDateTime::currentMSecsSinceEpoch() + 600;   // la scrittura appena fatta: il guardiano dei file non rifà tutto
+    refreshLesson(lesson);
+    emit lessonTouched(lesson);
 }
 
 void Workspace::chooseReading(const QString &lesson, const QString &id, int reading)
 {
+    if (refuseHeld(lesson))
+        return;
     checkpoint(QStringLiteral("Modifiche a mano"));
     decided(lesson, QStringLiteral("Dubbio deciso"), review::choose(m_project, lesson, id, reading));
 }
 
 void Workspace::reopenDoubt(const QString &lesson, const QString &id, bool revert)
 {
+    if (refuseHeld(lesson))
+        return;
     checkpoint(QStringLiteral("Modifiche a mano"));
     decided(lesson, QStringLiteral("Dubbio riaperto"), review::reopen(m_project, lesson, id, revert));
 }
 
 void Workspace::keepDeclared(const QString &lesson, const QString &hash, bool keep)
 {
+    if (refuseHeld(lesson))
+        return;
     checkpoint(QStringLiteral("Modifiche a mano"));
     review::keep(m_project, lesson, hash, keep);
     decided(lesson, keep ? QStringLiteral("Aggiunta tenuta") : QStringLiteral("Aggiunta riaperta"), {});
@@ -1407,6 +1490,8 @@ void Workspace::keepDeclared(const QString &lesson, const QString &hash, bool ke
 
 void Workspace::keepAllDeclared(const QString &lesson)
 {
+    if (refuseHeld(lesson))
+        return;
     checkpoint(QStringLiteral("Modifiche a mano"));
     review::keepAll(m_project, lesson);
     decided(lesson, QStringLiteral("Tenute tutte"), {});
@@ -1414,12 +1499,16 @@ void Workspace::keepAllDeclared(const QString &lesson)
 
 void Workspace::dropDeclared(const QString &lesson, const QString &hash)
 {
+    if (refuseHeld(lesson))
+        return;
     checkpoint(QStringLiteral("Modifiche a mano"));
     decided(lesson, QStringLiteral("Aggiunta tolta"), review::drop(m_project, lesson, hash));
 }
 
 void Workspace::restoreDeclared(const QString &lesson, const QString &hash)
 {
+    if (refuseHeld(lesson))
+        return;
     checkpoint(QStringLiteral("Modifiche a mano"));
     decided(lesson, QStringLiteral("Aggiunta rimessa"), review::restore(m_project, lesson, hash));
 }
@@ -1449,7 +1538,7 @@ QString pageImageOf(const Project &project, const figures::Figure &figure, bool 
 }
 }
 
-QVariantList Workspace::figureItems() const
+QVariantList Workspace::figureItems(const QString &only) const
 {
     QVariantList out;
     if (!hasProject())
@@ -1465,6 +1554,8 @@ QVariantList Workspace::figureItems() const
         byId.insert(f.id, f);
     static const QRegularExpression sign(R"(% img ([\w-]+))");
     for (const Lesson &lesson : m_project.lessons()) {
+        if (!only.isEmpty() && lesson.file != only)        // una lezione sola: dopo una decisione
+            continue;
         const QString text = files::read(m_project.path(lesson.file));
         QVariantList rows;
         int n = 0;
@@ -1524,6 +1615,7 @@ void Workspace::redoFigure(const QString &id, const QString &how, const QString 
             m_figuresDrawing.insert(id);
             m_figureWake.wakeAll();
         }
+        m_jobHolds << figures::lessonOf(m_project, id);  // il disegno nuovo si scrive nella sua lezione
         emit treeChanged();
         return;
     }
@@ -1539,6 +1631,7 @@ void Workspace::redoFigure(const QString &id, const QString &how, const QString 
         m_figuresDone = m_figuresFailed = 0;
         m_figuresCost = 0;
     }
+    holdNext({figures::lessonOf(m_project, id)});
     startFigureJob();
     emit treeChanged();                                // Rivedi figure: questa è in rigenerazione
 }
@@ -1677,6 +1770,7 @@ void Workspace::renderFigures()
     }
     if (todo.isEmpty())
         return;
+    holdNext({});                                      // le rese stanno in build/
     startJob(QStringLiteral("Preparo le figure"), [this, todo, project = m_project](JobControl *control) {
         try {
             for (int i = 0; i < todo.size(); ++i) {
@@ -1705,7 +1799,7 @@ void Workspace::acceptFigure(const QString &id, bool accepted)
     checkpoint(QStringLiteral("Modifiche a mano"));
     figures::decide(m_project, id, accepted);
     checkpoint(accepted ? QStringLiteral("Figura accettata") : QStringLiteral("Figura riaperta"));
-    refreshTree();
+    refreshLesson(figures::lessonOf(m_project, id));
 }
 
 // Accetta (o riapre) tutte le figure di una lezione; con la lezione vuota, tutte quelle del progetto.
@@ -1744,8 +1838,9 @@ void Workspace::useDrawing(const QString &id)
     if (!error.isEmpty())
         return say(error);
     checkpoint(QStringLiteral("Figura: di nuovo il disegno"));
-    refreshTree();
-    emit filesChanged();
+    m_selfUntil = QDateTime::currentMSecsSinceEpoch() + 600;
+    refreshLesson(figures::lessonOf(m_project, id));
+    emit lessonTouched(figures::lessonOf(m_project, id));
 }
 
 // Il ritaglio scelto a mano: riquadro e cancellino (in frazioni della pagina), poi si ritaglia di nuovo.
@@ -1798,6 +1893,7 @@ void Workspace::fixAll(const QString &only, bool errorsOnly)
     if (lessons.isEmpty())
         return say(QStringLiteral("Non c'è niente da sistemare."));
     checkpoint(QStringLiteral("Modifiche a mano"));
+    holdNext(lessons);
     startJob(QStringLiteral("Sistemo errori e righe"), [this, lessons, project = m_project, settings = m_settings, style = m_style](JobControl *control) {
         Model model(settings.quality, project.root(), control);
         int errors = 0, rows = 0, errorsLeft = 0, rowsLeft = 0;
@@ -1895,6 +1991,7 @@ void Workspace::refreshShots()
     }
     if (work.isEmpty())
         return;
+    holdNext({});                                      // le pagine in piccolo stanno in build/: la lezione non si tocca
     startJob(QStringLiteral("Rifaccio le pagine in piccolo"), [this, work, project = m_project, style = m_style](JobControl *control) {
         try {
             for (int i = 0; i < work.size(); ++i) {
@@ -1910,6 +2007,7 @@ void Workspace::refreshShots()
 void Workspace::paginateLessons(const QStringList &lessons, const QString &title)
 {
     checkpoint(QStringLiteral("Modifiche a mano"));
+    holdNext(lessons);
     startJob(title, [this, lessons, project = m_project, style = m_style](JobControl *control) {
         int done = 0, proposed = 0;
         QStringList failed;
@@ -1973,12 +2071,14 @@ void Workspace::keepManual(const QString &lesson, const QString &block, const QS
     files::write(manualFile(m_project, lesson, block), QString::fromUtf8(QJsonDocument(QJsonObject{{"testo", text}, {"mosse", entry}, {"applicata", layout::written(files::read(m_project.path(lesson)))}}).toJson()));
 }
 
-QVariantList Workspace::layoutItems() const
+QVariantList Workspace::layoutItems(const QString &only) const
 {
     QVariantList out;
     if (!hasProject())
         return out;
     for (const Lesson &lesson : m_project.lessons()) {
+        if (!only.isEmpty() && lesson.file != only)        // una lezione sola: dopo una decisione
+            continue;
         const QList<layout::Move> moves = layout::moves(m_project, lesson.file);
         // una lezione che compila pulita e non è ancora impaginata (o è cambiata dopo) è da impaginare: lo si dice
         const bool todo = !m_settings.isDone(lesson.file) && m_states.value(lesson.file) == "good" && layout::needed(m_project, lesson.file);
@@ -1990,6 +2090,9 @@ QVariantList Workspace::layoutItems() const
             out << QVariantMap{{"type", "todo"}, {"lesson", lesson.file}, {"fresh", !layout::known(m_project, lesson.file)}};
         // la lezione è cambiata da quando è stata misurata: le mosse dal punto cambiato in giù guardavano una pagina che non
         // c'è più. Restano visibili, «da rifare», senza pagine in piccolo, finché la rimpaginazione non le rifà.
+        QHash<QString, QString> nameOfBlock;           // il nome di ogni blocco, per la scheda (R11)
+        for (const blocks::Block &b : blocks::parse(files::read(m_project.path(lesson.file)), blocks::Units{m_style.boxes(), {m_style.figureWrapper(), "figure"}}))
+            nameOfBlock.insert(b.id, layout::blockName(m_style, b.kind, b.title));
         const QStringList stale = layout::changedBlocks(m_project, lesson.file);
         const QStringList oldShots = layout::oldShots(m_project, lesson.file);   // le pagine del dopo non sono più vere
         QList<layout::Move> ordered;                   // in ordine di documento: l'ordine conta
@@ -2012,14 +2115,14 @@ QVariantList Workspace::layoutItems() const
             const bool locked = role != "attuale";
             // «annulla la scelta»: sull'ultima mossa decisa, quella subito prima dell'attuale (o l'ultima se sono tutte decise)
             const QString undo = index == now - 1 ? m.block : QString();
-            out << QVariantMap{{"type", "move"}, {"lesson", m.lesson}, {"block", m.block}, {"what", m.what}, {"state", m.state}, {"locked", locked}, {"role", role}, {"undo", undo}, {"origin", m.origin}, {"same", m.same},
+            out << QVariantMap{{"type", "move"}, {"lesson", m.lesson}, {"block", m.block}, {"name", nameOfBlock.value(m.block)}, {"what", m.what}, {"state", m.state}, {"locked", locked}, {"role", role}, {"undo", undo}, {"origin", m.origin}, {"same", m.same},
                                {"byHand", QFileInfo::exists(manualFile(m_project, m.lesson, m.block))},
                                {"hole", qRound(m.hole * 100)}, {"line", m.line},
                                {"before", shotList(m_project, m, "prima")}, {"after", oldShots.contains(m.block) ? QVariantList() : shotList(m_project, m, "dopo")},
                                {"oldShots", oldShots.contains(m.block)}};
         }
         for (const layout::Move &m : std::as_const(staleMoves))
-            out << QVariantMap{{"type", "move"}, {"lesson", m.lesson}, {"block", m.block}, {"what", m.what}, {"state", m.state}, {"locked", true}, {"role", "rifare"}, {"undo", QString()}, {"origin", m.origin}, {"same", false},
+            out << QVariantMap{{"type", "move"}, {"lesson", m.lesson}, {"block", m.block}, {"name", nameOfBlock.value(m.block)}, {"what", m.what}, {"state", m.state}, {"locked", true}, {"role", "rifare"}, {"undo", QString()}, {"origin", m.origin}, {"same", false},
                                {"byHand", false}, {"hole", qRound(m.hole * 100)}, {"line", m.line}, {"before", QVariantList()}, {"after", QVariantList()}};
     }
     return out;
@@ -2037,6 +2140,7 @@ void Workspace::redoFollowing(const QString &lesson, const QString &block, bool 
     emit filesChanged();
     if (jobRunning())
         return say(QStringLiteral("Il seguito della lezione va rimpaginato: «Impagina ciò che è nuovo» quando il lavoro in corso finisce."));
+    holdNext(following ? QStringList{lesson} : QStringList{});
     startJob(following ? QStringLiteral("Rimpagino il seguito") : QStringLiteral("Rifaccio le pagine in piccolo"),
              [this, lesson, block, following, retake, project = m_project, style = m_style](JobControl *control) {
         control->progress(0.1, QFileInfo(lesson).fileName());
@@ -2064,8 +2168,8 @@ void Workspace::redoFollowing(const QString &lesson, const QString &block, bool 
 // Annulla la scelta su una mossa: torna com'era quando il programma l'ha lasciata, e ciò che segue si ricalcola.
 void Workspace::reopenMove(const QString &lesson, const QString &block)
 {
-    if (m_agentRunning || jobRunning())
-        return say(QStringLiteral("Aspetta la fine del lavoro in corso."));
+    if (refuseHeld(lesson))
+        return;
     checkpoint(QStringLiteral("Modifiche a mano"));
     const QString textBefore = files::read(m_project.path(lesson));
     // una mossa sistemata a mano: la lezione e le sue mosse tornano com'erano prima della modifica
@@ -2095,8 +2199,8 @@ void Workspace::reopenMove(const QString &lesson, const QString &block)
 void Workspace::decideMove(const QString &lesson, const QString &block, const QString &state, bool redo)
 {
     // si decide anche mentre un lavoro gira, purché non stia lavorando proprio su questa lezione
-    if (m_agentRunning || (jobRunning() && (m_jobLabel.isEmpty() || m_jobLabel.contains(QFileInfo(lesson).fileName()))))
-        return say(QStringLiteral("Aspetta: il lavoro in corso sta toccando questa lezione."));
+    if (refuseHeld(lesson))
+        return;
     checkpoint(QStringLiteral("Modifiche a mano"));
     QString what;
     for (const layout::Move &m : layout::moves(m_project, lesson))
@@ -2124,6 +2228,7 @@ void Workspace::layoutToAgent(const QString &lesson, const QString &block, const
                                         "(accorciare, spostare, cambiare la misura di una figura, spezzare in un punto migliore), poi compila la lezione "
                                         "finché è pulita. Non cambiare il contenuto e non toccare altre lezioni.").arg(lesson, block, what);
     checkpoint(QStringLiteral("Modifiche a mano"));
+    holdNext({lesson});
     startJob(title, [this, lesson, task, title, project = m_project, settings = m_settings, style = m_style](JobControl *control) {
         const worker::Result r = worker::run(project, settings, style, task, title, control);
         return std::function<void()>([this, r, lesson, title] {
@@ -2469,6 +2574,7 @@ void Workspace::sortJob(const QStringList &sources, const QJsonObject &previous,
         return;
     for (const QString &source : sources)
         m_unrecognized.remove(source);
+    holdNext({});                                      // fa il piano e basta
     startJob(QStringLiteral("Riconosco il materiale"), [this, sources, previous, replaces, project = m_project, settings = m_settings](JobControl *control) {
         const sort::Outcome outcome = sort::plan(project, settings, sources, control, previous);
         return std::function<void()>([this, outcome, sources, replaces, project] {
@@ -3441,12 +3547,16 @@ void Workspace::setProgram(const QString &path)
 
 void Workspace::correctDoubt(const QString &lesson, const QString &id)
 {
+    if (refuseHeld(lesson))
+        return;
     checkpoint(QStringLiteral("Modifiche a mano"));
     decided(lesson, QStringLiteral("Dubbio da correggere a mano"), review::startCorrection(m_project, lesson, id));
 }
 
 void Workspace::confirmDoubt(const QString &lesson, const QString &id)
 {
+    if (refuseHeld(lesson))
+        return;
     checkpoint(QStringLiteral("Modifiche a mano"));
     decided(lesson, QStringLiteral("Dubbio confermato"), review::confirm(m_project, lesson, id));
 }
@@ -3473,6 +3583,7 @@ void Workspace::decideDoubts(const QString &lesson, const QStringList &ids)
     if (todo.isEmpty())
         return say(QStringLiteral("Non ci sono dubbi da far decidere."));
     checkpoint(QStringLiteral("Modifiche a mano"));
+    holdNext({lesson});
     startJob(QStringLiteral("Il modello decide i dubbi"), [this, lesson, todo, project = m_project, settings = m_settings](JobControl *control) {
         Model model(settings.quality, project.root(), control);
         int done = 0;
@@ -3612,6 +3723,8 @@ void Workspace::recheckFigures()
 
 void Workspace::reopenLesson(const QString &lesson, const QString &section)
 {
+    if (refuseHeld(lesson))
+        return;
     if (!hasProject())
         return;
     if (busy())
@@ -3679,6 +3792,8 @@ void Workspace::resetLayout()
 
 void Workspace::acceptRest(const QString &lesson)
 {
+    if (refuseHeld(lesson))
+        return;
     if (!hasProject() || m_agentRunning)
         return;
     checkpoint(QStringLiteral("Modifiche a mano"));

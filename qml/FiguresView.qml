@@ -24,16 +24,24 @@ Rectangle {
             deck.next(row, "top")
         deck.whenStill(() => Workspace.acceptFigure(id, accepted))
     }
-    property bool reloadLater: false
-    function reload() {
-        if (deck.sliding) {
-            if (!reloadLater) {
-                reloadLater = true
-                deck.whenStill(() => { reloadLater = false; reload() })
-            }
+    // Si rilegge, ma una riga uguale a prima resta la stessa; dopo una decisione la sua lezione sola, a vista ferma (se no
+    // lo scorrimento verso la prossima scatta); dopo ⌘Z si porta in vista ciò che è cambiato.
+    property string pending: "-"                       // «-» niente; «» tutto; un file: quella lezione
+    property bool revealChange: false
+    function later(scope) {
+        pending = pending === "-" ? scope : pending === scope ? scope : ""
+        Qt.callLater(flush)
+    }
+    function flush() {
+        if (pending === "-" || !root.visible)
             return
-        }
-        items = Workspace.figureItems()
+        if (deck.sliding)
+            return deck.whenStill(flush)
+        const scope = pending, reveal = revealChange
+        pending = "-"
+        revealChange = false
+        const next = scope !== "" ? deck.merged(items, Workspace.figureItems(scope), scope, reveal) : null
+        items = next !== null ? next : deck.merged(items, Workspace.figureItems(), "", reveal)
         if (Workspace.busy)
             return
         if (Workspace.unadoptedFigures() > 0)
@@ -41,13 +49,16 @@ Rectangle {
         else if (items.some(i => i.type === "figure" && (i.render === "" || (i.origin !== "" && i.original === ""))))
             Qt.callLater(Workspace.renderFigures)      // la resa e l'originale che mancano: si fanno in un lavoro
     }
+    function reload() { later("") }
     Component.onCompleted: reload()
     onVisibleChanged: if (visible) reload()
     // le righe si rileggono quando i file cambiano o un lavoro finisce; un'immagine si ricarica solo se il suo file è
-    // cambiato (`file`: l'ora del file nell'indirizzo), e intanto resta quella di prima
-    Connections { target: Workspace; function onFilesChanged() { if (root.visible) root.reload() } }
-    Connections { target: Workspace; function onTreeChanged() { if (root.visible) root.reload() } }
-    Connections { target: Workspace; function onBusyChanged() { if (!Workspace.busy && root.visible) root.reload() } }
+    // cambiato (`file`: l'impronta del file nell'indirizzo), e intanto resta quella di prima
+    Connections { target: Workspace; function onFilesChanged() { root.later("") } }
+    Connections { target: Workspace; function onTreeChanged() { root.later("") } }
+    Connections { target: Workspace; function onLessonTouched(file) { root.later(file) } }
+    Connections { target: Workspace; function onStepped() { root.revealChange = true; root.later("") } }
+    Connections { target: Workspace; function onBusyChanged() { if (!Workspace.busy) root.later("") } }
 
     // Dall'albero: la lezione, se ha figure.
     function showLesson(lesson) { deck.open(lesson) }
@@ -75,6 +86,7 @@ Rectangle {
                         : root.accepted(row) ? { text: "accettata", color: Theme.accepted } : { text: "da rivedere", color: Theme.warn }
         nameOf: row => row.name + " · " + root.stateText(row) + (row.piece ? " · " + row.piece : "")
         hintOf: row => row.description || ""
+        heldOf: row => !Workspace.drawingFigures && Workspace.held(row.lesson)
         onGoAsked: row => root.figureAsked(row.lesson, row.line)
         stage: figureStage
         choices: figureChoices
@@ -97,7 +109,15 @@ Rectangle {
         }
     }
 
-    // ── i tasti: A accetta, R riapre, C modifica il ritaglio
+    // rigenerare: la scheda cambia subito, il lavoro parte a vista ferma
+    function regenerate(row, note) {
+        const r = row
+        root.items = root.items.map(i => i.type === "figure" && i.id === r.id ? Object.assign({}, i, { drawing: true }) : i)
+        deck.next(r, "top")
+        deck.whenStill(() => Workspace.redoFigure(r.id, "ridisegna", note))
+    }
+
+    // ── i tasti, come nelle altre revisioni: A accetta, R riapre, S rigenera (lo fa il disegnatore), C modifica il ritaglio
     Shortcut {
         sequence: "A"
         enabled: root.visible && root.cropping === null && deck.card !== null && !deck.card.drawing
@@ -107,6 +127,11 @@ Rectangle {
         sequence: "R"
         enabled: root.visible && root.cropping === null && deck.card !== null && root.accepted(deck.card) && !deck.card.drawing
         onActivated: { deck.hold(deck.card); root.decide(deck.card, false, false) }
+    }
+    Shortcut {
+        sequence: "S"
+        enabled: root.visible && root.cropping === null && deck.card !== null && root.canRedo(deck.card) && !root.accepted(deck.card)
+        onActivated: root.regenerate(deck.card, "")
     }
     Shortcut {
         sequence: "C"
@@ -272,14 +297,12 @@ Rectangle {
             TxChoice {
                 visible: !root.accepted(row)
                 enabled: root.canRedo(row)
-                text: row.drawing ? "Rigenerazione in corso…" : "Rigenera"
+                text: row.drawing ? "Rigenerazione in corso…" : "Rigenera  (S)"
                 tone: Theme.accent
                 onClicked: {
-                    const r = row, note = comment.text
+                    const note = comment.text
                     comment.text = ""
-                    root.items = root.items.map(i => i.type === "figure" && i.id === r.id ? Object.assign({}, i, { drawing: true }) : i)
-                    deck.next(r, "top")
-                    deck.whenStill(() => Workspace.redoFigure(r.id, "ridisegna", note))   // il lavoro parte a vista ferma
+                    root.regenerate(row, note)
                 }
             }
             TxLabel {

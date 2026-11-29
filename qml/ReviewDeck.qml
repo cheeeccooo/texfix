@@ -23,6 +23,7 @@ Rectangle {
     property var badgeOf: row => ({ text: "", color: Theme.idle })
     property var nameOf: row => ""
     property var hintOf: row => ""
+    property var heldOf: row => false                  // un lavoro sta scrivendo la sua lezione: le scelte aspettano
     property var keyOf: row => JSON.stringify([row.type, row.lesson, row.id || row.hash || ((row.kind || "") + ":" + (row.line || 0) + ":" + (row.text || ""))])
     property string goLabel: "Apri alla riga"
     property int choicesWidth: 320
@@ -56,6 +57,46 @@ Rectangle {
     property string focusKey: ""                       // l'elemento evidenziato: i tasti valgono per lui
     readonly property var card: focusKey !== "" ? rowOf[focusKey] || null : null
     function isFocused(row) { return focusKey !== "" && keyOf(row) === focusKey }
+
+    // Le righe nuove con quelle di prima: una uguale resta lo stesso oggetto (la sua scheda non si rifà). `scope`: una
+    // lezione sola (le sue righe al posto di quelle di prima), vuoto: tutte. Se dopo ⌘Z (`reveal`) si evidenzia e si porta in
+    // vista il primo elemento cambiato.
+    function merged(old, fresh, scope, reveal) {
+        let all = fresh
+        if (scope !== "") {
+            const start = old.findIndex(i => i.type === "lesson" && i.lesson === scope)
+            if (start < 0)
+                return null                            // non c'era: va riletto tutto
+            let end = start + 1
+            while (end < old.length && old[end].type !== "lesson")
+                ++end
+            all = old.slice(0, start).concat(fresh, old.slice(end))
+        }
+        const before = {}
+        for (const r of old)
+            before[keyOf(r)] = r
+        let changed = ""
+        const out = all.map(r => {
+            const o = before[keyOf(r)]
+            if (o && JSON.stringify(o) === JSON.stringify(r))
+                return o
+            if (changed === "" && r.type !== "lesson")
+                changed = keyOf(r)
+            return r
+        })
+        if (reveal && changed !== "")
+            Qt.callLater(() => showChange(changed))
+        return out
+    }
+    function showChange(key) {
+        const card = items.find(r => keyOf(r) === key)
+        if (!card)
+            return
+        if (lesson !== card.lesson)
+            open(card.lesson)
+        focusKey = key
+        Qt.callLater(() => reveal(key))
+    }
     function pendingOf(g) { return g.cards.filter(c => isOpen(c)).length }
     onGroupChanged: if (group) lessonTitle = group.row.title || ""
 
@@ -426,13 +467,28 @@ Rectangle {
                                     row: entry.row
                                 }
                             }
-                            Slot {
+                            ColumnLayout {
                                 Layout.fillWidth: !entry.wide
                                 Layout.preferredWidth: entry.wide ? deck.choicesWidth : -1
                                 Layout.maximumWidth: entry.wide ? deck.choicesWidth : Number.POSITIVE_INFINITY
                                 Layout.alignment: Qt.AlignTop
-                                sourceComponent: deck.choices
-                                row: entry.row
+                                spacing: Theme.gap
+                                readonly property bool held: Workspace.jobRunning && deck.heldOf(entry.row)
+                                TxLabel {
+                                    Layout.fillWidth: true
+                                    visible: parent.held
+                                    text: "Il lavoro in corso sta scrivendo questo argomento: le scelte tornano quando ha finito."
+                                    color: Theme.warn
+                                    font.pixelSize: Theme.smallSize
+                                    wrapMode: Text.WordWrap
+                                    elide: Text.ElideNone
+                                }
+                                Slot {
+                                    Layout.fillWidth: true
+                                    enabled: !parent.held
+                                    sourceComponent: deck.choices
+                                    row: entry.row
+                                }
                             }
                         }
                     }

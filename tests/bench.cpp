@@ -3,6 +3,7 @@
 // riferimento in tests/misure.txt ed esce con 1 se uno supera il doppio del riferimento più 5 ms.
 //   build/texfix_bench            misura e confronta
 //   build/texfix_bench --scrivi   misura e riscrive i tempi di riferimento
+//   build/texfix_bench --progetto CARTELLA   scrive lì il progetto finto ed esce (per provare le revisioni con i gesti)
 #include "core/Blocks.h"
 #include "core/Figures.h"
 #include "core/Files.h"
@@ -46,7 +47,8 @@ int main(int argc, char **argv)
     QCoreApplication app(argc, argv);
     QTextStream out(stdout);
     QTemporaryDir dir;
-    const QString root = dir.filePath("prova");
+    const qsizetype asked = app.arguments().indexOf("--progetto");
+    const QString root = asked > 0 && asked + 1 < app.arguments().size() ? app.arguments()[asked + 1] : dir.filePath("prova");
     if (!Project::create(root).isEmpty())
         return 2;
     const Project p(root);
@@ -82,6 +84,10 @@ int main(int argc, char **argv)
     files::write(p.path("salvataggi/figure.json"), QString::fromUtf8(QJsonDocument(QJsonObject{{"figure", figures}}).toJson()));
     QString main = files::read(p.path("main.tex"));
     files::write(p.path("main.tex"), main.replace("\\end{document}", inputs + "\\end{document}"));
+    if (asked > 0) {
+        out << "progetto finto scritto in " << root << "\n";
+        return 0;
+    }
     const QString one = files::read(p.path("src/src7.tex"));
     const QStringList oneLines = one.split('\n');
 
@@ -128,6 +134,22 @@ int main(int argc, char **argv)
         review::choose(p, "src/src7.tex", "src7-d6", 1);
         review::reopen(p, "src/src7.tex", "src7-d6", true);
     });
+    {
+        // una decisione, la parte del programma: la scelta, due passi della cronologia, la riga della sua lezione (conti) e
+        // le sue righe nella revisione (Workspace::decided con refreshLesson e la rilettura di una lezione sola)
+        History history(root);
+        measure("una decisione, dalla scelta alle righe della sua lezione", [&] {
+            history.record("Modifiche a mano");
+            review::choose(p, "src/src7.tex", "src7-d6", 1);
+            history.record("Dubbio deciso");
+            review::doubts(p, "src/src7.tex");
+            review::declared(p, "src/src7.tex");
+            figures::pending(p, "src/src7.tex");
+            layout::toReview(p, "src/src7.tex");
+            review::doubts(p, "src/src7.tex");
+            review::reopen(p, "src/src7.tex", "src7-d6", true);
+        });
+    }
     measure("avvisi di un log di 1200 righe fuori misura", [&] { texlog::parse(log); });
     measure("paragrafo di una riga", [&] { fix::paragraph(oneLines, 200, 200); });
     measure("prosa di una domanda per la resa", [&] { snippets::prose("Vale ω0 o V_CB al 50%? Con $x_1$ e tanto altro testo dopo."); });

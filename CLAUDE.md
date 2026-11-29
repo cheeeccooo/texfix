@@ -256,6 +256,17 @@ dei `.tex` (`figures::authored`): con «Tieni» il codice dell'autore resta, asc
 un disegno più largo della colonna si restringe; con «Ridisegna» il disegnatore lo rifà guardando la resa del codice.
 «Ridisegna» per i `.tex` è provato con il modello.
 
+**Le revisioni, in comune** (passo 3 bis, 29/11/2026). Una decisione non si perde: aprire una revisione salva le schede,
+e un lavoro dice le lezioni che tiene (`Workspace::holdNext` prima di `startJob`, `held`, `refuseHeld`): lì le scelte
+sono spente con il perché. Una decisione rifà solo la sua lezione (`Workspace::refreshLesson`, la riga dell'albero e i
+conti, `lessonsChanged`; `lessonTouched(file)` per le viste e l'editor): l'albero intero si rifà quando niente si muove
+più (`m_treeSoon`; il guardiano dei file non rifà tutto per ciò che Texfix ha appena scritto, `m_selfUntil`). Le viste
+rileggono una lezione sola, una volta, e tengono le righe uguali per chiave (`ReviewDeck.merged`; in Rivedi impaginazione
+anche le schede e la scheda aperta, `currentKey`); dopo ⌘Z (`stepped`) portano in vista ciò che è cambiato. Gli stessi
+tasti nelle quattro: ↑ ↓ l'elemento, ← → l'argomento, Esc l'elenco; A accetta, R riapre, M a mano, S al modello (decide,
+rigenera, all'agente). `texfix_bench --progetto CARTELLA` scrive il progetto finto (30 lezioni con dubbi, aggiunte e
+figure) per provare le revisioni con i gesti; «una decisione, dalla scelta alle righe della sua lezione» è circa 7 ms.
+
 **§3.7 Rivedi dubbi e correzioni.** Hanno la forma di `qml/ReviewDeck.qml` (anche Rivedi figure; non Rivedi impaginazione): all'inizio l'elenco delle lezioni con quanto resta, un clic apre la lezione con tutti i suoi elementi uno sotto l'altro, interi (ciò che è deciso è oscurato), con a destra le scelte colorate. I tasti valgono per l'elemento evidenziato (un clic, ↑ ↓; ← → la lezione prima e dopo, Esc l'elenco): le letture 1-9, A conferma o tiene, L toglie, M correggo io, S decide il modello o sistema, R riapre. Niente si sposta da sé: la lezione si ricorda per nome e resta aperta anche se per un momento non ha più niente; gli elementi si tengono per chiave (un `ListModel` aggiornato con il minimo: uno che c'era non si rifà); quando qualcosa cambia altezza lo scorrimento si corregge sull'ancora (il primo elemento che comincia nello schermo, o quello appena deciso: `hold`), anche in fondo alla lista; la vista scorre da sola solo con i tasti. La pagina della fonte di un dubbio sta in un riquadro di altezza fissa (un clic la mostra intera). Rivedi figure ricarica un'immagine solo se il suo file è cambiato (`Workspace::fileStamp` nell'indirizzo) e intanto tiene quella di prima con la sua altezza. Durante una revisione il pannello in basso non si apre da sé. Compilare una lezione da sola rifà solo i suoi avvisi: quelli delle altre restano (prima le lezioni sparivano e ricomparivano in Rivedi correzioni). Prendono la finestra come Rivedi impaginazione, Rivedi figure con l'anteprima accanto. Scegli, «Correggo io», «Decidi tu», «Fai decidere al modello tutti i dubbi» (anche
 dal menu della lezione), «Ricorda come regola del progetto», riepilogo, «Riapri», «Annulla la modifica», «Riapri
 tutta». Domande, letture e aggiunte si disegnano subito (`TxRendered`, `LatexText`): testo e formule, non

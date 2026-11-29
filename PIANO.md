@@ -159,7 +159,17 @@ Il testo di com'era previsto:
 
 **Prove:** collocazione, numerazione, approfondimento, lezione senza data in mezzo.
 
-## Passo 3 bis — Le revisioni · da fare
+## Passo 3 bis — Le revisioni · fatto (29/11/2026)
+
+Fatto: R2 (ogni lavoro dice le lezioni che tiene; lì le scelte sono spente con il perché, anche nel motore), R4 (dopo ⌘Z
+la revisione porta in vista l'elemento cambiato), R5 (una decisione rifà la sua lezione sola: circa 7 ms nel motore
+contro più di 40, più il processo git, di prima; l'albero intero dopo, a vista ferma), R6-R8 (righe, schede e scheda
+aperta per chiave; le pagine in piccolo con la cache), R9 (gli stessi tasti nelle quattro), R11 (la mossa porta il nome
+del suo blocco). Provato con il progetto finto di `texfix_bench --progetto`: foto di una decisione e del suo ⌘Z, di un
+lavoro che tiene la lezione, di Rivedi impaginazione con mosse vere e di Rivedi figure. Resta per il passo 7 la parte di
+S1 (le righe delle revisioni costruite nel motore, dove si provano).
+
+Il testo di com'era previsto:
 
 Rivedi dubbi, correzioni, figure e impaginazione: le voci (R) del censimento che non sono già nel passo 2.
 - **Funzionamento:** una decisione non si perde mai (né per un editor con modifiche in sospeso, né per un lavoro sulla

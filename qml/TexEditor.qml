@@ -57,6 +57,7 @@ Item {
     // sospeso non si tocca, ma lo si dice: salvando, il testo dell'editor prenderebbe il posto di ciò che è cambiato.
     Connections {
         target: Workspace
+        function onLessonTouched(file) { if (file === page.file) onFilesChanged() }   // una decisione su questo file
         function onFilesChanged() {
             const text = Workspace.read(page.file)
             if (page.modified) {

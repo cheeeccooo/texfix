@@ -36,7 +36,7 @@ class Workspace : public QObject {
     Q_PROPERTY(QVariantList recents READ recents NOTIFY recentsChanged)
     // Le lezioni del documento: file, number, date, title, state (idle | good | warn | bad), detail; rows (name, panel,
     // detail: ciò che c'è da rivedere) e sources (file, name: le sue fonti).| good | warn | bad), detail.
-    Q_PROPERTY(QVariantList lessons READ lessons NOTIFY treeChanged)
+    Q_PROPERTY(QVariantList lessons READ lessons NOTIFY lessonsChanged)
     // Gli altri file del documento: main.tex, texfix.sty e i .tex di src/ che il main non richiama.
     Q_PROPERTY(QVariantList documentFiles READ documentFiles NOTIFY treeChanged)
     // Le fonti da convertire (fonti/coda), i documenti da consultare (docs/), le immagini (imgs/): file, name.
@@ -55,13 +55,13 @@ class Workspace : public QObject {
     Q_PROPERTY(int errorCount READ errorCount NOTIFY issuesChanged)
     Q_PROPERTY(QString pdf READ pdf NOTIFY pdfChanged)
     // Quanto resta da decidere nelle lezioni non fatte: i tasti «Rivedi» ci sono solo se è più di zero.
-    Q_PROPERTY(int openDoubts READ openDoubts NOTIFY treeChanged)
-    Q_PROPERTY(int openDeclared READ openDeclared NOTIFY treeChanged)
-    Q_PROPERTY(int openFigures READ openFigures NOTIFY treeChanged)       // le figure ancora da inserire
-    Q_PROPERTY(int openLayout READ openLayout NOTIFY treeChanged)         // mosse da rivedere e lezioni da impaginare
+    Q_PROPERTY(int openDoubts READ openDoubts NOTIFY lessonsChanged)
+    Q_PROPERTY(int openDeclared READ openDeclared NOTIFY lessonsChanged)
+    Q_PROPERTY(int openFigures READ openFigures NOTIFY lessonsChanged)       // le figure ancora da inserire
+    Q_PROPERTY(int openLayout READ openLayout NOTIFY lessonsChanged)         // mosse da rivedere e lezioni da impaginare
     // Le lezioni non fatte che all'ultima compilazione avevano errori: file, number, errors, detail («1 errore»). Con
     // loro c'è il tasto «Risolvi errori».
-    Q_PROPERTY(QVariantList errorLessons READ errorLessons NOTIFY treeChanged)
+    Q_PROPERTY(QVariantList errorLessons READ errorLessons NOTIFY lessonsChanged)
     // Il lavoro in corso (Converti…): uno alla volta. busy: un lavoro o una compilazione.
     Q_PROPERTY(bool jobRunning READ jobRunning NOTIFY jobChanged)
     Q_PROPERTY(QString jobTitle READ jobTitle NOTIFY jobChanged)
@@ -144,6 +144,7 @@ public:
     void setAgentRunning(bool running);
     void agentTurnDone();
     void refreshTree();
+    void refreshLesson(const QString &file);           // dopo una decisione: solo la sua riga; l'albero intero poco dopo
     // Gli strumenti apri e avvia dell'agente della chat (gli argomenti già controllati da agent::checkAction): apri porta
     // l'utente alla vista (openAsked); un'azione aspetta la fine del turno dell'agente e parte come un lavoro, una alla volta.
     void agentOpen(const QJsonObject &arguments);
@@ -207,7 +208,7 @@ public:
 
     // Rivedi dubbi e Rivedi correzioni. Le righe da mostrare, lezione per lezione: type (lesson | doubt | declared) e i
     // loro dati; con summary anche ciò che è già deciso e le lezioni fatte. Ogni decisione è un passo della cronologia.
-    Q_INVOKABLE QVariantList reviewItems(const QString &section, bool summary) const;
+    Q_INVOKABLE QVariantList reviewItems(const QString &section, bool summary, const QString &only = {}) const;
     Q_INVOKABLE void chooseReading(const QString &lesson, const QString &id, int reading);
     Q_INVOKABLE void reopenDoubt(const QString &lesson, const QString &id, bool revert);
     // «Correggo io»: ricorda com'è la lezione; dopo la modifica a mano la scheda mostra il prima e il dopo, e
@@ -228,10 +229,13 @@ public:
     // (how: ridisegna) o la ritaglia dalla fonte (ritaglia): un lavoro, «Ridisegno le figure», un passo della cronologia.
     // Mentre gira se ne aggiungono altre: si fanno insieme (quante chiamate la velocità dei lavori permette) e ognuna
     // compare nella revisione appena è pronta. drawingFigures: quel lavoro gira (si può aggiungere).
-    Q_INVOKABLE QVariantList figureItems() const;
+    Q_INVOKABLE QVariantList figureItems(const QString &only = {}) const;
     Q_INVOKABLE void redoFigure(const QString &id, const QString &how, const QString &instruction = {});
     Q_PROPERTY(bool drawingFigures READ drawingFigures NOTIFY jobChanged)
     bool drawingFigures() const { return jobRunning() && m_jobTitle == QLatin1String("Ridisegno le figure"); }
+    // Le lezioni che il lavoro in corso tiene (le decisioni lì aspettano); chi avvia un lavoro le dice prima con holdNext
+    // (senza: tutte). refuseHeld lo dice all'utente.
+    Q_INVOKABLE bool held(const QString &lesson) const;
     // Rivedi figure: le figure scritte fuori da Converti (quante, e metterle nel registro); la resa e l'originale di
     // quelle che non li hanno ancora (un lavoro); accettare; tornare al disegno; ritagliare con riquadro e cancellino
     // (frazioni della pagina); la pagina della fonte, se è già resa.
@@ -260,7 +264,7 @@ public:
     Q_INVOKABLE void repaginateLesson(const QString &file);
     // Rifà le pagine in piccolo del «dopo» fatte da un'altra lezione (Rivedi impaginazione lo chiede quando niente lavora).
     Q_INVOKABLE void refreshShots();
-    Q_INVOKABLE QVariantList layoutItems() const;
+    Q_INVOKABLE QVariantList layoutItems(const QString &only = {}) const;
     // redo: se la lezione cambia, le mosse non ancora decise che vengono dopo si ricalcolano (l'ordine conta).
     Q_INVOKABLE void decideMove(const QString &lesson, const QString &block, const QString &state, bool redo = true);
     // Dov'è la mossa di un blocco nella lezione (line) e se la sua riga c'è (present); showsLesson: il PDF mostrato è la
@@ -469,6 +473,9 @@ signals:
     void projectChanged();
     void recentsChanged();
     void treeChanged();
+    void lessonsChanged();                             // le righe delle lezioni e i conti di ciò che resta da rivedere
+    void lessonTouched(const QString &file);           // una decisione ha cambiato questa lezione: le viste la rileggono
+    void stepped();                                    // ⌘Z, ⇧⌘Z, un passo della cronologia: le revisioni mostrano che cosa è cambiato
     void compilingChanged();
     void progressChanged();
     void issuesChanged();
@@ -567,6 +574,9 @@ private:
     std::unique_ptr<tx::JobControl> m_jobControl;
     QThread *m_jobThread = nullptr;
     QString m_jobTitle, m_jobLabel;
+    QStringList m_jobHolds, m_nextHolds{QStringLiteral("*")};       // le lezioni del lavoro in corso, e di quello che parte
+    void holdNext(const QStringList &lessons) { m_nextHolds = lessons; }
+    bool refuseHeld(const QString &lesson);
     double m_jobProgress = 0;
     bool m_agentRunning = false;
     QStringList m_console, m_hiddenMarks;
@@ -578,6 +588,13 @@ private:
     void computeTags();
     QFileSystemWatcher m_watcher;
     QTimer m_refresh;                                  // più cambiamenti vicini, un aggiornamento solo
+    QTimer m_treeSoon;                                 // dopo le decisioni: l'albero intero quando niente si muove più
+    qint64 m_selfUntil = 0;                            // fino a quando ciò che cambia su disco l'ha scritto Texfix stesso
+    struct LessonCounts {
+        int doubts = 0, declared = 0, figures = 0, layout = 0;
+    };
+    QHash<QString, LessonCounts> m_lessonCounts;
+    QVariantMap lessonRow(const tx::Lesson &lesson, const QString &text, const QVariantList &sources, LessonCounts &counts) const;
     bool m_usageAsking = false;                        // la chiamata che legge l'utilizzo è in corso
     QTimer m_usageTick;                                // la barra dell'utilizzo: «di N minuti fa», il ritmo
     QDateTime m_workStarted;                           // da quando si lavora (un lavoro, l'agente): il ritmo dell'utilizzo
