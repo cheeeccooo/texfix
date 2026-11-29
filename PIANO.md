@@ -35,7 +35,10 @@ Gestisci fonti resta. La versione nuova si rifà al passo 6 sui principi nuovi, 
 
 ---
 
-## Passo 0 — Le fonti originali di latexgne · da fare
+## Passo 0 — Le fonti originali di latexgne · fatto (29/11/2026)
+
+Fatto: 11 file in `LabSS/fonti latexgne/`, ognuno verificato con `cmp`. `notes_LabSS (1).pdf` e `(2).pdf` sono identici
+a `notes_LabSS_1/2.pdf`: copiati una volta sola. `DAFD_Notes` e `LezioneDFT` restano fuori (decisione dell'utente).
 
 Una cartella `LabSS/fonti latexgne/` accanto ai progetti, con le copie delle fonti originali. Si copia e basta: i
 progetti non si toccano.
@@ -50,7 +53,7 @@ progetti non si toccano.
 Si controlla ogni copia con `cmp`. Da chiedere all'utente:
 - `notes_LabSS/notes_LabSS (1).pdf` e `(2).pdf` sembrano gli stessi file di `notes_LabSS_1/2.pdf` (stessa dimensione):
   da verificare, non da copiare due volte;
-- `DAFD_Notes_….pdf` e `LezioneDFT_….pdf` stanno nella cartella LabSS ma non nei progetti: vanno fra le fonti?
+- `DAFD_Notes_….pdf` e `LezioneDFT_….pdf` stanno nella cartella LabSS ma non nei progetti: vanno fra le fonti? NO
 
 ## Passo 1 — Censimento · da fare
 
