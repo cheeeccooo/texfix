@@ -22,6 +22,18 @@ struct Concept {
     QString what;                          // una frase: che cosa dice o fa, con le cose precise
     QString where;                         // dove sta: la sezione, o le pagine
     int from = 0, to = 0;                  // le righe del testo (da 1), o le pagine
+    QString date;                          // GG/MM/AAAA: quando il corso l'ha spiegato, se il materiale lo dice
+};
+
+// Un concetto unito (il primo passo, le fonti fra loro): ciò che uno studente studia come una cosa sola, con le sue
+// versioni nelle fonti nuove. Con più fonti lo decide il modello (unite); con una fonte sola ogni concetto è un'unità.
+struct Unit {
+    QString id;                            // «U4»: lo dà Texfix
+    QString name;                          // poche parole
+    QStringList items;                     // gli id dei concetti delle fonti («A.3», «B.1»)
+    QString date;                          // GG/MM/AAAA, o vuota
+    QString note;                          // se le fonti lo spiegano in modi diversi: che cosa le distingue
+    QString proposal;                      // con versioni di fonti diverse: one (una versione sola) | both | skip; vuota altrimenti
 };
 
 // Una lezione del corso o una fonte nuova, con i suoi concetti.
@@ -44,13 +56,19 @@ QString textOf(const Project &project, const QString &source);
 constexpr int PARAGRAPH_LINES = 15;
 QString extract(const QString &text, const QList<std::pair<int, int>> &ranges);
 
-// I concetti di un testo, letto per intero (le righe numerate, per sapere dove sta ogni concetto). Lancia ciò che lancia
-// Model se il modello non risponde.
+// I concetti di un testo, letto per intero (le righe numerate, per sapere dove sta ogni concetto). Con `dates` anche la
+// data in cui è stato spiegato ognuno (`date`: quella che si sa già, per esempio di una lezione di un .tex). Lancia ciò che
+// lancia Model se il modello non risponde.
 Holder fromText(const Project &project, Model &model, const QString &key, const QString &name, const QString &source,
-                const QString &text, bool course);
+                const QString &text, bool course, bool dates = false, const QString &date = {});
 // I concetti di una fonte a pagine (scansioni, PDF): le pagine intere.
 Holder fromPages(const Project &project, Model &model, const QString &key, const QString &name, const QString &source,
-                 const Pages &pages);
+                 const Pages &pages, bool dates = false);
+
+// Il primo passo: i concetti delle fonti nuove fra loro, in concetti uniti. Con una fonte sola niente modello (un'unità per
+// concetto); con più fonti una chiamata con il modello più forte, tenuta finché le fonti e `previous` (le decisioni
+// dell'utente su questo passo) sono gli stessi. Ogni concetto in un'unità sola; vuoto con `failure` se non torna.
+QList<Unit> unite(const Project &project, Model &model, const QList<Holder> &fresh, QString *failure, const QString &previous = {});
 
 // La mappa, come la restituisce il modello e la controlla Texfix:
 // shared [{name, items [id…], note, proposal: one|both|skip, keep: id}], place [{concepts [id…], into: «L3» | «new»,
@@ -61,7 +79,9 @@ Holder fromPages(const Project &project, Model &model, const QString &key, const
 // fonte → il suo nome), oldOf quali concetti del corso vengono dalla versione vecchia (id → il nome). Allora il modello
 // salta ciò che è uguale, propone «update» (la versione nuova vince) per ciò che è cambiato, e dice in gone [{concepts
 // [id del corso…], why}] ciò che la versione nuova non ha più.
-QJsonObject map(Model &model, const QList<Holder> &course, const QList<Holder> &fresh, QString *failure,
+// Il secondo passo: i concetti uniti contro il corso. In «place» anche «deepen» [{unit, of: GG/MM/AAAA}]: le unità che sono
+// un approfondimento della lezione di quel giorno nell'argomento di arrivo.
+QJsonObject map(Model &model, const QList<Holder> &course, const QList<Holder> &fresh, const QList<Unit> &units, QString *failure,
                 const QString &previous = {}, const QStringList &program = {}, const QHash<QString, QString> &oldOf = {},
                 const QHash<QString, QString> &versionOf = {});
 
@@ -74,6 +94,7 @@ QStringList program(const Project &project, Model &model);
 // build/lavori/concetti/ultima-mappa.json.
 struct Survey {
     QList<Holder> course, fresh;
+    QList<Unit> units;                     // il primo passo
     QStringList known;                     // «labss1 · 29 settembre: già nel corso, nella lezione 1 · …»
     QJsonObject map;
     QString failure;                       // ciò che ferma la mappa (il limite, la rete, una lezione del corso)
@@ -82,7 +103,9 @@ struct Survey {
     QJsonObject toJson() const;
 };
 // versions: le fonti nuove che sono la versione nuova di una fonte usata (file in arrivo → l'originale usato).
+// previousUnits e previous: le decisioni e le istruzioni dell'utente sul primo e sul secondo passo («Rivedi piano»): il
+// primo si rifà solo se ce ne sono per lui. dates: «Riconosci le date delle lezioni».
 Survey survey(const Project &project, const QString &quality, const QStringList &files, JobControl *control, const QString &previous = {},
-              const QHash<QString, QString> &versions = {});
+              const QHash<QString, QString> &versions = {}, const QString &previousUnits = {}, bool dates = true);
 
 }

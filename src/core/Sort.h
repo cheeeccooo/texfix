@@ -52,7 +52,9 @@ struct Prepared {
 };
 Prepared prepare(const Project &project, const QJsonObject &planDocument);
 
-// Le decisioni e le istruzioni del piano come le legge il modello che rifà la mappa.
+// Le decisioni e le istruzioni del piano come le legge il modello: sul primo passo (i concetti uniti: se ce ne sono, il
+// primo passo si rifà) e sul secondo (la mappa, che si rifà sempre).
+QString previousUnits(const QJsonObject &planDocument);
 QString previousPlan(const QJsonObject &planDocument);
 
 // Quanto costerà «Avvia», in dollari, per ciò che il piano farà davvero (le voci con la spunta, le decisioni sui

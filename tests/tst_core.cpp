@@ -1385,19 +1385,26 @@ private slots:
         // il finto modello: due concetti per testo (righe 1-2 e 3-4), e la mappa
         const QJsonObject concepts{{"concepts", QJsonArray{QJsonObject{{"title", "Primo"}, {"what", "il primo"}, {"where", "s"}, {"from", 1}, {"to", 2}},
                                                           QJsonObject{{"title", "Secondo"}, {"what", "il secondo"}, {"where", "s"}, {"from", 3}, {"to", 4}}}}};
-        const QJsonObject map{{"shared", QJsonArray{QJsonObject{{"name", "Il primo"}, {"items", QJsonArray{"L1.1", "A.1"}}, {"note", "uguale"},
+        // il primo passo: un concetto unito per concetto (le date: Serie è del 5 ottobre; il resto dalle lezioni di B.tex)
+        auto unit = [](const QString &id, const QString &date) { return QJsonObject{{"name", id}, {"items", QJsonArray{id}}, {"date", date}}; };
+        const QJsonObject united{{"units", QJsonArray{unit("A.1", ""), unit("A.2", "05/10/2026"), unit("B.1", "05/10/2026"), unit("B.2", ""),
+                                                     unit("C.1", ""), unit("C.2", "")}}};
+        // il secondo: U1 = A.1, U2 = A.2, U3 = B.1, U4 = B.2, U5 = C.1, U6 = C.2
+        const QJsonObject map{{"shared", QJsonArray{QJsonObject{{"name", "Il primo"}, {"items", QJsonArray{"L1.1", "U1"}}, {"note", "uguale"},
                                                                 {"proposal", "one"}, {"keep", "L1.1"}}}},
-                              {"place", QJsonArray{QJsonObject{{"concepts", QJsonArray{"A.2", "B.1"}}, {"into", "new"}, {"title", "Serie"}, {"date", "05/10/2026"}, {"why", "nuovo"}},
-                                                   QJsonObject{{"concepts", QJsonArray{"B.2", "C.1"}}, {"into", "L1"}, {"why", "completa"}},
-                                                   QJsonObject{{"concepts", QJsonArray{"C.2", "A.1"}}, {"into", "new"}, {"title", "Derivate"}, {"date", ""}, {"after", "L1"}, {"why", "altro"}}}},
+                              {"place", QJsonArray{QJsonObject{{"concepts", QJsonArray{"U2", "U3"}}, {"into", "new"}, {"title", "Serie"}, {"why", "nuovo"}},
+                                                   QJsonObject{{"concepts", QJsonArray{"U4", "U5"}}, {"into", "L1"}, {"why", "completa"}},
+                                                   QJsonObject{{"concepts", QJsonArray{"U6", "U1"}}, {"into", "new"}, {"title", "Derivate"}, {"after", "L1"}, {"why", "altro"}}}},
                               {"skip", QJsonArray()}};
         auto answer = [](const QJsonObject &o) {
             return QJsonDocument(QJsonObject{{"type", "result"}, {"result", QString::fromUtf8(QJsonDocument(o).toJson())}, {"total_cost_usd", 0.01}}).toJson(QJsonDocument::Compact) + '\n';
         };
         files::writeBytes(dir.filePath("concetti.json"), answer(concepts));
         files::writeBytes(dir.filePath("mappa.json"), answer(map));
+        files::writeBytes(dir.filePath("uniti.json"), answer(united));
         files::write(dir.filePath("claude"), QString("#!/bin/sh\ncat >> '%1/richieste'\nfor a; do case \"$a\" in *'List its CONCEPTS'*) cat '%1/concetti.json'; exit 0;; "
-                                                     "*'You compare the concepts'*) cat '%1/mappa.json'; exit 0;; esac; done\nexit 1\n").arg(dir.path()));
+                                                     "*'You gather the concepts'*) cat '%1/uniti.json'; exit 0;; "
+                                                     "*'You place the new material'*) cat '%1/mappa.json'; exit 0;; esac; done\nexit 1\n").arg(dir.path()));
         QFile(dir.filePath("claude")).setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
         qputenv("TEXFIX_CLAUDE", dir.filePath("claude").toUtf8());
 
@@ -1412,6 +1419,9 @@ private slots:
         QCOMPARE(shared.value("valore").toString(), "one");
         QCOMPARE(shared.value("ospite").toString(), "L1.1");
         QCOMPARE(plan.value("destinazioni").toArray().size(), 3);
+        QCOMPARE(plan.value("uniti").toArray().size(), 6);                                // il primo passo
+        QCOMPARE(plan.value("uniti").toArray()[3].toObject().value("date").toString(), "05/10/2026");   // B.2: la data della sua lezione
+        QVERIFY(plan.value("concetti").toObject().contains("U2"));                       // i concetti uniti, per nome
         QVERIFY(plan.value("concetti").toObject().contains("L1.1"));                     // del corso, solo quelli nominati
         QVERIFY(!plan.value("concetti").toObject().contains("L1.2"));
         QVERIFY(files::read(dir.filePath("richieste")).contains("MATERIAL «B · 6 ottobre»"));
@@ -1442,6 +1452,7 @@ private slots:
         QCOMPARE(prepared.wanted.value("fonti/coda/insieme · Serie.tex").number, 2);
         QCOMPARE(prepared.wanted.value("fonti/coda/insieme · Serie.tex").date, "05/10/2026");
         QCOMPARE(prepared.wanted.value("fonti/coda/B · Derivate.tex").number, 3);
+        QCOMPARE(prepared.wanted.value("fonti/coda/B · Derivate.tex").date, "06/10/2026");
         QCOMPARE(prepared.wanted.value("fonti/coda/B · Derivate.tex").after, "src/src1.tex");       // senza data: dopo la lezione 1
         QVERIFY(prepared.order.isEmpty());                                                            // per data non si riordina
         const QString serie = files::read(p.path("fonti/coda/insieme · Serie.tex"));
@@ -1450,16 +1461,20 @@ private slots:
                  qPrintable(serie));
         QVERIFY(serie.contains("% da B · 5 ottobre\n"));
         QVERIFY(!serie.contains("a1"));                                                   // A.1 va nella lezione 1
-        QCOMPARE(prepared.tasks.size(), 1);                                               // le due aggiunte alla lezione 1: un compito solo
+        QCOMPARE(prepared.tasks.size(), 1);                                               // le aggiunte alla lezione 1: un compito solo
         QCOMPARE(prepared.tasks[0].lesson, "src/src1.tex");
         QCOMPARE(prepared.tasks[0].title, "Aggiunte alla lezione 1");
-        QVERIFY(prepared.tasks[0].message.startsWith("Integra in `src/src1.tex` queste fonti nuove: fonti/coda/insieme · Secondo.tex, "));
-        QVERIFY(prepared.tasks[0].message.contains("Sono questi concetti, in quest'ordine: «Secondo»; «Primo»."));
+        // del 5 e del 6 ottobre: due lezioni, un pezzo ciascuna, e l'agente sa dove va ognuno
+        QVERIFY2(prepared.tasks[0].message.startsWith("Integra in `src/src1.tex` queste fonti nuove: fonti/coda/B · Secondo.tex, fonti/coda/B · Primo.tex, "),
+                 qPrintable(prepared.tasks[0].message));
+        QVERIFY(prepared.tasks[0].message.contains("Sono questi concetti, in quest'ordine: «Secondo»."));
+        QVERIFY(prepared.tasks[0].message.contains("Della lezione del 05/10/2026: «Secondo». Nel pezzo `\\lezione{…}{05/10/2026}`"));
+        QVERIFY(prepared.tasks[0].message.contains("Della lezione del 06/10/2026: «Primo»."));
         QVERIFY2(prepared.tasks[0].message.contains("ciò che non è fra questi concetti va in «Serie», «Derivate», e qui non si scrive"),
                  qPrintable(prepared.tasks[0].message));
         QVERIFY(prepared.tasks[0].message.contains("Sono concetti che la lezione ha già: «Il primo» c'è già (Primo): porta solo ciò che aggiunge, uguale."));
         QVERIFY(!prepared.tasks[0].message.contains("consegna_piano"));                    // il piano l'ha già approvato l'utente
-        QCOMPARE(prepared.tasks[0].sources.size(), 2);
+        QCOMPARE(prepared.tasks[0].sources.size(), 3);
         QVERIFY(QFileInfo::exists(p.path("fonti/usate/A.md")) && QFileInfo::exists(p.path("fonti/usate/B.tex")));
         QVERIFY(!QFileInfo::exists(p.path("fonti/coda/A.md")));
         // ogni pezzo ricorda i suoi genitori, con i concetti presi da ognuno: Serie mette insieme A e B
@@ -1475,11 +1490,11 @@ private slots:
         QCOMPARE(serieIt->parents[0].concepts, QStringList{"Secondo"});
         QCOMPARE(serieIt->parents[1].file, "fonti/usate/B.tex");
         QCOMPARE(family.originals[0].children.size(), 2);                                 // A: Serie, e la versione sola per la lezione 1
-        QCOMPARE(family.originals[1].children.size(), 3);                                 // B: Serie, le aggiunte alla lezione 1, Derivate
-        const auto added = std::find_if(family.children.begin(), family.children.end(), [](const sources::Child &c) { return c.name == "insieme · Secondo.tex"; });
+        QCOMPARE(family.originals[1].children.size(), 4);                                 // B: Serie, le due aggiunte alla lezione 1, Derivate
+        const auto added = std::find_if(family.children.begin(), family.children.end(), [](const sources::Child &c) { return c.name == "B · Secondo.tex"; });
         QVERIFY(added != family.children.end());
-        QCOMPARE(added->parents.size(), 1);                                                // le due lezioni di B.tex: un genitore solo
-        QCOMPARE(added->parents[0].concepts, (QStringList{"Secondo", "Primo"}));
+        QCOMPARE(added->parents.size(), 1);
+        QCOMPARE(added->parents[0].concepts, QStringList{"Secondo"});
 
         // un'istruzione rifà la mappa: il modello riceve le decisioni e le istruzioni, i concetti si leggono una volta
         QDir(p.path("fonti/usate")).removeRecursively();
@@ -1507,6 +1522,95 @@ private slots:
         kept["salta"] = QJsonArray{QJsonObject{{"concepts", QJsonArray{"B.9"}}, {"why", "doppio"}, {"tieni", QJsonArray{"B.9"}}}};
         QVERIFY(plans::hasInstructions(kept));
         QVERIFY(sort::previousPlan(kept).contains("skipped «Un esercizio» (B.9): USER: do not skip it"));
+    }
+
+    // I due passi: le fonti fra loro (concetti uniti, con la data e, fra fonti diverse, la proposta), poi i concetti uniti
+    // contro il corso (dove va ognuno, l'approfondimento di una lezione). «Avvia»: una versione sola fra fonti diverse la
+    // fonde l'agente; un approfondimento va in fondo alla lezione del suo giorno; un concetto unito saltato non va da
+    // nessuna parte. Un'istruzione sul primo passo lo rifà; una sul secondo rifà solo la mappa.
+    void sortTwoSteps()
+    {
+        QTemporaryDir dir;
+        const QString root = dir.filePath("prova");
+        QCOMPARE(Project::create(root), QString());
+        const Project p(root);
+        files::write(p.path("fonti/coda/A.md"), "Il limite.\n\nLa continuità.\n");
+        files::write(p.path("fonti/coda/B.md"), "Il limite, con un esempio.\n\nUn esercizio.\n");
+        auto answer = [](const QJsonObject &o) {
+            return QJsonDocument(QJsonObject{{"type", "result"}, {"result", QString::fromUtf8(QJsonDocument(o).toJson())}, {"total_cost_usd", 0.01}}).toJson(QJsonDocument::Compact) + '\n';
+        };
+        auto idea = [](const QString &title, int line, const QString &date) {
+            return QJsonObject{{"title", title}, {"what", title}, {"where", "s"}, {"from", line}, {"to", line}, {"date", date}};
+        };
+        files::writeBytes(dir.filePath("a.json"), answer(QJsonObject{{"concepts", QJsonArray{idea("Limite", 1, "05/10/2026"), idea("Continuità", 3, "")}}}));
+        files::writeBytes(dir.filePath("b.json"), answer(QJsonObject{{"concepts", QJsonArray{idea("Limite con esempio", 1, ""), idea("Esercizio", 3, "")}}}));
+        files::writeBytes(dir.filePath("uniti.json"), answer(QJsonObject{{"units", QJsonArray{
+            QJsonObject{{"name", "Il limite"}, {"items", QJsonArray{"A.1", "B.1"}}, {"date", ""}, {"note", "B ha anche un esempio"}, {"proposal", "one"}},
+            QJsonObject{{"name", "La continuità"}, {"items", QJsonArray{"A.2"}}},
+            QJsonObject{{"name", "Un esercizio"}, {"items", QJsonArray{"B.2"}}}}}}));
+        files::writeBytes(dir.filePath("mappa.json"), answer(QJsonObject{{"shared", QJsonArray()},
+            {"place", QJsonArray{QJsonObject{{"concepts", QJsonArray{"U1", "U2"}}, {"into", "new"}, {"title", "Limiti"}, {"after", "first"},
+                                             {"deepen", QJsonArray{QJsonObject{{"unit", "U2"}, {"of", "05/10/2026"}}}}, {"why", "nuovo"}}}},
+            {"skip", QJsonArray{QJsonObject{{"concepts", QJsonArray{"U3"}}, {"why", "altro"}}}}}));
+        files::write(dir.filePath("claude"), QString("#!/bin/sh\nin=$(mktemp)\ncat > \"$in\"\ncat \"$in\" >> '%1/richieste'\n"
+                                                     "for a; do case \"$a\" in *'List its CONCEPTS'*) if grep -q 'MATERIAL «A»' \"$in\"; then cat '%1/a.json'; else cat '%1/b.json'; fi; exit 0;; "
+                                                     "*'You gather the concepts'*) echo x >> '%1/uniti'; cat '%1/uniti.json'; exit 0;; "
+                                                     "*'You place the new material'*) cat '%1/mappa.json'; exit 0;; esac; done\nexit 1\n").arg(dir.path()));
+        QFile(dir.filePath("claude")).setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        qputenv("TEXFIX_CLAUDE", dir.filePath("claude").toUtf8());
+        JobControl control;
+        sort::Outcome o = sort::plan(p, Settings(), {"fonti/coda/A.md", "fonti/coda/B.md"}, &control);
+        QCOMPARE(o.failure, QString());
+        const QJsonObject plan = plans::load(p, o.plan);
+        const QJsonArray units = plan.value("uniti").toArray();
+        QCOMPARE(units.size(), 3);
+        QCOMPARE(units[0].toObject().value("date").toString(), "05/10/2026");            // la data più antica delle sue parti
+        QCOMPARE(units[0].toObject().value("valore").toString(), "one");
+        QVERIFY(units[1].toObject().value("proposta").toString().isEmpty());              // una fonte sola: niente da scegliere
+        QVERIFY(files::read(dir.filePath("richieste")).contains("- U1 Il limite [05/10/2026]: Limite Limite con esempio (from A, B)"));
+
+        // «Avvia»: la versione sola la fonde l'agente; la continuità è un approfondimento della lezione del 5 ottobre;
+        // l'esercizio non va da nessuna parte
+        sort::Prepared prepared = sort::prepare(p, plan);
+        QCOMPARE(prepared.failure, QString());
+        QCOMPARE(prepared.tasks.size(), 1);
+        QCOMPARE(prepared.tasks[0].kind, "fondi");
+        QVERIFY2(prepared.tasks[0].message.contains("«Il limite» è in più fonti: una versione sola, con ciò che ognuna aggiunge (B ha anche un esempio)"),
+                 qPrintable(prepared.tasks[0].message));
+        QVERIFY(prepared.tasks[0].message.contains("\\lezione{1}{05/10/2026}"));
+        QCOMPARE(prepared.sources.size(), 1);
+        const Convert::Wanted deep = prepared.wanted.value(prepared.sources.first());
+        QCOMPARE(deep.deepening, "La continuità");
+        QCOMPARE(deep.date, "05/10/2026");
+        QCOMPARE(deep.title, "Limiti");
+        QCOMPARE(prepared.placements.value(prepared.tasks[0].lesson).toObject().value("titolo").toString(), "Limiti");
+        for (const QString &f : QDir(p.path("fonti/coda")).entryList(QDir::Files))
+            QVERIFY2(!files::read(p.path("fonti/coda/" + f)).contains("Un esercizio"), qPrintable(f));
+
+        // un'istruzione sul primo passo lo rifà (non è tenuto); una sul secondo rifà solo la mappa
+        QDir(p.path("fonti/usate")).removeRecursively();
+        for (const QString &f : QDir(p.path("fonti/coda")).entryList(QDir::Files))
+            QFile::remove(p.path("fonti/coda/" + f));
+        files::write(p.path("fonti/coda/A.md"), "Il limite.\n\nLa continuità.\n");
+        files::write(p.path("fonti/coda/B.md"), "Il limite, con un esempio.\n\nUn esercizio.\n");
+        QJsonObject both = plan;
+        QJsonArray changed = both.value("uniti").toArray();
+        QJsonObject u0 = changed[0].toObject();
+        u0["valore"] = "both";
+        changed[0] = u0;
+        both["uniti"] = changed;
+        QVERIFY(plans::hasInstructions(both));
+        QVERIFY(sort::previousUnits(both).contains("unified «Il limite» (A.1, B.1): USER wants to keep all the versions"));
+        const qsizetype before = files::read(dir.filePath("uniti")).count('x');
+        o = sort::plan(p, Settings(), {"fonti/coda/A.md", "fonti/coda/B.md"}, &control, both);
+        QCOMPARE(o.failure, QString());
+        QCOMPARE(files::read(dir.filePath("uniti")).count('x'), before + 1);
+        QVERIFY(files::read(dir.filePath("richieste")).contains("YOUR PREVIOUS UNIFIED CONCEPTS"));
+        QJsonObject noted = plan;
+        noted["commento"] = "più ordine";
+        o = sort::plan(p, Settings(), {"fonti/coda/A.md", "fonti/coda/B.md"}, &control, noted);
+        QCOMPARE(files::read(dir.filePath("uniti")).count('x'), before + 1);              // tenuto
+        qunsetenv("TEXFIX_CLAUDE");
     }
 
     // Riconoscere senza modello: una versione nuova, un doppione, un file che non si legge; e il modello che non
@@ -1580,18 +1684,18 @@ private slots:
         files::writeBytes(dir.filePath("l1.json"), answer(QJsonObject{{"concepts", QJsonArray{idea("Definizione", 4, 4), idea("Limite notevole", 7, 7),
                                                                                              idea("Esempio", 10, 10), idea("Esercizio", 13, 13)}}}));
         files::writeBytes(dir.filePath("nuova.json"), answer(QJsonObject{{"concepts", QJsonArray{idea("Definizione", 1, 1), idea("Limite notevole", 2, 2),
-                                                                                                idea("Continuità", 4, 4)}}}));
+                                                                                                QJsonObject{{"title", "Continuità"}, {"what", "Continuità"}, {"where", "s"}, {"from", 4}, {"to", 4}, {"date", "10/10/2026"}}}}}));
         files::writeBytes(dir.filePath("mappa.json"), answer(QJsonObject{
-            {"shared", QJsonArray{QJsonObject{{"name", "Limite notevole"}, {"items", QJsonArray{"L1.2", "A.2"}}, {"note", "la versione nuova corregge il valore"},
+            {"shared", QJsonArray{QJsonObject{{"name", "Limite notevole"}, {"items", QJsonArray{"L1.2", "U2"}}, {"note", "la versione nuova corregge il valore"},
                                               {"proposal", "update"}, {"keep", "L1.2"}}}},
-            {"place", QJsonArray{QJsonObject{{"concepts", QJsonArray{"A.2"}}, {"into", "L1"}, {"why", "corregge"}},
-                                 QJsonObject{{"concepts", QJsonArray{"A.3"}}, {"into", "new"}, {"title", "Continuità"}, {"date", "10/10/2026"}, {"why", "nuova"}}}},
-            {"skip", QJsonArray{QJsonObject{{"concepts", QJsonArray{"A.1"}}, {"why", "già nel corso, uguale"}}}},
+            {"place", QJsonArray{QJsonObject{{"concepts", QJsonArray{"U2"}}, {"into", "L1"}, {"why", "corregge"}},
+                                 QJsonObject{{"concepts", QJsonArray{"U3"}}, {"into", "new"}, {"title", "Continuità"}, {"why", "nuova"}}}},
+            {"skip", QJsonArray{QJsonObject{{"concepts", QJsonArray{"U1"}}, {"why", "già nel corso, uguale"}}}},
             {"gone", QJsonArray{QJsonObject{{"concepts", QJsonArray{"L1.4"}}, {"why", "la versione nuova non ha più l'esercizio"}}}}}));
         files::write(dir.filePath("claude"), QString("#!/bin/sh\nin=$(mktemp)\ncat > \"$in\"\ncat \"$in\" >> '%1/richieste'\n"
                                                      "for a; do case \"$a\" in *'List its CONCEPTS'*) "
                                                      "if grep -q 'MATERIAL «Argomento 1' \"$in\"; then cat '%1/l1.json'; else cat '%1/nuova.json'; fi; exit 0;; "
-                                                     "*'You compare the concepts'*) cat '%1/mappa.json'; exit 0;; esac; done\nexit 1\n").arg(dir.path()));
+                                                     "*'You place the new material'*) cat '%1/mappa.json'; exit 0;; esac; done\nexit 1\n").arg(dir.path()));
         QFile(dir.filePath("claude")).setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
         qputenv("TEXFIX_CLAUDE", dir.filePath("claude").toUtf8());
         JobControl control;
@@ -1600,7 +1704,7 @@ private slots:
         QCOMPARE(o.failure, QString());
         // la mappa ha saputo che cosa veniva dalla versione vecchia: non l'esempio di un'altra fonte
         const QString asked = files::read(dir.filePath("richieste"));
-        QVERIFY2(asked.contains("SOURCE A: appunti v2 (NEW VERSION of «appunti v2», which the course already used)"), qPrintable(asked));
+        QVERIFY2(asked.contains("- U2 Limite notevole: Limite notevole (from appunti v2) [from the NEW VERSION of «appunti v2», which the course already used]"), qPrintable(asked));
         QVERIFY(asked.contains("- L1.2 Limite notevole: Limite notevole [old version of «appunti v2»]"));
         QVERIFY(asked.contains("- L1.4 Esercizio: Esercizio [old version of «appunti v2»]"));
         QVERIFY(asked.contains("- L1.3 Esempio: Esempio\\n- L1.4"));                         // nella richiesta, in JSON
@@ -1669,10 +1773,10 @@ private slots:
         files::writeBytes(dir.filePath("concetti.json"), answer(QJsonObject{{"concepts", QJsonArray{QJsonObject{{"title", "Primo"}, {"what", "il primo"}, {"where", "s"}, {"from", 1}, {"to", 2}}}}}));
         files::writeBytes(dir.filePath("vuoto.json"), answer(QJsonObject{{"concepts", QJsonArray()}}));
         files::writeBytes(dir.filePath("mappa.json"), answer(QJsonObject{{"shared", QJsonArray()}, {"skip", QJsonArray()},
-                                                                          {"place", QJsonArray{QJsonObject{{"concepts", QJsonArray{"A.1"}}, {"into", "L1"}, {"why", "completa"}}}}}));
+                                                                          {"place", QJsonArray{QJsonObject{{"concepts", QJsonArray{"U1"}}, {"into", "L1"}, {"why", "completa"}}}}}));
         files::write(dir.filePath("claude"), QString("#!/bin/sh\nin=$(mktemp)\ncat > \"$in\"\nfor a; do case \"$a\" in *'List its CONCEPTS'*) "
                                                      "if grep -q 'MATERIAL «vuoto»' \"$in\"; then cat '%1/vuoto.json'; else cat '%1/concetti.json'; fi; exit 0;; "
-                                                     "*'You compare the concepts'*) cat '%1/mappa.json'; exit 0;; esac; done\nexit 1\n").arg(dir.path()));
+                                                     "*'You place the new material'*) cat '%1/mappa.json'; exit 0;; esac; done\nexit 1\n").arg(dir.path()));
         QFile(dir.filePath("claude")).setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
         qputenv("TEXFIX_CLAUDE", dir.filePath("claude").toUtf8());
         JobControl control;
@@ -1857,9 +1961,12 @@ private slots:
         };
         files::writeBytes(dir.filePath("concetti.json"), answer(QJsonObject{{"concepts", QJsonArray{QJsonObject{{"title", "Primo"}, {"what", "il primo"}, {"where", "s"}, {"from", 1}, {"to", 1}}}}}));
         files::writeBytes(dir.filePath("mappa.json"), answer(QJsonObject{{"shared", QJsonArray()}, {"skip", QJsonArray()},
-                                                                          {"place", QJsonArray{QJsonObject{{"concepts", QJsonArray{"A.1", "B.1"}}, {"into", "L1"}, {"why", "completa"}}}}}));
+                                                                          {"place", QJsonArray{QJsonObject{{"concepts", QJsonArray{"U1", "U2"}}, {"into", "L1"}, {"why", "completa"}}}}}));
+        files::writeBytes(dir.filePath("uniti.json"), answer(QJsonObject{{"units", QJsonArray{QJsonObject{{"name", "Primo"}, {"items", QJsonArray{"A.1"}}},
+                                                                                              QJsonObject{{"name", "Primo di B"}, {"items", QJsonArray{"B.1"}}}}}}));
         files::write(dir.filePath("claude"), QString("#!/bin/sh\nin=$(mktemp)\ncat > \"$in\"\nfor a; do case \"$a\" in *'List its CONCEPTS'*) cat '%1/concetti.json'; exit 0;; "
-                                                     "*'You compare the concepts'*) cp \"$in\" '%1/chiesto.txt'; cat '%1/mappa.json'; exit 0;; esac; done\nexit 1\n").arg(dir.path()));
+                                                     "*'You gather the concepts'*) cat '%1/uniti.json'; exit 0;; "
+                                                     "*'You place the new material'*) cp \"$in\" '%1/chiesto.txt'; cat '%1/mappa.json'; exit 0;; esac; done\nexit 1\n").arg(dir.path()));
         QFile(dir.filePath("claude")).setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
         qputenv("TEXFIX_CLAUDE", dir.filePath("claude").toUtf8());
         JobControl control;

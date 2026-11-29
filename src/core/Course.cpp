@@ -174,6 +174,8 @@ QString place(const Project &project, const QString &lesson, const Where &where,
 
     QStringList main = files::read(project.path(Project::MAIN)).split('\n');
     QString target = where.topic;
+    if (target.isEmpty() && where.title.trimmed().size() > 0)   // un argomento nuovo già nato (un'altra lezione dello stesso piano)
+        target = newTopic(project, where.title);
     if (target.isEmpty()) {                            // un argomento nuovo, con il primo nome libero
         int k = 1;
         while (QFileInfo::exists(project.path(QStringLiteral("src/arg%1.tex").arg(k))))

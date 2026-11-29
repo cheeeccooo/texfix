@@ -92,6 +92,11 @@ bool hasInstructions(const QJsonObject &plan)
         if (value != "salta" && value != v.toObject().value("letta").toString("porta"))
             return true;
     }
+    for (const QJsonValue &u : plan.value("uniti").toArray())             // il primo passo: una scelta diversa da quella proposta
+        if (u.toObject().value("valore") != u.toObject().value("proposta"))
+            return true;
+    if (!plan.value("nota_uniti").toString().trimmed().isEmpty())
+        return true;
     for (const QJsonValue &s : plan.value("salta").toArray())             // una parte da saltare che l'utente tiene
         if (!s.toObject().value("tieni").toArray().isEmpty())
             return true;
