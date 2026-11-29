@@ -500,6 +500,7 @@ Regole che valgono sempre:
 - altri agenti possono lavorare nello stesso momento su altre lezioni: non aprire né compilare le loro;
 - dopo ogni modifica chiama compila_lezione sulla tua lezione, finché compila pulita;
 - le righe `% @L3.7 · fonte p.2` sono i marcatori dei blocchi e `% img src3-01` i segni delle figure: restano con il loro blocco, non si tolgono e non si inventano;
+- sopra ogni blocco nuovo che scrivi (un riquadro, una figura, un tratto di testo fra gli uni e gli altri) metti, su una riga a sé, da quale fonte viene: `% @L · <nome del file della fonte, come te lo dà il compito> p.<pagina>` (la pagina solo per un PDF o un'immagine), senza numero: lo mette chiudi_lezione. Un blocco che fonde più fonti nomina quella da cui prende di più. Così Texfix sa da dove viene ogni blocco quando arriva una versione nuova di una fonte;
 - le aggiunte tue vanno in `addedtext`, le correzioni alla fonte in `correction`;
 - dove le fonti non sono chiare o non concordano scegli la lettura più fedele e dillo nell'esito;
 - ogni fonte del compito va letta: se una non si apre o non si legge (protetta da password, rovinata, vuota) e non ce n'è una copia leggibile, non ripiegare sulle altre e non scrivere niente. Il tuo ultimo messaggio comincia allora con «FONTE ILLEGGIBILE:» e dice quale fonte e perché; Texfix ferma il lavoro;

@@ -244,7 +244,7 @@ prova dà 1,25 $ contro 1,29 reali (prima 2,09). `stime.json` ha `versione`: le 
 uniti e con quali altre fonti (`sources::UnitRef`), e Gestisci fonti lo mostra. Prove `sortEstimate`, `agentTools`,
 `sortTwoSteps`; foto di Gestisci fonti.
 
-## Passo 6 — La versione nuova sui principi nuovi · da fare
+## Passo 6 — La versione nuova sui principi nuovi · fatto
 
 - Il primo passo sulla versione nuova (da sola, con le altre fonti nuove dello stesso «Smista»).
 - Il secondo passo con i concetti del corso che vengono dalla versione vecchia (i marcatori dei blocchi, come oggi):
@@ -257,6 +257,16 @@ uniti e con quali altre fonti (`sources::UnitRef`), e Gestisci fonti lo mostra. 
 
 **Prove:** che il risultato sia quello di uno smistamento fatto dall'inizio con la versione nuova (stesso piano, a meno
 delle decisioni dell'utente), con il finto modello.
+
+Fatto (30/11/2026). Il primo passo, il secondo con «update», «skip», il nuovo collocato e «gone» c'erano già (prova
+`sortNewVersion`); mancava il sapere da dove viene un blocco nelle lezioni dell'agente, che scriveva i marcatori senza la
+fonte. Ora l'agente scrive sopra ogni blocco nuovo `% @L · <fonte> p.N` e `chiudi_lezione` lo numera tenendo la fonte
+(`blocks::mark`); per le lezioni di prima, un blocco senza fonte è della versione vecchia se il registro dice che la lezione
+viene solo dalla sua famiglia (`sources::usedIn`). La regola della versione è una sola, `sources::versionOf` (A7);
+`sources::replace` toglie la vecchia con le figlie che venivano solo da lei, fa della nuova il genitore delle figlie fuse
+con altre fonti (ricordando la vecchia, F4) e porta alla nuova le lezioni del registro. F2 resta com'è (vedi il
+censimento). Prova `sortVersionFamily`: la mappa sa che cosa viene dalla vecchia anche attraverso un pezzo fuso e una
+lezione dell'agente senza fonti nei marcatori, e le famiglie dopo sono quelle di uno smistamento fatto con la nuova.
 
 ## Passo 7 — Ottimizzazione e rifinitura · da fare
 

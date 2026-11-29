@@ -164,7 +164,6 @@ Outcome plan(const Project &project, const Settings &settings, const QStringList
     QHash<QString, QString> decidedVersion;            // fonte → ciò che l'utente ha scelto prima: porta, nuovo, salta
     for (const QJsonValue &v : previous.value("versioni").toArray())
         decidedVersion.insert(v.toObject().value("fonte").toString(), v.toObject().value("valore").toString());
-    const QHash<QString, QString> chosenVersions = newlesson::chosenVersions(project);   // «Carica una versione nuova…»
     QHash<QString, QString> replacing;                 // le versioni nuove che prendono il posto della vecchia: file → originale
     for (const QString &rel : files) {
         const QString name = QFileInfo(rel).fileName(), path = project.path(rel), kind = Pages::kindOf(name);
@@ -172,9 +171,7 @@ Outcome plan(const Project &project, const Settings &settings, const QStringList
             out.unread.insert(rel, QStringLiteral("il file non c'è più"));
             continue;
         }
-        newlesson::Version version = newlesson::versionOf(project, path);
-        if (const QString used = chosenVersions.value(rel); !used.isEmpty())
-            version = {used, sameBytes(path, project.path(used))};
+        const sources::Version version = sources::versionOf(project, rel);
         if (!version.used.isEmpty() && version.identical) {
             known << QStringLiteral("%1: è già fra le fonti usate, uguale").arg(name);
             continue;
@@ -499,7 +496,7 @@ Prepared prepare(const Project &project, const QJsonObject &plan)
         const QString file = v.toString();
         if (!QFileInfo::exists(project.path(file)))
             continue;
-        const newlesson::Version version = newlesson::versionOf(project, project.path(file));
+        const sources::Version version = sources::versionOf(project, file);
         if (!version.used.isEmpty() && version.identical) {
             QFile::remove(project.path(file));
             out.done << QStringLiteral("tolto %1, già fra le fonti usate").arg(QFileInfo(file).fileName());
@@ -510,7 +507,6 @@ Prepared prepare(const Project &project, const QJsonObject &plan)
     // nuovi (che prendono i loro nomi). Le versioni vecchie non si tengono: «Annulla tutto il lavoro» le rimette
     QSet<QString> skippedFiles;
     QStringList versionNames;
-    const sources::Map family = sources::map(project);
     for (const QJsonValue &v : document.value("versioni").toArray()) {
         const QJsonObject version = v.toObject();
         const QString source = version.value("fonte").toString(), used = version.value("usata").toString();
@@ -521,22 +517,11 @@ Prepared prepare(const Project &project, const QJsonObject &plan)
         if (version.value("valore").toString() != "porta" || version.value("letta").toString("porta") != "porta")
             continue;                                  // smistata come materiale a sé: la vecchia resta
         versionNames << QFileInfo(source).fileName();
-        for (const sources::Original &o : family.originals) {
-            if (o.file != used)
-                continue;
-            QStringList dropped;
-            for (int c : o.children) {
-                const sources::Child &child = family.children[c];
-                if (std::any_of(child.parents.begin(), child.parents.end(), [&](const sources::Parent &p) { return p.file != used; }))
-                    continue;                          // viene anche da altri originali: resta, è ancora la loro
-                if (QFile::remove(project.path(child.file)))
-                    dropped << child.name;
-            }
-            sources::forget(project, dropped);
-            QFile::remove(project.path(o.file));
-            out.done << QStringLiteral("%1 prende il posto della versione di prima%2").arg(QFileInfo(source).fileName(),
-                         dropped.isEmpty() ? QString() : QStringLiteral(" (tolte anche le sue %1 fonti figlie)").arg(dropped.size()));
-        }
+        if (!QFileInfo::exists(project.path(used)))
+            continue;
+        const QStringList dropped = sources::replace(project, used, source);
+        out.done << QStringLiteral("%1 prende il posto della versione di prima%2").arg(QFileInfo(source).fileName(),
+                     dropped.isEmpty() ? QString() : QStringLiteral(" (tolte anche le sue %1 fonti figlie)").arg(dropped.size()));
     }
     // ciò che la versione nuova non ha più: un dubbio nella lezione, sul suo passo («Lo tengo», «Lo tolgo»)
     QHash<QString, QStringList> goneTitles;            // lezione → i concetti che l'agente non deve toccare

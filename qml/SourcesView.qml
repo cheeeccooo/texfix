@@ -132,6 +132,7 @@ Rectangle {
                     Layout.fillWidth: true
                     readonly property bool here: modelData.file !== "" && modelData.file === card.from
                     text: (here ? "Da questa" : card.from !== "" ? "Anche da " + modelData.name : "Da " + modelData.name)
+                          + (modelData.before ? " (al posto di " + modelData.before + ", la versione di prima)" : "")
                           + (modelData.file === "" ? " (non c'è più fra le fonti usate)" : "")
                           + (modelData.pages !== "" ? ", pagine " + modelData.pages : "")
                           + (modelData.concepts.length > 0 && (card.piece.units || []).length === 0 ? ": " + Array.from(modelData.concepts).join("; ") : "")

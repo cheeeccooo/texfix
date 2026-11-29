@@ -30,7 +30,8 @@ struct Units {
 
 QList<Block> parse(const QString &tex, const Units &units);
 QString markerLine(const QString &id, const QString &source);
-// Un marcatore a ogni blocco che non ce l'ha, con il numero dopo l'ultimo della lezione. `source` dice da dove viene
+// Un marcatore a ogni blocco che non ce l'ha, con il numero dopo l'ultimo della lezione; un marcatore senza numero
+// («% @L · fonte p.2», come lo scrive l'agente) prende il suo e tiene la fonte. `source` dice da dove viene
 // il blocco; *next è il prossimo numero (entra ed esce), per marcare più pezzi di fila.
 QString mark(const QString &tex, int lesson, const Units &units, const std::function<QString(const Block &)> &source = {},
              int *next = nullptr);

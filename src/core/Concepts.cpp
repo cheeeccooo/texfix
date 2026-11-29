@@ -581,14 +581,26 @@ Survey survey(const Project &project, const QString &quality, const QStringList 
                     if (texsource::parseSpec(h.source).path == it.key())
                         versionOf.insert(h.key, name);
             }
-            static const QRegularExpression marker(R"(^% @L\d+\.\d+ · (.+?)(?: (?:pp?\.|r\.)\s*[\d-]+)?\s*$)");
+            static const QRegularExpression marker(R"(^\s*% @L\d+\.\d+(?: · (.+?)(?: (?:pp?\.|r\.)\s*[\d-]+)?)?\s*$)");
             for (const Holder &h : std::as_const(out.course)) {
                 const QStringList lines = files::read(project.path(h.source)).split('\n');
+                // un blocco senza la fonte nel marcatore (le lezioni dell'agente di prima): è della versione vecchia se il
+                // registro dice che la lezione viene solo dalla sua famiglia; se viene anche da altre, non si sa
+                QString unnamed;
+                const QStringList recorded = sources::usedIn(project, h.source);
+                for (const QString &name : recorded) {
+                    const QString version = nameOfBare.value(files::bare(name));
+                    if (version.isEmpty() || (!unnamed.isEmpty() && unnamed != version)) {
+                        unnamed.clear();
+                        break;
+                    }
+                    unnamed = version;
+                }
                 QStringList from(lines.size());        // di ogni riga, la versione vecchia da cui viene il suo blocco (vuoto: altro)
                 QString now;
                 for (qsizetype i = 0; i < lines.size(); ++i) {
                     if (const auto m = marker.match(lines[i]); m.hasMatch())
-                        now = nameOfBare.value(files::bare(m.captured(1)));
+                        now = m.captured(1).isEmpty() ? unnamed : nameOfBare.value(files::bare(m.captured(1)));
                     from[i] = now;
                 }
                 for (const Concept &c : h.concepts)

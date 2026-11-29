@@ -2501,7 +2501,7 @@ void Workspace::newVersion(const QString &used, const QString &path)
     const QString target = files::freeName(m_project.path("fonti/coda/" + QFileInfo(used).completeBaseName() + '.' + QFileInfo(path).suffix()));
     if (!QFile::copy(path, target))
         return say(QStringLiteral("Non riesco a copiare il file nel progetto."));
-    newlesson::chooseVersion(m_project, m_project.relative(target), used);   // vale anche con un'altra estensione
+    sources::chooseVersion(m_project, m_project.relative(target), used);   // vale anche con un'altra estensione
     checkpoint(QStringLiteral("Materiale aggiunto"));
     refreshTree();
     say(QStringLiteral("%1 è in arrivo: «Smista» la confronta con la versione di prima e fa il piano.").arg(QFileInfo(target).fileName()));
@@ -2531,7 +2531,7 @@ QVariantMap Workspace::sourceMap() const
     for (const sources::Child &c : map.children) {
         QVariantList parents;
         for (const sources::Parent &p : c.parents)
-            parents << QVariantMap{{"name", p.name}, {"file", p.file}, {"pages", p.pages}, {"concepts", p.concepts}};
+            parents << QVariantMap{{"name", p.name}, {"file", p.file}, {"pages", p.pages}, {"concepts", p.concepts}, {"before", p.before}};
         QVariantList units;
         for (const sources::UnitRef &u : c.units)
             units << QVariantMap{{"name", u.name}, {"also", u.also}};

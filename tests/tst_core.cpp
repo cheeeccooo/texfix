@@ -327,6 +327,10 @@ private slots:
         QVERIFY(marked.contains("% @L3.7 · vecchio.pdf p.9\nAncora testo."));
         QVERIFY(marked.contains("% @L3.10 · a.pdf p.2\n\\begin{center}"));
         QCOMPARE(blocks::mark(marked, 3, units), marked);                              // già tutti marcati: non cambia
+        // un marcatore senza numero (lo scrive l'agente sopra un blocco nuovo): prende il numero dopo l'ultimo, la fonte resta
+        const QString agent = marked + "\n  % @L · notes · Serie.pdf p.2\n\\begin{definition}[Nuova]\n    y\n\\end{definition}\n";
+        QCOMPARE(blocks::parse(agent, units).last().source, "notes · Serie.pdf p.2");
+        QVERIFY2(blocks::mark(agent, 3, units).contains("\n  % @L3.12 · notes · Serie.pdf p.2\n\\begin{definition}[Nuova]"), qPrintable(blocks::mark(agent, 3, units)));
     }
 
     // Converti con un finto modello: la lezione scritta, il documento, la fonte fra quelle usate, i dubbi, il costo;
@@ -629,18 +633,20 @@ private slots:
         files::write(p.path("fonti/usate/notes_LabSS_1.pdf"), "vecchia");
         files::write(dir.filePath("notes_LabSS (1).pdf"), "vecchia");
         QCOMPARE(files::bare("notes_LabSS (1).pdf"), files::bare("notes_LabSS_1.pdf"));
-        newlesson::Version v = newlesson::versionOf(p, dir.filePath("notes_LabSS (1).pdf"));
+        sources::Version v = sources::versionOf(p, dir.filePath("notes_LabSS (1).pdf"));
         QCOMPARE(v.used, "fonti/usate/notes_LabSS_1.pdf");
         QVERIFY(v.identical);
         files::write(dir.filePath("notes_LabSS (1).pdf"), "nuova");
-        v = newlesson::versionOf(p, dir.filePath("notes_LabSS (1).pdf"));
+        v = sources::versionOf(p, dir.filePath("notes_LabSS (1).pdf"));
         QVERIFY(!v.identical);
-        QVERIFY(newlesson::versionOf(p, dir.filePath("altro.pdf")).used.isEmpty());
+        QVERIFY(sources::versionOf(p, dir.filePath("altro.pdf")).used.isEmpty());
         files::write(p.path("fonti/coda/scritto a mano.docx"), "nuova");
-        newlesson::chooseVersion(p, "fonti/coda/scritto a mano.docx", v.used);
-        QCOMPARE(newlesson::chosenVersions(p).value("fonti/coda/scritto a mano.docx"), v.used);
+        sources::chooseVersion(p, "fonti/coda/scritto a mano.docx", v.used);
+        QCOMPARE(sources::chosenVersions(p).value("fonti/coda/scritto a mano.docx"), v.used);
+        QCOMPARE(sources::versionOf(p, "fonti/coda/scritto a mano.docx").used, v.used);   // la scelta vale anche con un altro nome
+        QVERIFY(!sources::versionOf(p, "fonti/coda/scritto a mano.docx").identical);
         QFile::remove(p.path("fonti/coda/scritto a mano.docx"));                     // non più in arrivo: la scelta cade
-        QVERIFY(newlesson::chosenVersions(p).isEmpty());
+        QVERIFY(sources::chosenVersions(p).isEmpty());
     }
 
     // Le figure di un .tex di un altro autore con «Tieni»: il codice resta; un disegno più largo della colonna si
@@ -1687,7 +1693,7 @@ private slots:
         sources::remember(p, "fonti/usate/pezzi/appunti · Limiti.md", {sources::Parent{"appunti.md", {}, {}, {}}}, "Limiti");
         files::write(p.path("fonti/usate/altro.pdf"), "altro\n");
         files::write(p.path("fonti/coda/appunti v2.md"), "Definizione di limite.\nIl limite notevole giusto.\n\nContinuità, il 10 ottobre.\n");
-        newlesson::chooseVersion(p, "fonti/coda/appunti v2.md", "fonti/usate/appunti.md");   // un altro nome: vale la scelta
+        sources::chooseVersion(p, "fonti/coda/appunti v2.md", "fonti/usate/appunti.md");   // un altro nome: vale la scelta
 
         auto answer = [](const QJsonObject &o) {
             return QJsonDocument(QJsonObject{{"type", "result"}, {"result", QString::fromUtf8(QJsonDocument(o).toJson())}, {"total_cost_usd", 0.01}}).toJson(QJsonDocument::Compact) + '\n';
@@ -1764,6 +1770,88 @@ private slots:
         const auto fresh = std::find_if(family.originals.begin(), family.originals.end(), [](const sources::Original &x) { return x.name == "appunti v2.md"; });
         QVERIFY(fresh != family.originals.end());
         QCOMPARE(fresh->children.size(), 2);
+    }
+
+    // Una versione nuova sui principi del passo 6: la mappa sa che cosa viene dalla vecchia anche attraverso un pezzo fuso
+    // con un'altra fonte e nelle lezioni dell'agente senza la fonte nei marcatori (dal registro); la vecchia si toglie con
+    // le figlie che venivano solo da lei, il pezzo fuso resta e si riunisce con la nuova, e le lezioni seguono: le famiglie
+    // sono quelle di uno smistamento fatto dall'inizio con la versione nuova.
+    void sortVersionFamily()
+    {
+        QTemporaryDir dir;
+        const QString root = dir.filePath("prova");
+        QCOMPARE(Project::create(root), QString());
+        const Project p(root);
+        QString main = files::read(p.path("main.tex"));
+        files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/arg1.tex}\n\\clearpage\n\\input{src/arg2.tex}\n\\clearpage\n\\end{document}"));
+        files::write(p.path("src/arg1.tex"), "\\section{Limiti}\n\\lezione{1}{01/10/2026}\n"
+                                             "% @L1.1 · appunti · Limiti.tex r. 1-2\nDefinizione.\n\n"
+                                             "% @L1.2 · insieme · Serie.tex\nSerie.\n\n"
+                                             "% @L1.3 · altro.pdf p. 1\nAltro.\n");
+        files::write(p.path("src/arg2.tex"), "\\section{Funzioni}\n\\lezione{2}{02/10/2026}\n% @L2.1\nFunzione.\n");   // dell'agente di prima
+        for (const char *f : {"fonti/usate/appunti.md", "fonti/usate/note.pdf", "fonti/usate/altro.pdf"})
+            files::write(p.path(f), QString(f) + "\n");
+        files::write(p.path("fonti/usate/pezzi/appunti · Limiti.tex"), "a\n");
+        sources::remember(p, "fonti/usate/pezzi/appunti · Limiti.tex", {sources::Parent{"appunti.md", {}, {}, {"Definizione"}}}, "Limiti");
+        files::write(p.path("fonti/usate/pezzi/insieme · Serie.tex"), "s\n");
+        sources::remember(p, "fonti/usate/pezzi/insieme · Serie.tex", {sources::Parent{"appunti.md", {}, {}, {"Serie"}}, sources::Parent{"note.pdf", {}, "2", {"Serie"}}}, "Limiti");
+        files::write(p.path("fonti/usate/pezzi/appunti · Funzioni.tex"), "f\n");
+        sources::remember(p, "fonti/usate/pezzi/appunti · Funzioni.tex", {sources::Parent{"appunti.md", {}, {}, {"Funzione"}}}, "Funzioni");
+        sources::usedBy(p, {"appunti · Funzioni.tex"}, "src/arg2.tex");
+        files::write(p.path("fonti/coda/appunti nuovi.md"), "Definizione.\nSerie.\nFunzione.\n");
+        sources::chooseVersion(p, "fonti/coda/appunti nuovi.md", "fonti/usate/appunti.md");   // «Carica una versione nuova…»
+        QCOMPARE(sources::versionOf(p, "fonti/coda/appunti nuovi.md").used, "fonti/usate/appunti.md");
+
+        auto answer = [](const QJsonObject &o) {
+            return QJsonDocument(QJsonObject{{"type", "result"}, {"result", QString::fromUtf8(QJsonDocument(o).toJson())}, {"total_cost_usd", 0.01}}).toJson(QJsonDocument::Compact) + '\n';
+        };
+        auto idea = [](const QString &title, int line) { return QJsonObject{{"title", title}, {"what", title}, {"where", "s"}, {"from", line}, {"to", line}}; };
+        files::writeBytes(dir.filePath("l1.json"), answer(QJsonObject{{"concepts", QJsonArray{idea("Definizione", 4), idea("Serie", 7), idea("Altro", 10)}}}));
+        files::writeBytes(dir.filePath("l2.json"), answer(QJsonObject{{"concepts", QJsonArray{idea("Funzione", 4)}}}));
+        files::writeBytes(dir.filePath("nuova.json"), answer(QJsonObject{{"concepts", QJsonArray{idea("Definizione", 1), idea("Serie", 2), idea("Funzione", 3)}}}));
+        files::writeBytes(dir.filePath("mappa.json"), answer(QJsonObject{{"skip", QJsonArray{QJsonObject{{"concepts", QJsonArray{"U1", "U2", "U3"}}, {"why", "uguale"}}}}}));
+        files::write(dir.filePath("claude"), QString("#!/bin/sh\nin=$(mktemp)\ncat > \"$in\"\ncat \"$in\" >> '%1/richieste'\n"
+                                                     "for a; do case \"$a\" in *'List its CONCEPTS'*) "
+                                                     "if grep -q 'MATERIAL «Argomento 1' \"$in\"; then cat '%1/l1.json'; elif grep -q 'MATERIAL «Argomento 2' \"$in\"; then cat '%1/l2.json'; "
+                                                     "else cat '%1/nuova.json'; fi; exit 0;; "
+                                                     "*'You place the new material'*) cat '%1/mappa.json'; exit 0;; esac; done\nexit 1\n").arg(dir.path()));
+        QFile(dir.filePath("claude")).setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        qputenv("TEXFIX_CLAUDE", dir.filePath("claude").toUtf8());
+        JobControl control;
+        const sort::Outcome o = sort::plan(p, Settings(), {"fonti/coda/appunti nuovi.md"}, &control);
+        qunsetenv("TEXFIX_CLAUDE");
+        QCOMPARE(o.failure, QString());
+        const QString asked = files::read(dir.filePath("richieste"));
+        QVERIFY2(asked.contains("- L1.1 Definizione: Definizione [old version of «appunti nuovi»]"), qPrintable(asked));
+        QVERIFY(asked.contains("- L1.2 Serie: Serie [old version of «appunti nuovi»]"));                // il pezzo fuso con note.pdf
+        QVERIFY(asked.contains("- L2.1 Funzione: Funzione [old version of «appunti nuovi»]"));          // il marcatore senza fonte, dal registro
+        QVERIFY(asked.contains("- L1.3 Altro: Altro\\n"));                                         // un'altra fonte: no
+
+        const sort::Prepared prepared = sort::prepare(p, plans::load(p, o.plan));
+        QCOMPARE(prepared.failure, QString());
+        QVERIFY(prepared.tasks.isEmpty() && prepared.sources.isEmpty());                         // tutto uguale: niente da scrivere
+        QVERIFY(!QFileInfo::exists(p.path("fonti/usate/appunti.md")));
+        QVERIFY(QFileInfo::exists(p.path("fonti/usate/appunti nuovi.md")));
+        QVERIFY(!QFileInfo::exists(p.path("fonti/usate/pezzi/appunti · Limiti.tex")));            // venivano solo dalla vecchia
+        QVERIFY(!QFileInfo::exists(p.path("fonti/usate/pezzi/appunti · Funzioni.tex")));
+        QVERIFY(QFileInfo::exists(p.path("fonti/usate/pezzi/insieme · Serie.tex")));               // anche da note.pdf: resta
+        // le famiglie, come se la versione nuova ci fosse stata dall'inizio
+        const sources::Map family = sources::map(p);
+        auto original = [&](const QString &name) {
+            return *std::find_if(family.originals.begin(), family.originals.end(), [&](const sources::Original &x) { return x.name == name; });
+        };
+        const sources::Original fresh = original("appunti nuovi.md"), note = original("note.pdf");
+        QCOMPARE(fresh.children.size(), 1);
+        const sources::Child &joined = family.children[fresh.children.first()];
+        QCOMPARE(joined.name, "insieme · Serie.tex");
+        QCOMPARE(note.children, fresh.children);                                                 // figlia di tutti e due
+        const auto part = std::find_if(joined.parents.begin(), joined.parents.end(), [](const sources::Parent &x) { return x.name == "appunti nuovi.md"; });
+        QVERIFY(part != joined.parents.end());
+        QCOMPARE(part->file, "fonti/usate/appunti nuovi.md");
+        QCOMPARE(part->before, "appunti.md");
+        QCOMPARE(fresh.lessons, (QStringList{"src/arg1.tex", "src/arg2.tex"}));                 // il pezzo fuso, e il registro
+        QCOMPARE(note.lessons, QStringList{"src/arg1.tex"});
+        QVERIFY(!sources::usedIn(p, "src/arg2.tex").contains("appunti · Funzioni.tex"));
     }
 
     // Una fonte in cui il modello non trova concetti (un PDF che esce bianco) resta in arrivo con il perché: le altre

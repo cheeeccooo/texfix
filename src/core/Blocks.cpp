@@ -11,7 +11,8 @@ namespace tx::blocks {
 namespace {
 const RE &markerRe()
 {
-    static const RE re(R"(^\s*%\s*@(L\d+\.\d+)\s*(?:·\s*(.*?))?\s*$)");
+    // anche senza numero, «% @L · fonte p.2»: lo scrive l'agente sopra un blocco nuovo, mark lo numera
+    static const RE re(R"(^\s*%\s*@(?:(L\d+\.\d+)|L(?=\s*·))\s*(?:·\s*(.*?))?\s*$)");
     return re;
 }
 
@@ -141,6 +142,11 @@ QString mark(const QString &tex, int lesson, const Units &units, const std::func
     static const RE lead(R"(^\s*)");
     QList<std::pair<int, QString>> inserts;            // dal fondo, così le righe sopra non si spostano
     for (const Block &block : all) {
+        if (block.marker && block.id.isEmpty()) {     // un marcatore senza numero: il numero, la fonte resta
+            const QString indent = lead.match(lines[block.marker - 1]).captured(0);
+            lines[block.marker - 1] = indent + markerLine(QStringLiteral("L%1.%2").arg(lesson).arg(n++), block.source);
+            continue;
+        }
         if (block.marker)
             continue;
         const QString indent = lead.match(lines[block.line - 1]).captured(0);

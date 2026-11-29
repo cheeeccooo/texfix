@@ -94,7 +94,7 @@ Il passo indica dove si fa: **2** pulizia, **3** argomenti con le date, **4** sm
 | A4 | «Di quale lezione è questa fonte»: `sources::map`, `newlesson::namedBy`, le cartelle di Convert e `settle` | Una regola: Sources. | 2 |
 | A5 | Dove va una fonte usata: Convert, `settle`, `sort::prepare` | `sources::archive`, con S2. | 2 |
 | A6 | `in-arrivo.json` e `in-arrivo-versioni.json` | Un file, un oggetto per file in arrivo. | 4 |
-| A7 | Una versione nuova: `versionOf` (per nome) e `chosenVersions` (per scelta), cuciti in `sort::plan` | `sources::versionOf`. | 6 |
+| A7 | Una versione nuova: `versionOf` (per nome) e `chosenVersions` (per scelta), cuciti in `sort::plan` | `sources::versionOf`. Fatto (passo 6): una regola sola, la scelta e poi il nome, anche in `prepare` (che prima guardava solo il nome). | 6 |
 | A8 | La cartella dei dati del programma: `files::dataDir`, `profiles::home`, `styleswitch::libraryHome` (con `setHome` e `setLibraryHome` solo per le prove) | Una sola; le prove usano `TEXFIX_DATI`. | 7 |
 | A9 | La lettura fra graffe bilanciate: `Project::braced`, `Figures::braced`, `Snippets::group`, `drawingSpan::braces`, `definitionOf` | Una funzione «tex». | 7 |
 | A10 | I simboli Unicode → LaTeX: `Formulas::expand` (completa), `snippets::greek`, `ConceptPlan.pretty` (JS) | Una tabella nel motore; il JS resta per i titoli. | 7 |
@@ -142,9 +142,9 @@ Il passo indica dove si fa: **2** pulizia, **3** argomenti con le date, **4** sm
 | # | Dove | Che cosa | Che cosa fare | Passo |
 |---|---|---|---|---|
 | F1 | `Workspace::resume` senza un lavoro di «Avvia» (M1) | Riprende una conversione senza la copia per «Annulla tutto il lavoro» e senza la sua finestra: un secondo modo di lavorare, contro SPEC §3.4. | Si toglie (M1). | 2 |
-| F2 | `sort::prepare` toglie la versione vecchia prima di fare i pezzi | Rivisto: se `prepare` fallisce, `run::execute` rimette il progetto com'era, quindi non si perde niente. Resta solo una questione d'ordine. | Togliere la vecchia dopo. | 6 |
+| F2 | `sort::prepare` toglie la versione vecchia prima di fare i pezzi | Rivisto: se `prepare` fallisce, `run::execute` rimette il progetto com'era, quindi non si perde niente. Resta solo una questione d'ordine. | Tenuto com'è (passo 6): togliendola prima, i pezzi nuovi prendono i nomi delle figlie tolte; se `prepare` fallisce il progetto torna com'era. | 6 |
 | F3 | «Aggiungi materiale a questa lezione…» (`chosenLessons`, `aggiungi_materiale` con `lezione`) | Con le lezioni dentro gli argomenti la parola e la regola non tornano. | «a questo argomento», ed eventualmente a una lezione dentro l'argomento. | 3 |
-| F4 | `sources::map` | Una figlia con più genitori, quando la versione nuova di uno la sostituisce, sembra figlia della nuova. | Si rifà con il «riunisci» del passo 6. | 6 |
+| F4 | `sources::map` | Una figlia con più genitori, quando la versione nuova di uno la sostituisce, sembra figlia della nuova. | Fatto (passo 6): `sources::replace` fa genitore la versione nuova, ricordando la vecchia (`prima`, «al posto di …» in Gestisci fonti), e le lezioni del registro la seguono. | 6 |
 | F5 | `refreshTree` | Rilegge a ogni aggiornamento dubbi, correzioni, mosse, figure e la mappa delle fonti; nessuna misura in `tests/misure.txt` la copre. | Una misura in `texfix_bench`, poi si decide. | 7 |
 | F6 | `files::bare` | Il commento diceva che toglie « (2)», ma non lo fa, ed è giusto: « (2)» è il nome che `freeName` dà a un file **diverso** con lo stesso nome. Sbagliato era il commento. | Corretto il commento (passo 2). | 2 |
 | F7 | `Convert::run` per argomento (**grave per il passo 3**) | La lezione nuova si scrive come file a sé (`src/srcN.tex`), lì si fanno figure, errori, righe e **impaginazione**, e solo alla fine del lavoro si sposta nell'argomento (`place`, che cancella il file). Le mosse restano nel registro sotto un file che non c'è più, e l'argomento va rimpaginato. Un lavoro fermato a metà lascia lezioni-file a sé in un progetto per argomenti. | Collocare subito dopo l'assemblaggio, e fare figure, righe e impaginazione sul file dell'argomento. | 3 |

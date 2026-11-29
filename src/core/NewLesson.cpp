@@ -129,26 +129,6 @@ void chooseLesson(const Project &project, const QStringList &files, const QStrin
     files::write(project.path(CHOSEN), QString::fromUtf8(QJsonDocument(saved).toJson()));
 }
 
-QHash<QString, QString> chosenVersions(const Project &project)
-{
-    QHash<QString, QString> out;
-    const QJsonObject saved = QJsonDocument::fromJson(files::read(project.path(CHOSEN_VERSIONS)).toUtf8()).object();
-    for (auto it = saved.begin(); it != saved.end(); ++it)
-        if (QFileInfo::exists(project.path(it.key())) && QFileInfo::exists(project.path(it.value().toString())))
-            out.insert(it.key(), it.value().toString());
-    return out;
-}
-
-void chooseVersion(const Project &project, const QString &file, const QString &used)
-{
-    QHash<QString, QString> chosen = chosenVersions(project);
-    chosen.insert(file, used);
-    QJsonObject saved;
-    for (auto it = chosen.begin(); it != chosen.end(); ++it)
-        saved.insert(it.key(), it.value());
-    files::write(project.path(CHOSEN_VERSIONS), QString::fromUtf8(QJsonDocument(saved).toJson()));
-}
-
 bool addToMain(const Project &project, const QString &lesson)
 {
     const QStringList inputs = project.inputs();
@@ -366,26 +346,6 @@ QString integrateMessage(const QString &lesson, const QStringList &sources)
         .arg(lesson, sources.join(", "));
 }
 
-
-Version versionOf(const Project &project, const QString &path)
-{
-    Version out;
-    const QFileInfo info(path);
-    if (!info.isFile() || info.absoluteFilePath().startsWith(project.path("fonti/usate/")))
-        return out;
-    const QString bare = files::bare(info.fileName()), suffix = info.suffix().toLower();
-    for (QDirIterator it(project.path("fonti/usate"), QDir::Files); it.hasNext();) {     // gli originali: un pezzo non ha versioni
-        const QString used = it.next();
-        if (files::bare(it.fileName()) != bare || QFileInfo(used).suffix().toLower() != suffix)
-            continue;
-        out.used = project.relative(used);
-        QFile a(path), b(used);
-        out.identical = a.size() == b.size() && a.open(QIODevice::ReadOnly) && b.open(QIODevice::ReadOnly) && a.readAll() == b.readAll();
-        if (out.identical)
-            break;                                     // una identica vince: non si aggiunge due volte
-    }
-    return out;
-}
 
 Lesson namedBy(const Project &project, const QString &file)
 {

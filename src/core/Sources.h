@@ -16,10 +16,11 @@ namespace tx::sources {
 constexpr const char *REGISTRY = "salvataggi/fonti.json";
 
 struct Parent {
-    QString name;                          // il nome del file originale, com'era quando il pezzo è nato
+    QString name;                          // il nome del file originale, com'era quando il pezzo è nato (o la versione che l'ha sostituito)
     QString file;                          // dov'è ora, relativo alla radice; vuoto se non si trova più
     QString pages;                         // le pagine prese («3-5, 8»); vuoto per un testo
     QStringList concepts;                  // i concetti presi da lui
+    QString before;                        // il nome della versione di prima, se una versione nuova l'ha sostituita
 };
 
 struct UnitRef {                           // un concetto unito di cui fa parte un pezzo (smistando in due passi)
@@ -61,6 +62,8 @@ void forget(const Project &project, const QStringList &children);
 // Le fonti (per nome, pezzi o originali) da cui è stata scritta una lezione: lo ricorda il registro, perché l'agente non
 // sempre scrive la fonte nei marcatori. Per map valgono come i marcatori.
 void usedBy(const Project &project, const QStringList &names, const QString &lesson);
+// Le fonti (per nome) da cui il registro dice che è stata scritta una lezione.
+QStringList usedIn(const Project &project, const QString &lesson);
 // Un nome per un pezzo nuovo in `fonti/coda/` che nessuna fonte ha, in arrivo o usata: due pezzi con lo stesso nome in
 // due lezioni sarebbero lo stesso pezzo per il registro (un nome rimasto solo nel registro si riusa: la voce si
 // riscrive). Relativo alla radice.
@@ -72,6 +75,26 @@ QString archive(const Project &project, const QString &file);
 // Dove sta una fonte dato il suo nome (come lo dicono i marcatori, i dubbi, le figure): fra le usate, i pezzi o in
 // arrivo. Relativo alla radice; vuoto se non c'è.
 QString find(const Project &project, const QString &name);
+// Le versioni nuove che l'utente ha caricato con «Carica una versione nuova…» (file in arrivo → l'originale usato che
+// sostituisce), in salvataggi/in-arrivo-versioni.json, finché sono in arrivo: valgono anche con un altro nome o un'altra
+// estensione.
+constexpr const char *CHOSEN_VERSIONS = "salvataggi/in-arrivo-versioni.json";
+QHash<QString, QString> chosenVersions(const Project &project);
+void chooseVersion(const Project &project, const QString &file, const QString &used);
+// Di quale fonte usata un file in arrivo (relativo alla radice) è la versione nuova, e se è identica: la scelta
+// dell'utente, se c'è; se no l'originale usato con lo stesso nome (files::bare: senza maiuscole, spazi e punteggiatura) e la stessa
+// estensione. L'unica regola: la usano lo smistamento e la preparazione. Una versione nuova prende il posto della vecchia,
+// che si toglie con le figlie che venivano solo da lei; quelle che venivano anche da altre restano e passano alla nuova.
+struct Version {
+    QString used;                          // relativo alla radice; vuoto: non è la versione di niente
+    bool identical = false;
+};
+Version versionOf(const Project &project, const QString &file);   // relativo alla radice, o un percorso intero
+// Una versione nuova prende il posto di `used`: le figlie che venivano solo dalla vecchia si tolgono (i loro nomi), quelle
+// con altri genitori restano e il loro genitore diventa la versione nuova, con il nome della vecchia ricordato; le lezioni
+// che il registro diceva scritte dalla vecchia (o dalle figlie tolte) passano alla nuova. I nomi delle figlie tolte.
+QStringList replace(const Project &project, const QString &used, const QString &fresh);
+
 // Le pagine come si dicono: {3, 4, 5, 8} → «3-5, 8».
 QString pageRanges(QList<int> pages);
 

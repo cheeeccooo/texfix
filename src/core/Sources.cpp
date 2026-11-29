@@ -50,6 +50,111 @@ void usedBy(const Project &project, const QStringList &names, const QString &les
     files::write(project.path(REGISTRY), QString::fromUtf8(QJsonDocument(all).toJson()));
 }
 
+QHash<QString, QString> chosenVersions(const Project &project)
+{
+    QHash<QString, QString> out;
+    const QJsonObject saved = QJsonDocument::fromJson(files::read(project.path(CHOSEN_VERSIONS)).toUtf8()).object();
+    for (auto it = saved.begin(); it != saved.end(); ++it)
+        if (QFileInfo::exists(project.path(it.key())) && QFileInfo::exists(project.path(it.value().toString())))
+            out.insert(it.key(), it.value().toString());
+    return out;
+}
+
+void chooseVersion(const Project &project, const QString &file, const QString &used)
+{
+    QHash<QString, QString> chosen = chosenVersions(project);
+    chosen.insert(file, used);
+    QJsonObject saved;
+    for (auto it = chosen.begin(); it != chosen.end(); ++it)
+        saved.insert(it.key(), it.value());
+    files::write(project.path(CHOSEN_VERSIONS), QString::fromUtf8(QJsonDocument(saved).toJson()));
+}
+
+Version versionOf(const Project &project, const QString &file)
+{
+    Version out;
+    const QString path = QFileInfo(file).isAbsolute() ? file : project.path(file);
+    const QFileInfo info(path);
+    if (!info.isFile() || info.absoluteFilePath().startsWith(project.path("fonti/usate/")))
+        return out;
+    if (const QString used = chosenVersions(project).value(project.relative(path)); !used.isEmpty())
+        return Version{used, sameBytes(path, project.path(used))};
+    const QString bare = files::bare(info.fileName()), suffix = info.suffix().toLower();
+    for (QDirIterator it(project.path("fonti/usate"), QDir::Files); it.hasNext();) {     // gli originali: un pezzo non ha versioni
+        const QString used = it.next();
+        if (files::bare(it.fileName()) != bare || QFileInfo(used).suffix().toLower() != suffix)
+            continue;
+        out.used = project.relative(used);
+        out.identical = sameBytes(path, used);
+        if (out.identical)
+            break;                                     // una identica vince: non si aggiunge due volte
+    }
+    return out;
+}
+
+QStringList replace(const Project &project, const QString &used, const QString &fresh)
+{
+    const QString oldName = QFileInfo(used).fileName(), newName = QFileInfo(fresh).fileName();
+    const Map family = map(project);
+    QStringList dropped;
+    QJsonObject all = QJsonDocument::fromJson(files::read(project.path(REGISTRY)).toUtf8()).object();
+    QJsonObject children = all.value("figlie").toObject();
+    for (const Original &o : family.originals) {
+        if (o.file != used)
+            continue;
+        for (int c : o.children) {
+            const Child &child = family.children[c];
+            const bool others = std::any_of(child.parents.begin(), child.parents.end(), [&](const Parent &p) { return p.file != used; });
+            if (!others) {                             // veniva solo dalla vecchia: via
+                if (QFile::remove(project.path(child.file)))
+                    dropped << child.name;
+                children.remove(child.name);
+                continue;
+            }
+            // viene anche da altri originali: resta, e la sua parte della vecchia ora è della nuova (si riunisce con lei)
+            QJsonObject entry = children.value(child.name).toObject();
+            QJsonArray parents = entry.value("genitori").toArray();
+            for (qsizetype i = 0; i < parents.size(); ++i)
+                if (QJsonObject p = parents[i].toObject(); p.value("nome").toString() == oldName) {
+                    p["nome"] = newName;
+                    p["prima"] = oldName;
+                    parents[i] = p;
+                }
+            entry["genitori"] = parents;
+            children.insert(child.name, entry);
+        }
+    }
+    all["figlie"] = children;
+    // le lezioni scritte dalla vecchia (o dalle figlie tolte) ora sono della nuova
+    QJsonObject lessons = all.value("lezioni").toObject();
+    QJsonArray moved = lessons.take(oldName).toArray();
+    for (const QString &name : std::as_const(dropped))
+        for (const QJsonValue &l : lessons.take(name).toArray())
+            if (!moved.contains(l))
+                moved.append(l);
+    if (!moved.isEmpty()) {
+        QJsonArray mine = lessons.value(newName).toArray();
+        for (const QJsonValue &l : std::as_const(moved))
+            if (!mine.contains(l))
+                mine.append(l);
+        lessons.insert(newName, mine);
+    }
+    all["lezioni"] = lessons;
+    files::write(project.path(REGISTRY), QString::fromUtf8(QJsonDocument(all).toJson()));
+    QFile::remove(project.path(used));
+    return dropped;
+}
+
+QStringList usedIn(const Project &project, const QString &lesson)
+{
+    const QJsonObject used = QJsonDocument::fromJson(files::read(project.path(REGISTRY)).toUtf8()).object().value("lezioni").toObject();
+    QStringList out;
+    for (auto it = used.begin(); it != used.end(); ++it)
+        if (it.value().toArray().contains(lesson))
+            out << it.key();
+    return out;
+}
+
 QString pageRanges(QList<int> pages)
 {
     std::sort(pages.begin(), pages.end());
@@ -139,7 +244,7 @@ Map map(const Project &project, const QHash<QString, QString> &texts)
                 QStringList concepts;
                 for (const QJsonValue &t : p.value("concetti").toArray())
                     concepts << t.toString();
-                c.parents << Parent{p.value("nome").toString(), {}, p.value("pagine").toString(), concepts};
+                c.parents << Parent{p.value("nome").toString(), {}, p.value("pagine").toString(), concepts, p.value("prima").toString()};
             }
             for (const QJsonValue &v : entry.value("uniti").toArray()) {
                 QStringList also;
