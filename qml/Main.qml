@@ -192,6 +192,7 @@ ApplicationWindow {
     Connections {
         target: Workspace
         function onPrepareAsked(path) { profileSheet.ask(path) }
+        function onNoticeAsked(text) { notice.text = text; notice.open() }
         function onSettingsAsked() { settingsSheet.open() }
     }
 

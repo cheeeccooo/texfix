@@ -294,7 +294,7 @@ QStringList History::restoreCopy(const QString &root, const QString &dir, const 
             changed << it.key();
         }
     }
-    // le cartelle rimaste vuote (le fonti usate di una lezione tolta) si tolgono
+    // le cartelle rimaste vuote in fonti/usate (tolte le fonti che c'erano) si tolgono
     {
         QStringList dirs;
         for (QDirIterator it(root + "/fonti/usate", QDir::Dirs | QDir::NoDotAndDotDot, QDirIterator::Subdirectories); it.hasNext();)

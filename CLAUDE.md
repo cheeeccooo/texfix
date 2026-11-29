@@ -81,7 +81,7 @@ Due parti, un processo solo.
 
 | `core/Sources` | le fonti originali e le figlie: il registro `salvataggi/fonti.json` (`remember`, lo scrive `sort::prepare` quando nasce un pezzo: i genitori con le pagine o i concetti presi, a che cosa serve, quando; un pezzo `.tex` lo dice anche nella prima riga), `freshName` (un pezzo nuovo non prende il nome di una fonte che c'è, in arrivo o usata), `forget`, `map`: originali, figlie (anche in arrivo; quelle nate prima del registro dal nome «A · posto» e dalle righe `% da`), le lezioni di ognuna (i marcatori, la cartella «lezione N»; un originale anche attraverso le figlie), le versioni sostituite in `precedenti/`. La usano l'albero (`refreshTree`) e Gestisci fonti |
 | `core/TexSource` | le fonti `.tex` di altri autori: le lezioni per data (`\section{Lezione del …}`), le macro dell'autore, il testo per il modello; una lezione si indica con `file.tex@AAAA-MM-GG` (la seconda dello stesso giorno `@AAAA-MM-GG.2`); `shingles` e `contained`: quanto del testo di una lezione sta in un'altra, senza modello |
-| `core/Profiles` | i profili: i predefiniti (Neutro, Scientifico, Umanistico, in `profili/` dentro il programma), la libreria dell'utente (fra i dati del programma, `profili/<nome>.profilo.md`), la copia del progetto (`salvataggi/profilo.md`): cambiata resta del progetto; `saveToLibrary` con un nome unico (anche fra i predefiniti), importa, esporta, togli; un progetto nuovo parte dal Neutro, uno di prima riceve `myprofile` (le regole di prima, `profili/myprofile.profilo.md`) con le sue regole del progetto, e `keepMine` lo mette anche nella libreria |
+| `core/Profiles` | i profili: i predefiniti (Neutro, Scientifico, Umanistico, in `profili/` dentro il programma), la libreria dell'utente (fra i dati del programma, `profili/<nome>.profilo.md`), la copia del progetto (`salvataggi/profilo.md`): cambiata resta del progetto; `saveToLibrary` con un nome unico (anche fra i predefiniti), importa, esporta, togli; un progetto nuovo parte dal Neutro |
 | `core/Provenance` | i tag di provenienza (D5): le fonti con la loro sigla e, per ogni blocco con una fonte nel marcatore, dove cade nel PDF (SyncTeX). Niente nel documento: li disegna la vista del PDF |
 | `app/Chat` | la chat: il CLI `claude` chiuso nel progetto e senza scrivere (`Read,Grep,Glob`, shell no, nessuna impostazione dell'utente), messaggi in streaming, strumenti eseguiti dal motore in un thread; `apri` e `avvia` li esegue la finestra (`Workspace::agentOpen`, `openAsked`; `queueAgentAction`: l'azione parte a fine turno, una alla volta, come un lavoro; secondo il modo parte da sé o chiede con la scheda «Avvia / No»); `Texfix --strumenti <nome>` è il passacarte fra il CLI e il programma, su un canale locale; storico in `salvataggi/chat/` |
 | `app/Workspace` | il progetto aperto per la finestra (singleton QML): lezioni con lo stato, avvisi, PDF, compilazione; il lavoro di «Avvia» per la sua finestra (`run`, `runCall`, da `runEvent`; `vista.json` per la riapertura) |
@@ -92,7 +92,7 @@ Due parti, un processo solo.
 | `qml/style/` | lo stile dei controlli, `TexfixStyle` sopra Basic: suggerimenti (cartellino chiaro con ombra, a capo oltre 360 punti) e menu (foglio arrotondato, largo quanto la voce più lunga), colori da `Theme` |
 | `qml/` | `SourcesView` (Gestisci fonti, scheda «fonti:» a tutta finestra), `ProfileView` (la finestra del profilo, scheda «profilo:» a tutta finestra: le cinque sezioni, le regole in più, ciò che Texfix fa sempre; salva nella libreria, esporta, migliora con l'agente), `ProfileSheet` (il progetto nuovo: organizzazione e programma, profilo, stile), in `Main` la conferma delle proposte dell'agente; `ReviewDeck` (la forma comune delle revisioni: l'elenco delle lezioni, poi la lezione con tutti i suoi elementi; la usano `ReviewView` per dubbi e correzioni e `FiguresView`), `TxRendered` (un pezzo di LaTeX o di prosa disegnato subito con `LatexText`), `TxChoice`; `RunView` (il lavoro di «Avvia»: cantieri, chiamate, dettaglio, esito); `Main` (finestra, menu, scorciatoie), `Welcome`, `ProjectView` (barra, pannelli), `ProjectPanel`, `EditorPane` (schede: `TexEditor`, `PdfPane`, `ImageView`), `BottomPanel`, `StatusBar`; componenti `Tx…` |
 
-## Il progetto su disco (formato nuovo, D1)
+## Il progetto su disco (formato 2)
 
 ```
 main.tex            il documento; le lezioni sono i suoi \input{src/…} dopo \begin{document}
@@ -115,8 +115,10 @@ Ogni progetto ha uno stile. I tre predefiniti, nella libreria di Texfix (`stili/
 `corollary`, `definition`, `example`, `exercise`, `remark`, `proof`, più `siunitx`), `default` (neutro: definizioni, esempi,
 esercizi, osservazioni, `warning`, `passage` per un passo citato) e `prose_default` (umanistico: `concept`, `thesis`,
 `argument` con `\premessa`/`\conclusione`, `objection` con `\replica`, `passage`, `example`, `question` con `\risposta`, `remark`:
-le macro di `psystyles`). Un progetto di prima senza stile riceve `science_default` all'apertura (`Project::complete`,
-`Project::DEFAULT_STYLE`); `styleswitch::apply` con un nome vuoto vale lo stesso.
+le macro di `psystyles`). Un progetto nasce con `science_default` (`Project::DEFAULT_STYLE`) e ha sempre uno stile.
+
+`progetto.json` dice il formato (`Project::FORMAT`, 2). Un progetto di un altro formato, cioè delle versioni di prima, non
+si apre (`Project::incompatible`, decisione del 29/11/2026): niente si converte da sé.
 
 Un dato, una fonte: numero, data e titolo di una lezione si leggono dal suo `.tex` (`\lezione{N}{data}`, il primo
 `\section`); l'elenco delle lezioni da `main.tex`. Nessun file li ripete.

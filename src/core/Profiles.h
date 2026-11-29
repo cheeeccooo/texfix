@@ -30,8 +30,6 @@ QString remove(const QString &name);       // solo quelli dell'utente
 // Un file .profilo.md nella libreria, con il nome che ha dentro (o del file); il nome deve essere libero.
 QString importFile(const QString &path);
 QString exportFile(const Project &project, const QString &path);
-// Il profilo di un progetto di prima (myprofile) va anche nella libreria, se non c'è.
-void keepMine(const Project &project);
 
 void setHome(const QString &dir);          // per le prove: una cartella a parte
 

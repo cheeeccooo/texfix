@@ -11,6 +11,7 @@
 #include "core/Review.h"
 #include "core/TexLog.h"
 #include "core/Rules.h"
+#include "core/StyleSwitch.h"
 
 #include <QDir>
 #include <QHash>
@@ -530,7 +531,7 @@ bool guarded(const QString &root, const QJsonObject &input)
 QString procedureMessage(const Project &project, const QString &kind)
 {
     const Settings settings = Settings::load(project);
-    const QString style = (settings.style.isEmpty() ? QString::fromUtf8(Project::DEFAULT_STYLE) : settings.style);
+    const QString &style = settings.style;
     const QString program = settings.program.isEmpty() ? QString() : QStringLiteral(", il programma del corso (`%1`)").arg(settings.program);
     const QString look = QStringLiteral("Leggi lo stile del progetto (`%1.sty` e la sua descrizione `%1.stile.json`: gli ambienti con il loro ruolo), "
                                         "il profilo che c'è (`%2`), le lezioni in `src/` e le fonti in `fonti/` se ce ne sono%3.")
@@ -584,13 +585,7 @@ int serve(const QString &root)
 {
     const Project project(root);
     const Settings settings = Settings::load(project);
-    Style style = Style::classic();
-    if (!settings.style.isEmpty()) {
-        bool ok = false;
-        const Style described = Style::load(project.path(Style::descriptionFile(settings.style)), &ok);
-        if (ok)
-            style = described;
-    }
+    const Style style = styleswitch::current(project);
     std::string line;
     while (std::getline(std::cin, line)) {
         const QByteArray request = QByteArray::fromStdString(line);

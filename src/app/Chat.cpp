@@ -442,9 +442,7 @@ QVariantList Chat::chats() const
     for (const QString &name : dir.entryList({"*.json"}, QDir::Files, QDir::Name | QDir::Reversed)) {
         const QString id = QFileInfo(name).completeBaseName();
         const QJsonObject chat = QJsonDocument::fromJson(files::read(dir.filePath(name)).toUtf8()).object();
-        QString title = chat.value("titolo").toString();
-        if (title.isEmpty())                           // le chat di prima: la prima cosa detta
-            title = chat.value("messaggi").toArray().first().toObject().value("text").toString().simplified().left(48);
+        const QString title = chat.value("titolo").toString();
         const QDateTime when = QDateTime::fromString(id, "yyyyMMdd-HHmmss");
         out << QVariantMap{{"id", id}, {"title", title.isEmpty() ? QStringLiteral("Chat") : title},
                            {"when", QLocale(QLocale::Italian).toString(when, "d MMM, HH:mm")}, {"current", id == m_id}};

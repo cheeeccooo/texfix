@@ -163,13 +163,4 @@ QString exportFile(const Project &project, const QString &path)
     return files::write(path, p.markdown()) ? QString() : QStringLiteral("Non riesco a scrivere %1.").arg(QFileInfo(path).fileName());
 }
 
-void keepMine(const Project &project)
-{
-    const rules::Profile p = ofProject(project);
-    if (p.name == QLatin1String("myprofile") && !taken(p.name)) {
-        QDir().mkpath(home());
-        files::write(fileOf(p.name), rules::Profile::parse(files::read(":/profili/myprofile.profilo.md")).markdown());
-    }
-}
-
 }

@@ -24,8 +24,6 @@ namespace tx::styleswitch {
 Style current(const Project &project)
 {
     const QString name = Settings::load(project).style;
-    if (name.isEmpty())
-        return Style::classic();
     bool ok = false;
     const Style style = Style::load(project.path(Style::descriptionFile(name)), &ok);
     return ok ? style : Style::classic();
@@ -95,19 +93,15 @@ QString definitionOf(const QString &sty, const QString &macro)
 
 Outcome apply(const Project &project, const QString &given, const QHash<QString, QString> &choices)
 {
-    // «nessuno stile» non c'è più: è lo stile predefinito, che si porta dalla libreria se il progetto non l'ha
-    const QString name = given.isEmpty() ? QString::fromUtf8(Project::DEFAULT_STYLE) : given;
+    const QString &name = given;                       // uno stile della libreria di Texfix si porta nel progetto, se non l'ha
     if (!QFileInfo::exists(project.path(name + ".sty")) && isBundled(name))
         importFromLibrary(project, name);
     Outcome out;
     const Style from = current(project);
-    Style to = Style::classic();
-    if (!name.isEmpty()) {
-        bool ok = false;
-        to = Style::load(project.path(Style::descriptionFile(name)), &ok);
-        if (!ok || !QFileInfo::exists(project.path(name + ".sty")))
-            return {QStringLiteral("Lo stile «%1» non è nel progetto: importalo prima.").arg(name), 0, {}};
-    }
+    bool ok = false;
+    const Style to = Style::load(project.path(Style::descriptionFile(name)), &ok);
+    if (name.isEmpty() || !ok || !QFileInfo::exists(project.path(name + ".sty")))
+        return {QStringLiteral("Lo stile «%1» non è nel progetto: importalo prima.").arg(name), 0, {}};
 
     // ambiente di prima → ambiente del nuovo stile, secondo i ruoli
     QHash<QString, QString> map;
@@ -314,11 +308,7 @@ QString addToLibrary(const QString &styPath)
 }
 
 namespace {
-QString projectStyle(const Project &project)
-{
-    const QString name = Settings::load(project).style;
-    return name.isEmpty() ? QString::fromUtf8(Project::DEFAULT_STYLE) : name;
-}
+QString projectStyle(const Project &project) { return Settings::load(project).style; }
 }
 
 bool modified(const Project &project)
@@ -391,18 +381,15 @@ bool removeFromLibrary(const QString &name)
 
 QList<Orphan> orphans(const Project &project, const QString &given)
 {
-    const QString name = given.isEmpty() ? QString::fromUtf8(Project::DEFAULT_STYLE) : given;
+    const QString &name = given;
     if (!QFileInfo::exists(project.path(Style::descriptionFile(name))) && isBundled(name))
         importFromLibrary(project, name);
     QList<Orphan> out;
     const Style from = current(project);
-    Style to = Style::classic();
-    if (!name.isEmpty()) {
-        bool ok = false;
-        to = Style::load(project.path(Style::descriptionFile(name)), &ok);
-        if (!ok)
-            return out;
-    }
+    bool ok = false;
+    const Style to = Style::load(project.path(Style::descriptionFile(name)), &ok);
+    if (name.isEmpty() || !ok)
+        return out;
     QString all;
     for (const Lesson &lesson : project.lessons())
         all += files::read(project.path(lesson.file));

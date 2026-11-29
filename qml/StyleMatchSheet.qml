@@ -8,7 +8,7 @@ import Texfix
 // Per ognuno si sceglie l'ambiente del nuovo stile che lo sostituisce, o di lasciarlo com'è.
 TxSheet {
     id: root
-    title: styleName === "" ? "Tornare a nessuno stile: che cosa fare di questi ambienti?" : "Passare a «" + styleName + "»: che cosa fare di questi ambienti?"
+    title: "Passare a «" + styleName + "»: che cosa fare di questi ambienti?"
     wantedWidth: 560
     property string styleName
     property var questions: []                         // name, role, options

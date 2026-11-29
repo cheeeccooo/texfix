@@ -429,26 +429,6 @@ QMap<int, QString> pagesOf(const QString &base)
             out.insert(m.captured(1).toInt(), dir.filePath(file));
     return out;
 }
-// Le pagine da mostrare. Quelle fatte prima di «pagine» nel .json erano sempre due, la pagina del blocco e la dopo: di
-// quelle si mostrano le pagine su cui sta il blocco e, se comincia in cima, quella prima.
-QMap<int, QString> shownPages(const QString &base)
-{
-    QMap<int, QString> pages = pagesOf(base);
-    const QJsonObject rects = QJsonDocument::fromJson(files::read(base + ".json").toUtf8()).object();
-    if (pages.isEmpty() || rects.contains("pagine"))
-        return pages;
-    const int start = pages.firstKey();
-    QMap<int, QString> out;
-    for (auto it = pages.cbegin(); it != pages.cend(); ++it)
-        if (!rects.value(QString::number(it.key() - start)).toArray().isEmpty())
-            out.insert(it.key(), it.value());
-    if (out.isEmpty())
-        return pages;
-    const int top = out.firstKey();
-    if (pages.contains(top - 1) && rects.value(QString::number(top - start)).toArray().first().toObject().value("y").toDouble() < 0.2)
-        out.insert(top - 1, pages.value(top - 1));
-    return out;
-}
 // Le pagine in piccolo attorno a un blocco, dal PDF della lezione com'è adesso: solo quelle che servono a capire dove
 // cade. Le pagine su cui sta il blocco; se comincia in cima alla prima colonna di una pagina, anche quella prima (il vuoto
 // che ha lasciato); il «dopo» anche le pagine del «prima», per confrontarle. Al più tre.
@@ -503,7 +483,7 @@ void snap(const Project &project, const Style &style, const QString &file, const
     const QDir dir = QFileInfo(base).dir();
     QDir().mkpath(dir.path());
     if (which == "dopo" && first > 0) {
-        const QMap<int, QString> before = shownPages(shotBase(project, file, blockId, "prima"));
+        const QMap<int, QString> before = pagesOf(shotBase(project, file, blockId, "prima"));
         if (!before.isEmpty()) {
             first = qMin(first, before.firstKey());
             last = qMax(last, before.lastKey());
@@ -528,7 +508,6 @@ void snap(const Project &project, const Style &style, const QString &file, const
         rects[QString::number(p.page - first)] = list;
     }
     rects["testo"] = textHash(files::read(project.path(file)));       // da quale lezione sono fatte
-    rects["pagine"] = 2;                               // solo le pagine che servono (vedi shownPages)
     files::write(base + ".json", QString::fromUtf8(QJsonDocument(rects).toJson()));
 }
 // Le pagine in piccolo del prima e del dopo sono la stessa immagine: la mossa non ha cambiato ciò che si vede.
@@ -536,7 +515,7 @@ bool sameShots(const Project &project, const QString &file, const QString &block
 {
     const QString first = shotBase(project, file, block, "prima"), second = shotBase(project, file, block, "dopo");
     // le pagine che hanno tutti e due (il dopo può averne una in più: la pagina prima di un blocco arrivato in cima)
-    const QMap<int, QString> before = shownPages(first), after = shownPages(second);
+    const QMap<int, QString> before = pagesOf(first), after = pagesOf(second);
     if (std::none_of(before.keyBegin(), before.keyEnd(), [&](int page) { return after.contains(page); }))
         return false;                                  // non le stesse pagine
     for (auto it = before.cbegin(); it != before.cend(); ++it) {
@@ -1424,7 +1403,7 @@ QList<Shot> shots(const Project &project, const QString &file, const QString &bl
 {
     const QString base = shotBase(project, file, block, which);
     const QJsonObject rects = QJsonDocument::fromJson(files::read(base + ".json").toUtf8()).object();
-    const QMap<int, QString> pages = shownPages(base);
+    const QMap<int, QString> pages = pagesOf(base);
     const int start = pagesOf(base).isEmpty() ? 0 : pagesOf(base).firstKey();          // le chiavi dei contorni partono da qui
     QList<Shot> out;
     for (auto it = pages.cbegin(); it != pages.cend(); ++it) {
@@ -1468,8 +1447,7 @@ QStringList oldShots(const Project &project, const QString &file)
         // con la cronologia) si rifà
         const bool owed = m.origin == "fatta" || m.state == "accettata" || m.state == "risolta";
         const QJsonObject made = QJsonDocument::fromJson(files::read(json).toUtf8()).object();
-        // e un «dopo» di quando le pagine erano sempre due: si rifà con quelle che servono
-        if (!QFileInfo::exists(json) ? owed : made.value("testo").toString() != now || !made.contains("pagine"))
+        if (!QFileInfo::exists(json) ? owed : made.value("testo").toString() != now)
             out << m.block;
     }
     return out;

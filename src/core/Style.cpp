@@ -59,9 +59,7 @@ Style Style::load(const QString &path, bool *ok)
     s.name = root.value("nome").toString();
     for (const QJsonValue &v : root.value("ambienti").toArray()) {
         const QJsonObject o = v.toObject();
-        QString role = o.value("ruolo").toString().trimmed();
-        if (role == "formula")                         // le descrizioni di prima: il riquadro dentro un riquadro
-            role = "fulcro";
+        const QString role = o.value("ruolo").toString().trimmed();
         s.environments << Environment{o.value("nome").toString(),          role,
                                       o.value("titolo").toString("opzionale"), o.value("colore").toString(),
                                       o.value("si_spezza").toBool(true),    o.value("nota").toString(), o.value("prefisso").toString(),

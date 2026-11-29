@@ -508,6 +508,7 @@ signals:
     void message(const QString &text);
     void buildFinished();
     void prepareAsked(const QString &path);            // una cartella che non è un progetto: chiedere se prepararla
+    void noticeAsked(const QString &text);             // un avviso che si legge anche senza un progetto aperto
     void settingsAsked();                              // aprire le impostazioni del progetto (da un piano: «Cambia»)
     // l'agente porta l'utente a una vista: target come i nomi delle schede («rivedi:dubbi», «piano:<id>», un file,
     // «profilo:», «impostazioni»), lesson la lezione su cui aprirla, line la riga

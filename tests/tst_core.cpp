@@ -104,8 +104,8 @@ private slots:
     void settings()
     {
         QTemporaryDir dir;
-        const Project p(dir.path());
-        p.complete();
+        QCOMPARE(Project::create(dir.filePath("p")), QString());
+        const Project p(dir.filePath("p"));
         Settings s = Settings::load(p);
         QCOMPARE(s.quality, "bilanciata");                                             // i predefiniti
         QCOMPARE(s.layout, "da_sola");
@@ -116,10 +116,13 @@ private slots:
         QVERIFY(s.save(p));
         const Settings back = Settings::load(p);
         QCOMPARE(back.quality, "massima");
-        QCOMPARE(back.profile.name, "myprofile");                                     // una cartella di prima: le sue regole
+        QCOMPARE(back.profile.name, "Neutro");                                        // un progetto nuovo parte dal Neutro
         QVERIFY(back.isDone("src/src1.tex"));
         QVERIFY(!back.isDone("src/src2.tex"));
-        QVERIFY(Project::isProject(dir.path()));
+        QVERIFY(Project::isProject(p.root()));
+        QVERIFY(Project::incompatible(p.root()).isEmpty());
+        files::write(p.path(Project::STATE), "{\"formato\": 1}\n");                   // un progetto di prima non si apre
+        QVERIFY(Project::incompatible(p.root()).contains("non è più compatibile"));
         QCOMPARE(Settings::choices("scrittura").size(), 2);
     }
 
@@ -130,8 +133,8 @@ private slots:
         QCOMPARE(rules::structural().size(), 6);
         for (const rules::Section &s : rules::structural())
             QVERIFY2(!s.text.isEmpty(), qPrintable(s.id));
-        for (const QString &name : profiles::builtin() + QStringList{"myprofile"}) {
-            const rules::Profile p = name == "myprofile" ? rules::Profile::parse(files::read(":/profili/myprofile.profilo.md")) : profiles::load(name);
+        for (const QString &name : profiles::builtin()) {
+            const rules::Profile p = profiles::load(name);
             QCOMPARE(p.name, name);
             for (const rules::Heading &h : rules::profileSections())
                 QVERIFY2(!p.sections.value(h.id).isEmpty(), qPrintable(name + " " + h.id));
@@ -200,14 +203,13 @@ private slots:
             {"nome": "maxbox", "ruolo": "massima", "prefisso": "mas"},
             {"nome": "thmbox", "ruolo": "teorema"},
             {"nome": "notebox", "ruolo": "osservazione", "prefisso": ""},
-            {"nome": "eqbox", "ruolo": "formula"}]})");
+            {"nome": "eqbox", "ruolo": "fulcro"}]})");
         bool ok = false;
         const Style a = Style::load(dir.filePath("a.stile.json"), &ok);
         QVERIFY(ok);
         QCOMPARE(a.prefixOf(*a.environment("maxbox")), "mas");
         QCOMPARE(a.prefixOf(*a.environment("thmbox")), "thm");                       // senza prefisso: quello del ruolo
         QCOMPARE(a.prefixOf(*a.environment("notebox")), "");                         // detto vuoto: nessuno
-        QCOMPARE(a.environment("eqbox")->role, "fulcro");                            // le descrizioni di prima
         QVERIFY(!a.boxes().contains("eqbox"));
         QCOMPARE(a.prefixes(), (QStringList{"mas", "thm", "fig", "eq"}));
         QVERIFY(a.forPrompt().contains("- Massima: `maxbox`, etichetta `\\label{mas:…}`"));
@@ -237,20 +239,15 @@ private slots:
         QCOMPARE(files::read(p.path("src/a.tex")), "\\begin{thesisbox}[Il cogito]\nPenso.\n\\end{thesisbox}\n\\begin{quotebox}[Cartesio]\nx\n\\end{quotebox}\n");
     }
 
-    // Ogni progetto ha uno stile: uno di prima, senza, riceve all'apertura lo stile predefinito delle materie scientifiche
-    // (il documento classico di allora), e texfix.sty lo carica.
+    // Ogni progetto ha uno stile: nasce con lo stile predefinito delle materie scientifiche (il documento classico), e
+    // texfix.sty lo carica.
     void defaultStyle()
     {
         QTemporaryDir dir;
         const QString root = dir.filePath("prova");
         QCOMPARE(Project::create(root), QString());
         const Project p(root);
-        QCOMPARE(Settings::load(p).style, "science_default");                         // anche uno nuovo, finché non ne sceglie un altro
-        files::write(p.path(Project::STATE), "{\"formato\": 1}\n");                   // com'era un progetto senza stile
-        QFile::remove(p.path("science_default.sty"));
-        QFile::remove(p.path("science_default.stile.json"));
-        QVERIFY(p.complete().contains("science_default.sty"));
-        QCOMPARE(Settings::load(p).style, "science_default");
+        QCOMPARE(Settings::load(p).style, "science_default");                         // finché non ne sceglie un altro
         QVERIFY(files::read(p.path("science_default.sty")).contains("\\newtheorem{theorem}"));
         QVERIFY(files::read(p.path("texfix.sty")).contains("\\RequirePackage{science_default}"));
         QVERIFY(!files::read(p.path("texfix.sty")).contains("newtheorem"));          // texfix.sty ha solo ciò che è di Texfix
@@ -291,7 +288,7 @@ private slots:
 
         // la scelta dell'utente per ciò che non ha corrispondente; poi il ritorno allo stile predefinito
         files::write(p.path("src/a.tex"), "\\begin{definitionbox}d\\end{definitionbox}\n\\begin{theorembox}t\\end{theorembox}\n");
-        o = styleswitch::apply(p, {});
+        o = styleswitch::apply(p, "science_default");
         QCOMPARE(o.unmatched, QStringList());
         QCOMPARE(files::read(p.path("src/a.tex")), "\\begin{definition}d\\end{definition}\n\\begin{theorem}t\\end{theorem}\n");
         QVERIFY(files::read(p.path("texfix.sty")).contains("\\RequirePackage{science_default}"));
@@ -788,12 +785,12 @@ private slots:
         QCOMPARE(styleswitch::apply(p, "mio").error, QString());
         files::write(p.path("src/src1.tex"), "\\section{S}\n\\begin{teorema}\nIn $\\R$ vale $\\norma{x} \\ge 0$.\n\\end{teorema}\n\\begin{nota}\nOcchio.\n\\end{nota}\n");
 
-        // tornare a nessuno stile: «nota» (avvertenza) non ha corrispondente nel classico
-        const QList<styleswitch::Orphan> orphans = styleswitch::orphans(p, {});
+        // tornare allo stile predefinito: «nota» (avvertenza) non ha corrispondente
+        const QList<styleswitch::Orphan> orphans = styleswitch::orphans(p, "science_default");
         QCOMPARE(orphans.size(), 1);
         QCOMPARE(orphans[0].name, "nota");
         QVERIFY(orphans[0].options.contains("remark"));
-        const styleswitch::Outcome o = styleswitch::apply(p, {}, {{"nota", "remark"}});
+        const styleswitch::Outcome o = styleswitch::apply(p, "science_default", {{"nota", "remark"}});
         QCOMPARE(o.error, QString());
         QCOMPARE(o.carried, (QStringList{"\\R", "\\norma"}));
         const QString text = files::read(p.path("src/src1.tex"));
@@ -2541,7 +2538,7 @@ private slots:
             files::write(p.path("main.tex"), main.replace("\\input{src/src1.tex}\n", ""));
             QFile::remove(p.path("src/src1.tex"));
         }
-        QCOMPARE(styleswitch::apply(p, {}).error, QString());
+        QCOMPARE(styleswitch::apply(p, "science_default").error, QString());
         QVERIFY(files::read(p.path("main.tex")).startsWith("\\documentclass[11pt,a4paper]{article}"));
     }
 
@@ -2582,18 +2579,6 @@ private slots:
         QCOMPARE(profiles::importFile(dir.filePath("f.profilo.md")), QString());
         QCOMPARE(profiles::library(), QStringList{"Filosofia"});
 
-        // un progetto di prima: myprofile, con le sue regole del progetto, e myprofile anche nella libreria
-        const Project old(dir.filePath("vecchio"));
-        QVERIFY(QDir().mkpath(old.path("salvataggi")));
-        files::write(old.path(Project::STATE), "{\"formato\": 1, \"regole\": [\"I vettori con la freccia.\"]}\n");
-        old.complete();
-        const rules::Profile migrated = profiles::ofProject(old);
-        QCOMPARE(migrated.name, "myprofile");
-        QCOMPARE(migrated.extra, QStringList{"I vettori con la freccia."});
-        QVERIFY(migrated.sections.value("notazione").contains("Il grassetto è un tipo"));
-        profiles::keepMine(old);
-        QCOMPARE(profiles::library(), (QStringList{"Filosofia", "myprofile"}));
-        QVERIFY(profiles::load("myprofile").extra.isEmpty());                         // nella libreria senza le regole di quel progetto
         profiles::setHome({});
     }
 

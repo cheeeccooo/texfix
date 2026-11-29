@@ -2,7 +2,6 @@
 
 #include "core/Files.h"
 #include "core/Pages.h"
-#include "core/Rules.h"
 #include "core/Tools.h"
 
 #include <QDir>
@@ -133,6 +132,18 @@ QString Project::relative(const QString &absolute) const { return QDir(m_root).r
 
 bool Project::isProject(const QString &dir) { return QFileInfo::exists(dir + '/' + STATE); }
 
+QString Project::incompatible(const QString &dir)
+{
+    if (!isProject(dir))
+        return {};
+    const int format = QJsonDocument::fromJson(files::read(dir + '/' + STATE).toUtf8()).object().value("formato").toInt();
+    if (format == FORMAT)
+        return {};
+    return format > FORMAT ? QStringLiteral("«%1» è stato creato con una versione più nuova di Texfix: aggiorna Texfix per aprirlo.").arg(QFileInfo(dir).fileName())
+                           : QStringLiteral("«%1» è stato creato con una versione di Texfix che non è più compatibile: non lo apro, per non "
+                                            "rovinarlo. Crea un progetto nuovo e aggiungi le sue fonti come materiale.").arg(QFileInfo(dir).fileName());
+}
+
 QList<std::pair<QString, QString>> Project::loose(const QString &dir)
 {
     QList<std::pair<QString, QString>> out;
@@ -182,10 +193,16 @@ QString Project::create(const QString &dir, const QHash<QString, QString> &place
     }
     const Project project(dir);
     QDir().mkpath(project.path("salvataggi"));
-    if (!QFileInfo::exists(project.path(PROFILE))) {
-        QFile::copy(":/profili/neutro.profilo.md", project.path(PROFILE));
-        QFile::setPermissions(project.path(PROFILE), QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther);
-    }
+    const auto copy = [&](const QString &from, const QString &to) {
+        if (!QFileInfo::exists(project.path(to)) && QFile::copy(from, project.path(to)))
+            QFile::setPermissions(project.path(to), QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther);
+    };
+    copy(":/profili/neutro.profilo.md", PROFILE);
+    const QString style = QString::fromUtf8(DEFAULT_STYLE);
+    for (const QString &file : {style + ".sty", style + ".stile.json"})
+        copy(":/stili/" + file, file);
+    if (!isProject(dir))
+        files::write(project.path(STATE), QString::fromUtf8(QJsonDocument(QJsonObject{{"formato", FORMAT}, {"stile", style}}).toJson()));
     project.complete();
     if (!isProject(dir))
         return QStringLiteral("Non riesco a scrivere nella cartella.");
@@ -206,32 +223,7 @@ QStringList Project::complete() const
     ensure(MAIN, QString::fromUtf8(MAIN_TEMPLATE).replace("@TITOLO@", name()));
     if (!QFileInfo::exists(path("latexmkrc")))
         ensure(".latexmkrc", QString::fromUtf8(LATEXMKRC));
-    ensure(STATE, QString::fromUtf8(QJsonDocument(QJsonObject{{"formato", FORMAT}}).toJson()));
-
-    // ogni progetto ha uno stile: uno di prima, senza, prende lo stile predefinito delle materie scientifiche, che è il
-    // documento classico di allora (gli stessi ambienti: le lezioni non cambiano)
-    QJsonObject state = QJsonDocument::fromJson(files::read(path(STATE)).toUtf8()).object();
-    if (state.value("stile").toString().isEmpty()) {
-        const QString style = QString::fromUtf8(Project::DEFAULT_STYLE);
-        bool copied = true;
-        for (const QString &file : {style + ".sty", style + ".stile.json"})
-            if (!QFileInfo::exists(path(file)))
-                copied = QFile::copy(":/stili/" + file, path(file)) && QFile::setPermissions(path(file), QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther) && copied;
-        if (copied) {
-            state.insert("stile", style);
-            if (files::write(path(STATE), QString::fromUtf8(QJsonDocument(state).toJson())))
-                added << style + ".sty";
-        }
-    }
-    // un progetto di prima, senza profilo: le regole con cui è stato scritto (myprofile), con le sue in più
-    if (!QFileInfo::exists(path(PROFILE))) {
-        rules::Profile mine = rules::Profile::parse(files::read(":/profili/myprofile.profilo.md"));
-        for (const QJsonValue &rule : state.value("regole").toArray())
-            if (!rule.toString().trimmed().isEmpty())
-                mine.extra << rule.toString().trimmed();
-        if (files::write(path(PROFILE), mine.markdown()))
-            added << QString::fromUtf8(PROFILE);
-    }
+    const QJsonObject state = QJsonDocument::fromJson(files::read(path(STATE)).toUtf8()).object();
     // texfix.sty è del programma: se non è quello di questa versione e di questo stile, lo riscrive
     QStringList packages;
     for (const QJsonValue &name : state.value("pacchetti").toArray())
@@ -257,7 +249,7 @@ QStringList Project::complete() const
 
 QString Project::packageText(const QString &style, const QStringList &packages, const QStringList &carried, bool byTopic)
 {
-    QString middle = QStringLiteral("\n% Lo stile del progetto\n\\RequirePackage{%1}\n").arg(style.isEmpty() ? QString::fromUtf8(Project::DEFAULT_STYLE) : style);
+    QString middle = QStringLiteral("\n% Lo stile del progetto\n\\RequirePackage{%1}\n").arg(style);
     // le figure: TikZ e pgfplots ci sono sempre, i pacchetti che un disegno chiede si aggiungono
     middle += QStringLiteral("\n% Le figure\n\\RequirePackage{tikz,pgfplots}\n\\usetikzlibrary{arrows.meta,calc,angles,quotes,intersections}\n"
                              "\\pgfplotsset{compat=1.18}\n");

@@ -166,6 +166,8 @@ QString Workspace::openFolder(const QString &path)
         return QStringLiteral("La cartella non c'è più.");
     if (!Project::isProject(info.absoluteFilePath()))
         return QStringLiteral("prepara");
+    if (const QString why = Project::incompatible(info.absoluteFilePath()); !why.isEmpty())
+        return why;
     open(info.absoluteFilePath());
     return {};
 }
@@ -304,7 +306,6 @@ void Workspace::open(const QString &path)
     // un agente rimasto acceso da un Texfix morto (ucciso, in crash) scriverebbe ancora nel progetto: prima di tutto si ferma
     const int strays = worker::stopStrays(m_project);
     m_project.complete();                              // un progetto a cui manca qualcosa si completa da sé
-    profiles::keepMine(m_project);                     // un progetto di prima: le sue regole anche nella libreria
     m_compiler.setProject(m_project);
     m_history = std::make_unique<History>(m_project.root());
     // com'era alla chiusura: se da allora i file sono cambiati, il primo passo lo dice
@@ -453,7 +454,7 @@ QString Workspace::acceptProposal(const QString &kind)
         const QString sty = dir + '/' + name + ".sty", description = dir + '/' + Style::descriptionFile(name);
         if (!QFileInfo::exists(sty))
             return QStringLiteral("La proposta non c'è più.");
-        const bool same = name == (m_settings.style.isEmpty() ? QString::fromUtf8(Project::DEFAULT_STYLE) : m_settings.style);
+        const bool same = name == m_settings.style;
         checkpoint(QStringLiteral("Modifiche a mano"));
         for (const QString &file : {sty, description}) {
             QFile::remove(m_project.path(QFileInfo(file).fileName()));
@@ -621,8 +622,7 @@ void Workspace::refreshTree()
     // il documento e, sotto, lo stile che usa; texfix.sty è del programma e non si mostra
     if (QFileInfo::exists(m_project.path(Project::MAIN)))
         others << QVariantMap{{"file", QString::fromUtf8(Project::MAIN)}, {"name", QString::fromUtf8(Project::MAIN)}};
-    if (const QString style = m_settings.style.isEmpty() ? QString::fromUtf8(Project::DEFAULT_STYLE) : m_settings.style;
-        QFileInfo::exists(m_project.path(style + ".sty")))
+    if (const QString &style = m_settings.style; QFileInfo::exists(m_project.path(style + ".sty")))
         others << QVariantMap{{"file", style + ".sty"}, {"name", style + ".sty"}, {"indent", 22}, {"detail", QStringLiteral("stile")}};
     if (!m_settings.profile.name.isEmpty())                // il profilo del corso: si apre nella sua finestra
         others << QVariantMap{{"file", QStringLiteral("profilo:")}, {"name", m_settings.profile.name}, {"indent", 22}, {"detail", QStringLiteral("profilo")}};
@@ -743,7 +743,7 @@ QString Workspace::read(const QString &file) const { return files::read(m_projec
 bool Workspace::save(const QString &file, const QString &text)
 {
     if (files::write(m_project.path(file), text)) {
-        if (!m_settings.style.isEmpty() && file == m_settings.style + ".sty")
+        if (file == m_settings.style + ".sty")
             QTimer::singleShot(0, this, &Workspace::styleFileChanged);      // lo stile cambiato a mano: la descrizione lo segue
         return true;
     }
@@ -977,13 +977,7 @@ void Workspace::checkpoint(const QString &title)
 void Workspace::loadSettings()
 {
     m_settings = Settings::load(m_project);
-    Style style = Style::classic();
-    if (!m_settings.style.isEmpty()) {
-        bool ok = false;
-        const Style described = Style::load(m_project.path(Style::descriptionFile(m_settings.style)), &ok);
-        if (ok)
-            style = described;
-    }
+    const Style style = styleswitch::current(m_project);
     emit settingsChanged();
     if (style != m_style) {
         m_style = style;
@@ -1120,13 +1114,13 @@ void Workspace::applyStyleWith(const QString &name, const QVariantMap &choices)
         chosen.insert(it.key(), it.value().toString());
     checkpoint(QStringLiteral("Modifiche a mano"));
     const styleswitch::Outcome outcome = styleswitch::apply(m_project, name, chosen);
-    checkpoint(name.isEmpty() ? QStringLiteral("Ritorno a nessuno stile") : QStringLiteral("Stile «%1»").arg(name));
+    checkpoint(QStringLiteral("Stile «%1»").arg(name));
     loadSettings();
     refreshTree();
     emit filesChanged();
     if (!outcome.error.isEmpty())
         return say(outcome.error);
-    QString text = name.isEmpty() ? QStringLiteral("Il progetto è senza stile") : QStringLiteral("Il progetto usa lo stile «%1»").arg(name);
+    QString text = QStringLiteral("Il progetto usa lo stile «%1»").arg(name);
     text += QStringLiteral(": %1.").arg(plural(outcome.lessons, "lezione riscritta", "lezioni riscritte"));
     if (!outcome.unmatched.isEmpty())
         text += QStringLiteral(" Senza corrispondente nel nuovo stile, rimasti com'erano: %1.").arg(outcome.unmatched.join(", "));
@@ -1177,7 +1171,7 @@ void Workspace::proposeStyle(const QString &name)
 
 void Workspace::styleFileChanged()
 {
-    if (!hasProject() || m_settings.style.isEmpty())
+    if (!hasProject())
         return;
     const QStringList fresh = styleswitch::refresh(m_project);
     loadSettings();

@@ -27,13 +27,14 @@ class Project {
 public:
     static constexpr const char *MAIN = "main.tex";
     static constexpr const char *PACKAGE = "texfix.sty";
-    // Lo stile di un progetto che non ne ha uno (quelli di prima): il documento classico, article con amsthm.
+    // Lo stile con cui nasce un progetto, finché non se ne sceglie un altro: il documento classico, article con amsthm.
     static constexpr const char *DEFAULT_STYLE = "science_default";
-    // Il profilo del progetto, la sua copia (core/Profiles). Un progetto nuovo parte dal Neutro; uno di prima, senza,
-    // riceve all'apertura «myprofile» (le regole con cui è stato scritto) con le sue regole del progetto in più.
+    // Il profilo del progetto, la sua copia (core/Profiles). Un progetto nuovo parte dal Neutro.
     static constexpr const char *PROFILE = "salvataggi/profilo.md";
     static constexpr const char *STATE = "salvataggi/progetto.json";
-    static constexpr int FORMAT = 1;
+    // Il formato dei progetti di questa Texfix: gli argomenti con le lezioni dentro. Un progetto di un altro formato (quelli
+    // di prima) non si apre: niente si converte da sé.
+    static constexpr int FORMAT = 2;
 
     Project() = default;
     explicit Project(const QString &root);
@@ -45,17 +46,19 @@ public:
     QString relative(const QString &absolute) const;
 
     static bool isProject(const QString &dir);
+    // Se la cartella è un progetto che questa Texfix non apre (un altro formato), il perché; altrimenti vuoto.
+    static QString incompatible(const QString &dir);
     // I file di una cartella che sta per diventare un progetto (relativi, senza i nascosti, in ordine), ognuno con dove
     // lo si propone: «coda» ciò che Texfix sa leggere (Pages::kindOf), «docs» il resto; ciò che è già in docs/ o in
     // fonti/coda/ resta lì.
     static QList<std::pair<QString, QString>> loose(const QString &dir);
-    // Una cartella diventa un progetto intero. Vuota (o che ancora non c'è), o con dei file: placement dice dove va
+    // Una cartella diventa un progetto intero, con lo stile di partenza e il profilo Neutro. Vuota (o che ancora non c'è), o con dei file: placement dice dove va
     // ognuno, «coda» (in arrivo: fonti/coda/, un nome già preso diventa «nome (2)»), «docs» (da consultare, con le sue
     // cartelle) o «lascia»; senza placement una cartella con dei file non si tocca. I file nascosti restano dove sono, e
     // le cartelle che restano vuote si tolgono. Vuoto se è andata; altrimenti il perché. moved: che cosa ha spostato.
     static QString create(const QString &dir, const QHash<QString, QString> &placement = {}, QStringList *moved = nullptr);
-    // Aggiunge ciò che manca (cartelle, main.tex, texfix.sty, .latexmkrc, il repository) senza toccare ciò che c'è.
-    // Restituisce che cosa ha aggiunto.
+    // Aggiunge ciò che manca (cartelle, main.tex, .latexmkrc, il repository) senza toccare ciò che c'è, e riscrive
+    // texfix.sty se non è quello di questa versione. Restituisce che cosa ha aggiunto.
     QStringList complete() const;
     // Il testo di texfix.sty: lo stile del progetto (o, senza stile, il classico amsthm) e ciò che è di Texfix.
     // byTopic: per argomento \lezione stampa solo la data, se c'è (il numero di lezione non dice niente in un argomento)

@@ -69,8 +69,11 @@ void listenForRequests(QQuickWindow *window)
         QObject::connect(socket, &QLocalSocket::disconnected, window, [socket, window] {
             const QString folder = QString::fromUtf8(socket->readAll());
             socket->deleteLater();
-            if (!folder.isEmpty() && Workspace::instance()->openFolder(folder) == "prepara")
+            const QString answer = folder.isEmpty() ? QString() : Workspace::instance()->openFolder(folder);
+            if (answer == "prepara")
                 emit Workspace::instance()->prepareAsked(folder);   // non è un progetto: il foglio dell'inizio
+            else if (!answer.isEmpty())
+                emit Workspace::instance()->noticeAsked(answer);
             window->raise();
             window->requestActivate();
         });
@@ -231,7 +234,7 @@ int main(int argc, char *argv[])
         if (answer == "prepara")
             emit Workspace::instance()->prepareAsked(folder);
         else if (!answer.isEmpty())
-            Workspace::instance()->say(answer);
+            emit Workspace::instance()->noticeAsked(answer);
     }
     if (photo.isEmpty())
         listenForRequests(window);
