@@ -127,3 +127,194 @@ pezzi). Qui si toglie la struttura per data, non la data.
 
 V1-V8, D1-D9 (le parti che si tolgono; ciò che rinasce come data va al passo 3), M1-M3, M6, F1, e A4, A5 e S2 (la
 cartella unica: tocca gli stessi posti delle voci D). Il resto resta per i passi indicati.
+
+---
+
+## Lettura completa (in corso)
+
+Gli appunti della lettura di tutte le righe, nell'ordine in cui si legge. Alla fine diventano voci delle tabelle sopra.
+
+
+## Files, Tools, Project, Settings, Rules, Profiles, Style
+- (F) files::bare: il commento dice «senza « (2)»», ma «x (2).pdf» → «x2», diverso da «x». La regola non toglie il « (n)»; «notes_LabSS (1)» = «notes_LabSS_1» solo per caso. versionOf e Sources ci contano. Correggere: togliere « (n)» finale prima di ridurre.
+- (A) Files.cpp: tre blocchi `namespace tx::files` uno dopo l'altro.
+- (A) profiles::home() ripete files::dataDir() (TEXFIX_DATI/AppData) invece di usarla.
+- (M) tools::nullDevice: un involucro di QProcess::nullDevice (da vedere chi lo usa).
+- (A) Tools: documentText (textutil/pandoc plain) e documentMarkdown (pandoc markdown): due letture dei documenti; da vedere se servono tutte e due.
+- (V) Project.cpp MAIN_TEMPLATE commento «Senza stile…»; PACKAGE_HEAD data fissa 2026/11/14.
+- (A2) fileops::updateMain: un'altra copia della regola di \input (7ª).
+- (V/M) Style::classic(): ricostruisce a mano lo stile se la risorsa manca (non manca mai): ramo morto; con V3 classic() serve solo come «stile per le prove».
+- (V) Style::load: «formula» → «fulcro» (le descrizioni di prima).
+- (A) Style::prefixOf è solo effectivePrefix: uno dei due.
+- (A) Style::scan toglie i commenti a mano: c'è già uncommented() in Project.
+- (V3) Style::forPrompt «nessuno (article con amsthm)» per name vuoto.
+- (N) Settings, Rules: puliti. Settings::topics (D1).
+- myprofile è già nella libreria dell'utente (keepMine l'ha messo): la decisione (a) = togliere solo la copia nelle risorse e keepMine.
+
+## StyleSwitch
+- (A) libraryHome() ripete dataDir() (terza copia con Profiles e Files); g_libraryHome/setLibraryHome e profiles::setHome servono solo alle prove: basterebbe TEXFIX_DATI anche lì.
+- (F) apply() e orphans(): dopo `name = given.isEmpty() ? DEFAULT_STYLE : given` il test `if (!name.isEmpty())` è sempre vero, e `to = Style::classic()` è un valore che non si usa mai. Non senso, va con V3.
+- (V3) current(), projectStyle(): ripiego su classic()/DEFAULT_STYLE per un progetto senza stile.
+- (F) propose() chiama il modello con la fase "outline" (quella della scaletta della conversione): sbagliata o voluta? Da guardare in Model (la fase sceglie modello e impegno).
+- (S6) il prompt della descrizione dello stile è scritto dentro StyleSwitch: i prompt stanno sparsi (Concepts, Sort, Convert, Figures, StyleSwitch, Reorganize, AgentTools) invece che in core/Prompts.
+- (A) Files.cpp/StyleSwitch.cpp: blocchi di namespace ripetuti e una dichiarazione in avanti in testa al file solo per l'ordine delle funzioni.
+
+## Blocks, TexSource, TexLog, Pages
+- (A1) Blocks ha già la sua espressione dei marcatori (markerRe, privata): le altre copie devono usare questa. Serve esporre isMarker/sourceOf.
+- (M3) texsource::gist: confermato morto (era per lo smistamento di prima).
+- (A) Pages: renderWithQt (read) e il ramo di ripiego di unite disegnano tutti e due le pagine con QPdfDocument in un QImage: una funzione sola.
+- (F) Pages::size di un .docx conta gli a capo dei byte del file zip: la stima di un documento è sbagliata. Va contato sul testo letto (o le pagine).
+- (V?) Pages: le miniature «thumb» a 40 dpi «per la scaletta» (da vedere chi le usa ancora).
+- (N) TexLog, Blocks::parse/mark: puliti.
+
+## Compiler, SyncTex, History
+- (A) Compiler: due compilazioni, una asincrona (la finestra) e compileSync (i lavori), con la stessa logica scritta due volte (dropAux / i remove in fila, il .aux troncato, unwritable). Da tenere tutte e due ma con le parti comuni in funzioni.
+- (A) History: hashFile con un suo QCryptographicHash thread_local invece di files::sha1 (che esiste per questo); digest() ne crea un altro.
+- (A) History: store/restore e saveCopy/restoreCopy sono la stessa cosa (oggetti per impronta, copia passando da un .tmp) scritta due volte.
+- (F, da misurare) History all'apertura calcola l'impronta di ogni file seguito, fonti comprese (PDF fino a 200 MB): con molte scansioni l'apertura rallenta. Le fonti usate non cambiano quasi mai.
+- (N) SyncTex: pulito.
+
+## Job, Usage, Model
+- (S) JobControl, Site e Step sono dichiarati in Job.h ma implementati in Model.cpp: un Job.cpp.
+- (A) L'ora di azzeramento («resets Nov 25 at 4:20am (Europe/Rome)») si legge due volte, con due espressioni e due logiche: usage::resetOf e Model::limit. Una funzione sola (in Usage).
+- (S) Le fasi del modello sono stringhe libere sparse ("outline", "transcribe", "map", "integrate", "fix2"…): modelFor/effortFor le confrontano a mano. Una tabella in un posto solo; StyleSwitch::propose usa "outline" (la scaletta) per la descrizione dello stile: funziona (sceglie solo l'impegno), ma il nome inganna.
+- (V?) usage::record: «un CLI di prima: una finestra sola» (rateLimitType senza unifiedWindows). Compatibilità con versioni vecchie del CLI claude: si può togliere se il CLI installato è recente (da decidere).
+- (N) Model::ask, la pausa per limite/connessione, Slot: puliti e provati.
+
+## Prompts, Snippets, Review
+- (D→3) prompts::transcribe: «Only where another lecture starts in the middle of the notes, write \lezione{}{GG/MM/AAAA}» e «the date that opens the notes is not written»: la regola delle date nella trascrizione, da rivedere al passo 3 (le date dentro gli argomenti).
+- (A) Prompts.cpp: tre blocchi `namespace tx::prompts`.
+- (S6) review::decide ha il suo prompt scritto dentro (e la regola «Rules of this course» presa dal profilo a mano, invece di rules::forPrompt).
+- (N, da non togliere) review::doubtFiles: i dubbi di un file che non c'è più valgono per il file che contiene il passo. Il commento lo lega a «Riorganizza», ma serve anche alla collocazione (una lezione scritta come srcN.tex e poi messa in un argomento: il suo file dei dubbi resta srcN.json). Al passo 3 va detto così.
+- (N) Snippets: grande ma a sé e provato.
+
+## Figures
+- (A) La lettura di un gruppo fra graffe bilanciate è scritta tre volte: Project.cpp braced, Figures.cpp braced, Snippets Tokenizer::group (più drawingSpan::braces e StyleSwitch::definitionOf). Una funzione sola in Project (o in un piccolo modulo «tex»).
+- (A) Le liste degli ambienti in cui sta una figura non sono uguali: authored usa {ambiente dello stile, figure, center}, unmarked/adopt {ambiente dello stile, figure}. Una figura dell'autore in `center` non viene adottata.
+- (A) crop() e original() calcolano tutti e due il ritaglio dal riquadro con il margine (0,02): una funzione.
+- (S6) Il prompt del disegnatore e quello della revisione stanno dentro Figures.
+- (N) Il resto (registro, place/drawingSpan, keyOf/styleStamp, adopt, bringImages) è pulito.
+
+## Fix
+- (M) fix::lesson riceve `style` e non lo usa (Q_UNUSED): via il parametro.
+- (A) fix::said ripete Compiler::summary («1 errore · 2 righe fuori misura»).
+- (A) Gli ambienti delle formule in display sono elencati in almeno tre modi diversi: fix::display, fix::paragraph (con cases e tikzpicture), Snippets::mathEnvironments (più flalign, alignat, math…), e Layout (da vedere). Una lista sola.
+- (A) fix::lesson cerca il display di un avviso a mano (\[ … \]) e poi, per il modello, con display(): due modi di trovare la stessa formula.
+
+## Layout (letto tutto)
+- (S3) Il gesto «cambio la lezione, compilo, guardo, e se non regge rimetto com'era» è scritto a mano almeno sette volte (allunga la pagina, a capo prima del blocco, titolo, pin, shrink, breakBefore, breakInside), ognuna con il suo try/catch che rimette il testo. Fix ne ha già uno (fix::attempt): un'unica prova comune, poi i giri di layout::lesson diventano funzioni.
+- (A) whereIs, whereEnds, whereStarts e unitWhere costruiscono lo stesso Where dallo stesso Spot (pagina o colonna, quanto è sceso) quattro volte: una funzione whereOf(spot).
+- (A) measure() rifà da sé ciò che fa geometryOf (pdfinfo e la riga «TEXFIX pagina» del log), e chiama pdfinfo una volta in più.
+- (A) Togliere la riga di una mossa (con la riga che chiude \scalebox e la riga vuota doppia) è scritto due volte: nel giro che toglie le mosse superate e in decide(«lasciata»).
+- (A) L'espressione dei marcatori senza fonte compare quattro volte dentro Layout (moves, lesson, decide, changedBlocks, written): va con A1.
+- (A) Le frasi «della colonna / della pagina», «alla colonna dopo / alla pagina dopo», «due colonne / due pagine» si ricostruiscono in ogni giro, e una variabile `side` ha due significati in due punti («colonna» e «della colonna»).
+- (V) oldShots rifà un «dopo» senza «pagine» (le pagine in piccolo di prima): va con V6.
+- (N) Il resto (decide, reopen, dropAfter, changedBlocks, reset) è coerente con ciò che CLAUDE.md descrive.
+
+## Provenance, Concepts
+- (A) «Trova una fonte per nome dentro fonti/»: provenance::sources e review::decide lo fanno ognuno con un QDirIterator. Con il registro e sources::map è una domanda a Sources.
+- (A) Provenance e Layout hanno ognuno la sua unitsOf(style) (le unità dei blocchi): una sola, in Style o in Blocks.
+- (A1) Provenance::sourceName: un'altra copia della regola «la fonte senza pagina» del marcatore.
+- (N) Concepts: cache delle letture per impronta, extract, program: puliti.
+
+## NewLesson
+- (F) fuseMessage per argomento scrive `\lezione{N}{}`: la data della destinazione si perde (sort::prepare la passa, ma il ramo per argomento la ignora). Una lezione nuova fusa da più fonti, in un progetto per argomento, perde la data. Con la struttura unica per argomenti (passo 3) è un errore vero: va corretto lì.
+- (D) addToMain per data (43 righe), settle con «per data il posto l'ha già dato addToMain», lastFile che legge le lezioni ricordate da Settings::topics.
+- (A) salvataggi/procedure.json si legge e si scrive a mano tre volte (settle due volte, addPlacements): una coppia load/save.
+- (A) readable() ha le sue liste di documenti e immagini (docx, doc, odt, rtf; heic, heif, tif, tiff), diverse da quelle di Pages (heif manca in Pages): una sola, in Pages.
+- (A1) texLectures: un'altra copia dell'espressione dei marcatori.
+- (A) Gli include di NewLesson.cpp sono in disordine (due gruppi di Qt, <algorithm> in mezzo).
+- (M) newlesson::unite (unire scansioni di una lezione): nessuno la chiama più. Morta, con le sue righe nell'header.
+- (M) fuseMessage ha il parametro `main` (le fonti principali) che l'unico chiamante passa sempre vuoto: il ramo «Fonti principali» non si usa.
+
+## Convert (letto tutto)
+- (F, grave per il passo 3) Per argomento la conversione scrive la lezione come file a sé (src/srcN.tex), la mette nel documento, ne fa figure, errori e righe e **l'impaginazione su quel file**, e solo alla fine di tutto il lavoro la sposta nel suo argomento (reorganize::place, che cancella srcN.tex). Così: (1) le mosse di impaginazione misurate su srcN.tex restano nel registro sotto un file che non c'è più, e l'argomento ha pagine diverse: l'impaginazione è da rifare e quella fatta è lavoro perso; (2) se il lavoro si ferma prima della fine (limite, «Metti in pausa», chiusura), le lezioni scritte restano file a sé nel documento di un progetto per argomenti; (3) i dubbi restano in srcN.json (li salva doubtFiles). Al passo 3 la collocazione va fatta subito dopo l'assemblaggio, e figure, righe e impaginazione sul file dell'argomento.
+- (D/S2) Le fonti vanno in fonti/usate/lezione N/ o «più lezioni»; un .tex con altre lezioni resta in arrivo finché non sono tutte scritte (va con la cartella unica).
+- (M) Convert::queue serve solo a sé (il conto «restano lezioni di quel .tex?»); Convert::estimate morta (già M3).
+- (A) Convert ha i suoi readJson/writeJson, come Review e Layout (registry/saveRegistry): tre copie di «leggi/scrivi un oggetto JSON».
+- (A) blocks::Units{style.boxes(), {figureWrapper, "figure"}} si costruisce in quattro posti (Convert::assemble, newlesson::settle, Layout::unitsOf, Provenance::unitsOf): un metodo di Style.
+- (S) Il catch «Stopped e LimitReached si rilanciano, il resto diventa un fallimento» è ripetuto una dozzina di volte fra Convert, Fix, Figures: una funzione che lo dice una volta.
+
+## Plans
+- (S) sort::plan crea il piano dei concetti chiamando plans::create con una sezione finta («-» con una voce «-») solo per avere un nome di cartella, poi lo sovrascrive: serve un plans::newId (o create che accetta un documento già fatto).
+- (N) Il resto è pulito. I due formati (concetti e piano dell'agente) convivono in hasInstructions: va bene finché esistono tutti e due.
+
+## Run
+- (F2, rivista) Se sort::prepare fallisce, run::execute rimette il progetto com'era (restoreCopy): la versione vecchia tolta in prepare torna. F2 resta solo come ordine più pulito, non come falla.
+- (F, nuova) Per argomento la conversione colloca le lezioni nuove dentro i file degli argomenti (reorganize::place, alla fine) mentre i compiti dell'agente possono star modificando quegli stessi file: il «mai due sulla stessa lezione» vale fra compiti dell'agente, non fra la conversione e loro. Due scritture sullo stesso file insieme. Con il passo 3 (collocazione subito) diventa più probabile: va messo un turno per file.
+- (S5) Cambiare un compito nello stato (`change` + prendi l'array + cambia l'oggetto + rimetti) è scritto quattro volte uguale: una funzione setTask(index, campi).
+- (A) La condizione «fermato o in pausa» (stopped || out.converted.stopped || control->stopped() || pausedUntil) è ripetuta tre volte.
+- (F, piccola) Il commento «i compiti, due alla volta» è vecchio: sono Model::parallelAgents() (1 o 2).
+- (M2) runTasks({"integra", "versione", "piano"}): «versione» non c'è più.
+
+## Worker
+- (A) Lanciare il CLI `claude` in stream-json e leggerne le righe (usage::record, limite con l'ora, connessione che manca e awaitOnline, «Ferma» a piccoli passi, il registro della chiamata) è scritto tre volte: Model::ask, worker::run e app/Chat (da vedere). Anche program() (TEXFIX_CLAUDE) è copiato in Model e Worker. Un modulo comune per «un processo claude», con le tre differenze dette come opzioni.
+- (F, mia) worker::lines non ha la frase per segnala_dubbio (aggiunto da me): chi guarda il lavoro vede il nome grezzo «mcp__texfix__segnala_dubbio».
+
+## AgentTools
+- (M4→M) agent::guardedRules: confermato morto nel programma (solo una prova). Si toglie con la prova.
+- (A) agent::serve carica lo stile a mano (classic, poi la descrizione): è styleswitch::current. E rifà da sé il filtro «solo gli strumenti del lavoro» che handle ha già (`only`).
+- (A) guarded() e outside() calcolano tutti e due il percorso relativo e canonico di un file: una funzione comune.
+- (D) avvia «proponi_argomenti» e la riga del prompt della chat «riorganizzare per argomenti» (D3). checkAction legge Settings::topics.
+- (V3) procedureMessage: DEFAULT_STYLE per un progetto senza stile.
+- (F3) aggiungi_materiale con «lezione»: diventa argomento/lezione al passo 3.
+
+## Reorganize
+- (D2, con una nota) sectionsOf legge i pezzi di un file seguendo i \lezione: oggi serve a «Riorganizza», ma è proprio ciò che il passo 3 deve saper fare (le lezioni dentro un argomento). Non si butta: diventa la base del modulo della struttura.
+- (F, per il passo 3) place mette il pezzo sempre in fondo all'argomento, senza guardare la data: con le date dentro gli argomenti va in ordine di data.
+- (F, piccola) reorder e anchor trovano gli argomenti per titolo: due argomenti con lo stesso titolo si confondono.
+- (A2) Reorganize ha tre copie della regola degli \input (commit, reorder, place).
+
+## Git
+- (A) Due regole per «ha un repository»: git::hasRepository (solo .git nella radice) e Project::hasRepository (anche nelle cartelle sopra). E due `git init`: git::init e quello scritto a mano in Project::complete con un QProcess.
+
+## Workspace (1-1700)
+- (M1) Con la conversione fuori da «Avvia» spariscono anche: convertFinished, m_outcomeHead, il segnale outcomeReady (da verificare se OutcomeSheet serve ad altro), il ramo di startJob «title == "Scrivo le lezioni" → resume()», resumable() che guarda Convert::interrupted.
+- (A) «Trova una fonte per nome»: altre due copie in Workspace (reviewItems::sourcePath, pageImageOf). Con provenance e review::decide fanno quattro QDirIterator per la stessa domanda.
+- (A) loadSettings costruisce lo stile del progetto a mano: terza copia di styleswitch::current (con agent::serve).
+- (S1) Logica che dovrebbe stare nel motore, dove si prova: le proposte dell'agente (readProposals, acceptProposal, discardProposal: file in salvataggi/proposte), la coda di «Ridisegno le figure» (startFigureJob con il suo pool e i suoi contatori), reviewItems e figureItems (lo stato da mostrare).
+- (S) newProject crea il progetto con lo stile di partenza e poi lo cambia con quello scelto, togliendo il primo: Project::create dovrebbe ricevere lo stile.
+- (V3) Testi «Ritorno a nessuno stile», «Il progetto è senza stile» in applyStyleWith (name vuoto).
+- (M) setProjectRules: nessuno la usa (QML, gesti, chat).
+- (S, piccola) startFigureJob riconosce «fermato» confrontando il testo dell'errore con "Lavoro fermato.".
+
+## Workspace (1700-2160)
+- (M3) figurePage: confermata morta.
+- (S1) reopenMove riscrive a mano salvataggi/impaginazione.json (il registro di Layout) per rimettere una modifica a mano: il registro è di core/Layout, deve passare da una sua funzione (keepManual/restoreManual vanno lì, con il file «prima-della-modifica»).
+- (F) decideMove sa se il lavoro in corso tocca questa lezione guardando se il testo dell'avanzamento (m_jobLabel) contiene il nome del file: fragile (un'etichetta che non dice il file, o un nome contenuto in un altro: src1 in src10). Il lavoro deve dire le lezioni che tiene.
+- (A) fixAll, paginateLessons, refreshShots, renderFigures, redoFollowing ripetono lo stesso schema (startJob, ciclo con progress, catch Stopped, alla fine checkpoint/refreshTree/filesChanged/say): un aiuto comune accorcerebbe Workspace di qualche centinaio di righe.
+
+## Workspace (2160-2450) e i piani
+- (M, nuova) Le «scelte di sezione» dei piani («scelta», «intreccio», con «valori» e «rifai») e la «risposta proposta» delle domande non le crea più nessuno: plans::create (consegna_piano) non le scrive e il piano dei concetti non ha sezioni. Restano solo chi le legge: Workspace::setPlanChoice, i due rami di plans::hasInstructions, SectionChoice in PlanView.qml (due usi). Erano del vecchio «Smista in lezioni». Via tutto.
+- (S1) Le modifiche ai piani (setPlanEntry, setPlanChoice, setPlanAnswer, setPlanField, setPlanOrder, setPlanComment, setOutlineNote) sono chirurgia JSON in Workspace: vanno in core/Plans, dove si provano; la stima ricalcolata in setPlanField va con loro.
+- (D) agentAction «proponi_argomenti» → proposeTopics.
+
+## Workspace (2450-2920)
+- (A) Il resoconto per lezione («2 dubbi, 1 figura da inserire, …») è scritto due volte uguale: convertFinished e runFinished (sparisce con M1).
+- (A) Lo svuotamento della finestra del lavoro (dieci m_run…clear()) è scritto due volte: closeProject e startSortPlan. Una funzione.
+- (A, piccola) setPace ripete a parole i numeri di Model::setPace (2/4/6 chiamate, 1/2 agenti): se cambiano in un posto, l'altro mente.
+- (N) sortJob, startRun, runFinished, resumeRun, undoRun, limited, later, windowsFor: coerenti.
+
+## Workspace (2920-3400): la finestra del lavoro
+- (S1) La finestra del lavoro (runEvent, run(), runCall, loadRun, stillRun, saveRunView, lastRunId, e una dozzina di campi m_run…) è un modello a sé dentro Workspace, circa 500 righe: una classe sua (app/RunModel), con Workspace che le passa gli eventi.
+- (A) «È in corso» per una chiamata (state in_corso || riprova || connessione) è scritto cinque volte in run().
+- (S) roleOf/whatOf ricavano il ruolo di una chiamata dal nome della fase e da pezzi dell'etichetta («#3», « titolo», « correzione», «-02»): la stessa tabella delle fasi di Model (S, Job/Model) dovrebbe dire anche il nome per chi guarda.
+
+## Workspace (3400-fine)
+- (D3) proposeTopics, applyTopics, backToLessons, setByTopic: confermati.
+- (M, corretta) setProjectRules non è morta: la usa addProjectRule («Ricorda come regola del progetto»). È solo Q_INVOKABLE senza bisogno: diventa privata.
+- (S1) restoreManual scrive salvataggi/impaginazione.json con il testo che QML gli passa (il registro di Layout di nuovo scritto fuori da Layout), come reopenMove.
+- (A1) moveSpot: un'altra copia dell'espressione dei marcatori.
+- (N) git, file, tag di provenienza, dubbi decisi dal modello: puliti.
+
+## app/Chat
+- (A) Il permesso a un'azione dell'agente (fuori dal progetto: no; profilo e stile: no per chi scrive; il resto: secondo il modo) si decide in due posti con regole un po' diverse: Chat (la chat) e agent::serve (l'agente dei lavori). Una funzione sola nel motore, agent::permission(root, strumento, input, modo), provata.
+- (A) La risposta JSON-RPC a una chiamata di strumento si costruisce a mano quattro volte in Chat (più in AgentTools): una funzione.
+- (A) Terza copia del lancio di `claude` con TEXFIX_CLAUDE (con Model e Worker).
+- (V, piccola) chats(): «le chat di prima» senza titolo prendono la prima frase: per le chat salvate dalle versioni di prima.
+- (A, piccola) answer(): i due rami aggiornano la scheda della domanda nello stesso modo.
+
+## app: main, Theme, Editor, PDF, Formule, LatexText, evidenziazione
+- (A) La tabella dei simboli Unicode → LaTeX esiste due volte: Formulas::expand (quella completa) e snippets::greek (più corta, con nomi un po' diversi). Una sola, in core/Snippets.
+- (A) «Disegna una pagina di un PDF su carta bianca» è scritto tre volte: PdfPages::requestImage, Pages::renderWithQt, il ripiego di Pages::unite.
+- (N) main.cpp (gesti del mouse, segnali), Theme, EditorBackend, PdfBackend, LatexText, LatexHighlighter, LineGutter: puliti.
