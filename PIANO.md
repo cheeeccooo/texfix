@@ -101,7 +101,23 @@ script, SPEC e CLAUDE.md.
 **Che cosa ne esce.** `CENSIMENTO.md`: una riga per voce con tipo, posto (`file:riga`), che cosa fare, quanto costa,
 rischio e in quale passo si fa (2 o 7). In fondo, le domande per l'utente. L'utente lo legge prima del passo 2.
 
-## Passo 2 — Pulizia · da fare
+## Passo 2 — Pulizia · fatto (29/11/2026)
+
+Fatto, in sei commit, con tutte le prove che passano (81) e foto delle viste toccate:
+- le falle piccole: le immagini di QML con `Workspace.fileUrl`, le revisioni che salvano le schede e l'editor che avvisa
+  (R1), le figure accettate come passo della cronologia (R3), F14, F17; F6 era il commento di `files::bare`, sbagliato;
+- il codice morto (M1-M8), con F1;
+- i progetti di prima (V1-V4, V6, V9, V10): formato 2, un progetto di un altro formato si rifiuta con un avviso e non si
+  tocca; uno stile sempre;
+- «per data» (D1-D9): una struttura sola; ogni lezione scritta va nel suo argomento (con la conversione di adesso, alla
+  fine del lavoro: F7 resta per il passo 3);
+- le fonti usate (S2, V5, A4, A5, A20): `fonti/usate/` e `fonti/usate/pezzi/`, `sources::archive` e `sources::find`;
+- SPEC.md (V8).
+
+Restano come erano, di proposito: V7 (togliere le cartelle vuote in `fonti/usate` vale ancora), V11 (un CLI `claude` di
+prima), D10 (al passo 3). Per il passo 7: `runPauseKeepsConversation` aspetta tempi fissi e sotto carico può fallire.
+
+Il testo di com'era previsto:
 
 Si fanno le voci che il censimento assegna al passo 2 (elenco in fondo a `CENSIMENTO.md`).
 - **Formato:** `progetto.json` con `"formato": 2`. All'apertura un progetto che non è del formato nuovo si rifiuta con
