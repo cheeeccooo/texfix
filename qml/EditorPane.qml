@@ -286,7 +286,7 @@ Rectangle {
     TxLabel {
         anchors.centerIn: parent
         visible: tabs.count === 0
-        text: "Apri una lezione dal pannello Progetto."
+        text: "Apri un argomento dal pannello Progetto."
         color: Theme.textFaint
     }
 }

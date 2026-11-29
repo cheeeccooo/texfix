@@ -14,7 +14,7 @@
 #include "core/AgentTools.h"
 #include "core/Profiles.h"
 #include "core/Provenance.h"
-#include "core/Reorganize.h"
+#include "core/Course.h"
 #include "core/Review.h"
 #include "core/Run.h"
 #include "core/Rules.h"
@@ -493,6 +493,18 @@ void Workspace::discardProposal(const QString &kind)
     readProposals();
 }
 
+namespace {
+// Il nome di un pezzo di lezione per chi guarda: «Lezione 3 · 5 ottobre 2026», o «Senza data».
+QString pieceName(const course::Piece &piece)
+{
+    const QDate date = QDate::fromString(piece.date, "dd/MM/yyyy");
+    if (!date.isValid())
+        return piece.date.isEmpty() ? QStringLiteral("Senza data") : piece.date;
+    const QString when = QLocale(QLocale::Italian).toString(date, "d MMMM yyyy");
+    return piece.number > 0 ? QStringLiteral("Lezione %1 · %2").arg(piece.number).arg(when) : when;
+}
+}
+
 void Workspace::refreshTree()
 {
     if (!hasProject())
@@ -539,6 +551,11 @@ void Workspace::refreshTree()
         for (const auto &[file, name] : std::as_const(used))
             if (usedBy.value(file).contains(lesson.file))
                 sources << QVariantMap{{"file", file}, {"name", name}};
+        QVariantList pieces;                           // dentro l'argomento: le sue lezioni, con la data e gli approfondimenti
+        for (const course::Piece &piece : course::pieces(text))
+            pieces << QVariantMap{{"name", pieceName(piece)}, {"line", piece.first + 1},
+                                  {"detail", piece.deepenings.isEmpty() ? QString() : plural(int(piece.deepenings.size()), "approfondimento", "approfondimenti")},
+                                  {"deepenings", piece.deepenings}};
         // ciò che c'è da rivedere nella lezione: quanto resta, e se c'è qualcosa da mostrare
         int allDoubts = 0, allDeclared = 0, allFigures = 0;
         review::Counts open;
@@ -608,7 +625,7 @@ void Workspace::refreshTree()
         row(QStringLiteral("Impaginazione"), "rivedi:impaginazione", allMoves, done ? 0 : movesLeft);
         row(QStringLiteral("Figure"), "rivedi:figure", allFigures, done ? 0 : figuresLeft);
         lessons << QVariantMap{{"file", lesson.file},
-                               {"rows", rows}, {"sources", sources}, {"status", status},
+                               {"rows", rows}, {"sources", sources}, {"pieces", pieces}, {"status", status},
                                {"number", lesson.number},
                                {"date", lesson.date},
                                {"title", lesson.title.isEmpty() ? QFileInfo(lesson.file).completeBaseName() : lesson.title},
@@ -1300,6 +1317,16 @@ QVariantList Workspace::reviewItems(const QString &section, bool summary) const
         const bool done = m_settings.isDone(lesson.file);
         if (done && !summary)
             continue;
+        // la lezione dentro l'argomento in cui sta una riga (vuoto se l'argomento ne ha una sola)
+        const QList<course::Piece> inside = course::pieces(files::read(m_project.path(lesson.file)));
+        auto pieceAt = [&inside](int line) {
+            if (inside.size() < 2)
+                return QString();
+            for (const course::Piece &p : inside)
+                if (line - 1 >= p.first && line - 1 <= p.last)
+                    return pieceName(p);
+            return QString();
+        };
         QVariantList rows;
         int open = 0;
         if (section == "dubbi") {
@@ -1315,7 +1342,7 @@ QVariantList Workspace::reviewItems(const QString &section, bool summary) const
                                     {"pending", d.pending}, {"why", d.why},
                                     {"before", d.pending && d.how == "corretta" ? review::change(m_project, d.lesson, d.id).before : QStringList()},
                                     {"after", d.pending && d.how == "corretta" ? review::change(m_project, d.lesson, d.id).after : QStringList()},
-                                    {"page", d.page}, {"source", d.source},
+                                    {"page", d.page}, {"source", d.source}, {"piece", pieceAt(d.line)},
                                     {"sourcePath", d.source.endsWith(".pdf", Qt::CaseInsensitive) ? sourcePath(d.source) : QString()}};
             }
         } else {
@@ -1324,7 +1351,7 @@ QVariantList Workspace::reviewItems(const QString &section, bool summary) const
                 if (d.state != "aperta" && !summary)
                     continue;
                 rows << QVariantMap{{"type", "declared"}, {"lesson", d.lesson}, {"kind", d.kind}, {"text", d.text}, {"hash", d.hash},
-                                    {"state", d.state}, {"line", d.line}};
+                                    {"state", d.state}, {"line", d.line}, {"piece", pieceAt(d.line)}};
             }
             // anche gli errori e le righe fuori misura dell'ultima compilazione: portano a «Sistema»
             if (!done)
@@ -1334,13 +1361,12 @@ QVariantList Workspace::reviewItems(const QString &section, bool summary) const
                         continue;
                     ++open;
                     rows << QVariantMap{{"type", "issue"}, {"lesson", lesson.file}, {"kind", issue.value("kind")}, {"text", issue.value("text")},
-                                        {"detail", issue.value("detail")}, {"line", issue.value("line")}};
+                                        {"detail", issue.value("detail")}, {"line", issue.value("line")}, {"piece", pieceAt(issue.value("line").toInt())}};
                 }
         }
         if (rows.isEmpty())
             continue;
-        out << QVariantMap{{"type", "lesson"}, {"lesson", lesson.file}, {"open", open}, {"done", done},
-                           {"title", lesson.number > 0 ? QStringLiteral("Lezione %1 · %2").arg(lesson.number).arg(lesson.title) : lesson.title}};
+        out << QVariantMap{{"type", "lesson"}, {"lesson", lesson.file}, {"open", open}, {"done", done}, {"title", lesson.title}};
         out += rows;
     }
     return out;
@@ -1442,6 +1468,7 @@ QVariantList Workspace::figureItems() const
         const QString text = files::read(m_project.path(lesson.file));
         QVariantList rows;
         int n = 0;
+        const QList<course::Piece> inside = course::pieces(text);   // la lezione dell'argomento in cui sta ogni figura
         // i segni della lezione, letti una volta e nel loro ordine (non ogni figura del registro cercata in ogni lezione)
         for (auto it = sign.globalMatch(text); it.hasNext();) {
             const auto match = it.next();
@@ -1462,6 +1489,13 @@ QVariantList Workspace::figureItems() const
                                 {"description", caption.isEmpty() ? f.description : caption}, {"state", f.state}, {"note", f.note},
                                 {"source", f.source}, {"page", f.page}, {"decision", f.decision}, {"origin", origin},
                                 {"line", int(text.left(at).count('\n')) + 1}, {"render", figures::rendered(m_project, f.id, lesson.file)},
+                                {"piece", [&] {
+                                     const int line = int(text.left(at).count('\n'));
+                                     for (const course::Piece &p : inside)
+                                         if (inside.size() > 1 && line >= p.first && line <= p.last)
+                                             return pieceName(p);
+                                     return QString();
+                                 }()},
                                 {"original", figures::originalPath(m_project, f)}, {"pageImage", origin == "fonte" ? pageImageOf(m_project, f, false) : QString()},
                                 {"hasDrawing", f.state == "disegnata" || !figures::drawing(m_project, f.id).isEmpty()},
                                 {"box", box}, {"erase", erase}, {"drawing", drawing.contains(f.id)}};
@@ -1469,7 +1503,7 @@ QVariantList Workspace::figureItems() const
         if (rows.isEmpty())
             continue;
         out << QVariantMap{{"type", "lesson"}, {"lesson", lesson.file},
-                           {"title", lesson.number > 0 ? QStringLiteral("Lezione %1 · %2").arg(lesson.number).arg(lesson.title) : lesson.title}};
+                           {"title", lesson.title}};
         out += rows;
     }
     return out;
@@ -1951,7 +1985,7 @@ QVariantList Workspace::layoutItems() const
         if (moves.isEmpty() && !todo)
             continue;
         out << QVariantMap{{"type", "lesson"}, {"lesson", lesson.file}, {"done", m_settings.isDone(lesson.file)},
-                           {"title", lesson.number > 0 ? QStringLiteral("Lezione %1 · %2").arg(lesson.number).arg(lesson.title) : lesson.title}};
+                           {"title", lesson.title}};
         if (todo)
             out << QVariantMap{{"type", "todo"}, {"lesson", lesson.file}, {"fresh", !layout::known(m_project, lesson.file)}};
         // la lezione è cambiata da quando è stata misurata: le mosse dal punto cambiato in giù guardavano una pagina che non

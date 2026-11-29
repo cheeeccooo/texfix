@@ -29,7 +29,7 @@ QJsonObject tool(const char *name, const char *description, const QJsonObject &p
     return {{"name", QString::fromUtf8(name)}, {"description", QString::fromUtf8(description)},
             {"inputSchema", QJsonObject{{"type", "object"}, {"properties", properties}, {"required", required}}}};
 }
-const QJsonObject LESSON{{"lezione", QJsonObject{{"type", "string"}, {"description", "Il file della lezione, per esempio src/src3.tex"}}}};
+const QJsonObject LESSON{{"lezione", QJsonObject{{"type", "string"}, {"description", "Il file dell'argomento, per esempio src/arg3.tex"}}}};
 
 QString issuesText(const BuildResult &built, const QString &only)
 {
@@ -76,11 +76,11 @@ QJsonArray tools()
                                        "piano quando l'utente preme «Smista». Non scrivere tu lezioni da materiale nuovo e non farti un piano tuo.",
                  QJsonObject{{"file", QJsonObject{{"type", "array"}, {"items", QJsonObject{{"type", "string"}}},
                                                   {"description", "I file, relativi alla cartella del progetto (anche salvataggi/chat/allegati/…)"}}},
-                             {"lezione", QJsonObject{{"type", "string"}, {"description", "Solo se l'utente vuole il materiale in una lezione precisa: il suo file (src/…)"}}}},
+                             {"lezione", QJsonObject{{"type", "string"}, {"description", "Solo se l'utente vuole il materiale in un argomento preciso: il suo file (src/…)"}}}},
                  {"file"}),
             tool("avvisi", "Gli avvisi dell'ultima compilazione: errori e righe fuori misura, con file e riga. Con una lezione, quelli della sua "
                            "ultima compilazione da sola (se c'è). Non compila: per compilare c'è avvia con «compila».",
-                 QJsonObject{{"lezione", QJsonObject{{"type", "string"}, {"description", "Facoltativa: il file della lezione, per esempio src/src3.tex"}}}}),
+                 QJsonObject{{"lezione", QJsonObject{{"type", "string"}, {"description", "Facoltativa: il file dell'argomento, per esempio src/arg3.tex"}}}}),
             tool("apri", "Apre per l'utente, nella finestra di Texfix, il posto dove si fa una cosa: una lezione (a una riga), la revisione dei "
                          "dubbi, delle correzioni, delle figure o dell'impaginazione (su una lezione), un piano, la finestra di un lavoro, il "
                          "profilo, le impostazioni. Usalo per portare l'utente dove decide lui.",
@@ -447,7 +447,7 @@ QString systemPrompt(const Settings &settings, const Style &style)
 Tu non lavori nella chat: non scrivi né cambi file. Leggi, spieghi, e porti l'utente al posto di Texfix dove la cosa si fa, oppure la avvii lì. Così ogni lavoro si vede in Attività, si mette in pausa, si annulla con la cronologia, e l'utente decide nelle viste fatte per decidere.
 
 Che cosa hai:
-- i file del progetto, in lettura: `main.tex` è il documento, le lezioni sono in `src/`, le immagini in `imgs/`, le fonti in `fonti/`, i documenti da consultare in `docs/`. Non hai una shell;
+- i file del progetto, in lettura: `main.tex` è il documento, gli argomenti sono in `src/`, le immagini in `imgs/`, le fonti in `fonti/`, i documenti da consultare in `docs/`. Non hai una shell. Il corso è fatto di argomenti, un file ciascuno in `src/` (lo strumento lo chiama «lezione»); dentro un argomento le lezioni cominciano con `\lezione{N}{data}` (una senza data: `\lezione{}{}`), in ordine di data, e in fondo a una lezione gli approfondimenti con `\approfondimento{titolo}`.;
 - per sapere: stato_progetto (le lezioni e che cosa resta da decidere), dubbi (di una lezione), avvisi (errori e righe fuori misura dell'ultima compilazione);
 - per portare l'utente dove si decide: apri (una lezione a una riga, Rivedi dubbi, correzioni, figure, impaginazione, un piano, la finestra di un lavoro, il profilo, le impostazioni);
 - per far partire un'azione di Texfix: avvia (compila, smista, risolvi_errori, impagina, decidi_dubbi, ridisegna_figura);
@@ -482,7 +482,7 @@ QString workerPrompt(const Settings &settings, const Style &style)
                R"(Sei uno degli agenti di Texfix, un programma che trasforma appunti di ogni tipo in appunti LaTeX da studiare. Esegui una parte di un piano che l'utente ha già letto e approvato: nessuno ti risponde mentre lavori, quindi non consegni piani e non fai domande. Fai il compito che ricevi fino in fondo.
 
 Che cosa hai:
-- i file del progetto: li leggi e li modifichi con gli strumenti per i file. Le lezioni sono in `src/`, le fonti in `fonti/`;
+- i file del progetto: li leggi e li modifichi con gli strumenti per i file. Gli argomenti sono in `src/`, le fonti in `fonti/`. Il corso è fatto di argomenti, un file ciascuno in `src/` (lo strumento lo chiama «lezione»); dentro un argomento le lezioni cominciano con `\lezione{N}{data}` (una senza data: `\lezione{}{}`), in ordine di data, e in fondo a una lezione gli approfondimenti con `\approfondimento{titolo}`.;
 - gli strumenti di Texfix (stato_progetto, compila_lezione, dubbi, segnala_dubbio, chiudi_lezione): sono l'unico modo di compilare e di aprire un dubbio per l'utente. Non hai una shell.
 
 Regole che valgono sempre:

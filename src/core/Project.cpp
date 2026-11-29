@@ -66,6 +66,9 @@ const char *const PACKAGE_TAIL = R"(
 % \lezione{N}{data}: dove comincia, dentro un argomento, il materiale di una lezione; si stampa solo la data, se c'è
 \providecommand{\lezione}[2]{\if\relax\detokenize{#2}\relax\else\par\noindent\textit{%
   #2}\par\nobreak\fi}
+
+% \approfondimento{titolo}: in fondo a una lezione, ciò che la approfondisce senza essere stato spiegato quel giorno
+\providecommand{\approfondimento}[1]{\par\medskip\noindent{\small\scshape Approfondimento}\quad\textbf{#1}\par\nobreak\smallskip}
 )";
 
 const char *const LATEXMKRC = R"(# Compilazione del documento: `latexmk` dalla cartella del progetto -> build/main.pdf (ausiliari in build/).

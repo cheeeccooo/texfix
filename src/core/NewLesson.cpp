@@ -4,7 +4,7 @@
 #include "core/Figures.h"
 #include "core/Files.h"
 #include "core/Pages.h"
-#include "core/Reorganize.h"
+#include "core/Course.h"
 #include "core/Sources.h"
 #include "core/Settings.h"
 #include "core/TexSource.h"
@@ -196,12 +196,13 @@ QStringList settle(const Project &project, const QStringList &boxes, const QStri
         QStringList group;
         for (const QJsonValue &title : where.value("gruppo").toArray())
             group << title.toString();
-        const QString after = reorganize::anchor(project, group, where.value("posto").toInt(-1), where.value("dopo").toString());
-        const QString error = reorganize::place(project, lesson, where.value("argomento").toString(), where.value("titolo").toString(), after);
+        const QString after = course::anchor(project, group, where.value("posto").toInt(-1), where.value("dopo").toString());
+        const QString error = course::place(project, lesson, course::Where{where.value("argomento").toString(), where.value("titolo").toString(), after,
+                                                                           where.value("approfondimento").toString()});
         if (!error.isEmpty())
             return did << QStringLiteral("la lezione resta a sé: %1").arg(error);
         did << (where.value("argomento").toString().isEmpty() ? QStringLiteral("la lezione è diventata l'argomento «%1»").arg(where.value("titolo").toString())
-                                                               : QStringLiteral("la lezione è andata in fondo a %1").arg(where.value("argomento").toString()));
+                                                               : QStringLiteral("la lezione è andata nel suo posto in %1").arg(where.value("argomento").toString()));
         placements.remove(lesson);
         saved["collocazioni"] = placements;
         files::write(project.path(PROCEDURES), QString::fromUtf8(QJsonDocument(saved).toJson()));
@@ -339,13 +340,12 @@ QStringList forAgent(const Project &project, const QStringList &sources)
 
 QString fuseMessage(const QString &file, int number, const QString &date, const QStringList &sources, const QString &topic)
 {
-    Q_UNUSED(date)                                     // la data del pezzo: al passo 3 (F9)
     return QStringLiteral("Crea l'argomento «%1» fondendo queste fonti: %2.\n"
                           "- Leggile tutte per intero. Se non è detto altro sotto, non c'è una fonte che comanda: la struttura la dà la più ricca, e "
                           "dove due fonti dicono cose diverse scegli la più fedele e dillo nell'esito.\n"
-                          "- Scrivi `%3` (comincia con `\\section{%1}` e sotto `\\lezione{%4}{}`), compilala finché è pulita, poi chiama "
+                          "- Scrivi `%3` (comincia con `\\section{%1}` e sotto `\\lezione{%4}{%5}`), compilala finché è pulita, poi chiama "
                           "chiudi_lezione con il file e le fonti.")
-        .arg(topic, sources.join(", "), file).arg(number);
+        .arg(topic, sources.join(", "), file).arg(number).arg(date);
 }
 
 QString integrateMessage(const QString &lesson, const QStringList &sources)

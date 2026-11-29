@@ -2,7 +2,7 @@
 
 #include "core/Files.h"
 #include "core/History.h"
-#include "core/Reorganize.h"
+#include "core/Course.h"
 #include "core/Model.h"
 #include "core/NewLesson.h"
 #include "core/Plans.h"
@@ -18,6 +18,8 @@
 #include <QJsonDocument>
 #include <QMutex>
 #include <QSet>
+
+#include <functional>
 #include <QThread>
 
 #include <future>
@@ -130,7 +132,7 @@ Result execute(const Project &project, const Settings &settings, const Style &st
         for (auto it = prepared.wanted.begin(); it != prepared.wanted.end(); ++it)
             chosen.insert(it.key(), QJsonObject{{"numero", it->number}, {"data", it->date}, {"argomento", it->topic}, {"titolo", it->title},
                                                 {"dopo", it->after}, {"nota", it->note}, {"solo", it->only}, {"gruppo", QJsonArray::fromStringList(it->group)},
-                                                {"posto", it->rank}});
+                                                {"posto", it->rank}, {"approfondimento", it->deepening}});
         QJsonArray tasks;
         for (const sort::Task &t : std::as_const(prepared.tasks))
             tasks.append(QJsonObject{{"id", QString::number(tasks.size() + 1)}, {"tipo", t.kind}, {"lezione", t.lesson}, {"titolo", t.title},
@@ -219,8 +221,14 @@ Result execute(const Project &project, const Settings &settings, const Style &st
             group << title.toString();
         wanted.insert(it.key(), Convert::Wanted{w.value("numero").toInt(), w.value("data").toString(), w.value("argomento").toString(),
                                                 w.value("titolo").toString(), w.value("dopo").toString(), w.value("nota").toString(),
-                                                w.value("solo").toString(), group, w.value("posto").toInt(-1)});
+                                                w.value("solo").toString(), group, w.value("posto").toInt(-1), w.value("approfondimento").toString()});
     }
+    // gli argomenti in cui la conversione colloca le sue lezioni: lì un compito dell'agente aspetta che abbia finito (un
+    // file, uno alla volta)
+    QSet<QString> converted;
+    for (auto it = wanted.begin(); it != wanted.end(); ++it)
+        if (pending.contains(it.key()) && !it->topic.isEmpty())
+            converted.insert(it->topic);
     // la conversione, in un thread suo
     std::future<Convert::Result> converting = std::async(std::launch::async, [&] {
         return pending.isEmpty() ? Convert::Result{} : Convert(project, settings, style, control).run(pending, wanted);
@@ -366,10 +374,11 @@ Result execute(const Project &project, const Settings &settings, const Style &st
         }
     };
     // i compiti, quanti la velocità permette (Model::parallelAgents) e mai due sulla stessa lezione
-    auto runTasks = [&](const QStringList &kinds) {
+    auto runTasks = [&](const QStringList &kinds, const std::function<bool(const QJsonObject &)> &now) {
         QList<int> todo;
         for (int i = 0; i < tasks.size(); ++i)
-            if (kinds.contains(tasks[i].toObject().value("tipo").toString()) && tasks[i].toObject().value("stato").toString() != "fatta")
+            if (kinds.contains(tasks[i].toObject().value("tipo").toString()) && tasks[i].toObject().value("stato").toString() != "fatta"
+                && now(tasks[i].toObject()))
                 todo << i;
         QSet<QString> busy;
         QMutex queue;
@@ -411,20 +420,28 @@ Result execute(const Project &project, const Settings &settings, const Style &st
         worker();
         other.get();
     };
-    runTasks({"integra", "piano"});      // le parti di un piano dell'agente hanno la stessa «lezione» (nessuna): una alla volta
+    // le parti di un piano dell'agente hanno la stessa «lezione» (nessuna): una alla volta
+    auto waits = [&](const QJsonObject &t) { return converted.contains(t.value("lezione").toString()); };
+    runTasks({"integra", "piano"}, [&](const QJsonObject &t) { return !waits(t); });
     out.converted = converting.get();
     if (!stopped && !out.converted.stopped && !(control && (control->stopped() || control->pausedUntil().isValid()))) {
         tasks = state.value("compiti").toArray();
-        runTasks({"fondi"});                           // le lezioni nuove dell'agente: dopo, con i nomi che restano liberi
+        // ciò che aspettava la conversione, e le lezioni nuove dell'agente: dopo, con i nomi che restano liberi
+        runTasks({"integra", "fondi"}, [&](const QJsonObject &t) { return t.value("tipo").toString() == "fondi" || waits(t); });
     }
     if (control)
         control->onPause = previousPause;
-    // l'ordine nuovo degli argomenti, quando tutti sono al loro posto
+    // l'ordine nuovo degli argomenti, quando tutti sono al loro posto: per file (un argomento nuovo dal suo titolo, come
+    // l'ha ricordato course::place); poi i numeri delle lezioni, l'ordine delle date
     if (!stopped && !out.converted.stopped && !(control && (control->stopped() || control->pausedUntil().isValid()))) {
         QStringList order;
-        for (const QJsonValue &title : state.value("ordine").toArray())
-            order << title.toString();
-        if (!order.isEmpty() && reorganize::reorder(project, order))
+        for (const QJsonValue &v : state.value("ordine").toArray()) {
+            const QString key = v.toString();
+            if (const QString file = key.startsWith("new:") ? course::newTopic(project, key.mid(4)) : key; !file.isEmpty())
+                order << file;
+        }
+        course::renumber(project);
+        if (!order.isEmpty() && course::reorder(project, order))
             change([&](QJsonObject &s) {
                 QJsonArray done = s.value("fatto").toArray();
                 done.append(QStringLiteral("argomenti riordinati come nel piano"));

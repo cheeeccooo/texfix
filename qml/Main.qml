@@ -303,7 +303,7 @@ ApplicationWindow {
     FileDialog {
         id: sourcesDialog
         property string lesson
-        title: "Il materiale da aggiungere alla lezione"
+        title: "Il materiale da aggiungere all'argomento"
         fileMode: FileDialog.OpenFiles
         onAccepted: Workspace.addMaterial(Workspace.localPaths(selectedFiles), lesson)
     }

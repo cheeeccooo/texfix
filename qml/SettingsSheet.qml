@@ -17,7 +17,8 @@ TxSheet {
         { key: "qualita", label: "Qualità", hint: "Più qualità costa di più e ci mette di più." },
         { key: "figure_scansioni", label: "Figure delle scansioni", hint: "" },
         { key: "figure_tex", label: "Figure dei .tex", hint: "" },
-        { key: "impaginazione", label: "Impaginazione", hint: "Da sola: dopo ogni conversione." }
+        { key: "impaginazione", label: "Impaginazione", hint: "Da sola: dopo ogni conversione." },
+        { key: "date", label: "Riconosci le date delle lezioni", hint: "Sì: dalle fonti Texfix capisce quando è stato spiegato ogni concetto, e dentro ogni argomento le lezioni vanno in ordine di data. No: il materiale va negli argomenti senza date." }
     ]
     property int revision: 0                           // cambia quando cambiano le impostazioni: le voci si rileggono
     Connections { target: Workspace; function onSettingsChanged() { root.revision++ } }

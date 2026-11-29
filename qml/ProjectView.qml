@@ -651,6 +651,7 @@ Item {
                 visible: root.leftTab === 0
                 currentFile: editor.currentFile
                 onFileChosen: file => root.openFile(file)
+                onLineChosen: (file, line) => root.openFile(file, line)
                 onPanelAsked: (panel, lesson) => { root.openFile(panel); editor.showLesson(lesson) }
                 onMaterialAsked: root.materialAsked()
                 onSourcesAsked: lesson => root.sourcesAsked(lesson)

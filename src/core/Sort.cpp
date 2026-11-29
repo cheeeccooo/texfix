@@ -684,8 +684,13 @@ Prepared prepare(const Project &project, const QJsonObject &document)
     }
     // l'ordine nuovo degli argomenti, se l'utente l'ha tenuto: si applica alla fine del lavoro, quando ci sono tutti
     if (const QJsonObject order = document.value("ordine").toObject(); order.value("valore").toBool())
-        for (const QJsonValue &v : order.value("proposta").toArray())
-            out.order << v.toObject().value("title").toString();
+        for (const QJsonValue &v : order.value("proposta").toArray()) {
+            const QString key = v.toObject().value("key").toString();
+            if (key.startsWith("new:"))
+                out.order << key;
+            else if (const QString file = lessonOf.value(key); !file.isEmpty())
+                out.order << file;
+        }
     // le fonti smistate (tutto ciò che contenevano è in un pezzo, nel corso o saltato) vanno fra le usate; i doppioni si tolgono
     QSet<QString> read;
     for (const QJsonObject &src : std::as_const(sources))

@@ -50,7 +50,9 @@ Rectangle {
                       tolta: { text: "tolta", color: Theme.idle } })[row.state] || { text: row.state, color: Theme.idle }
         return row.kind === "error" ? { text: "errore", color: Theme.bad } : { text: row.kind === "wide" ? "riga troppo larga" : "riga troppo vuota", color: Theme.warn }
     }
-    function nameOf(row) {
+    // il nome di un elemento, e in quale lezione dell'argomento sta
+    function nameOf(row) { return kindName(row) + (row.piece ? " · " + row.piece : "") }
+    function kindName(row) {
         if (row.type === "doubt")                     // la domanda si legge resa nella scheda: qui il suo numero
             return "Dubbio " + ((row.id || "").split("-d")[1] || "")
         if (row.type === "declared")

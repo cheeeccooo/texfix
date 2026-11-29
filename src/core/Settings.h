@@ -17,6 +17,7 @@ struct Settings {
     QString scanFigures = "ridisegna";     // figure delle scansioni: ridisegna | ritaglia
     QString texFigures = "tieni";          // figure dei .tex: tieni | ridisegna
     QString layout = "da_sola";            // impaginazione: da_sola (dopo Converti) | a_richiesta
+    QString dates = "si";                  // riconosci le date delle lezioni: si | no (senza, ogni pezzo è `\lezione{}{}`)
     rules::Profile profile;                // il profilo del progetto (Project::PROFILE): le regole editoriali del corso
     QString style;                         // lo stile importato (<nome>.sty nella radice); vuoto: nessuno
     QStringList packages;                  // i pacchetti che le figure chiedono oltre lo stile (circuitikz…)

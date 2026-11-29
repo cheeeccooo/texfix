@@ -22,9 +22,11 @@ QString Settings::*member(const QString &key)
         return &Settings::texFigures;
     if (key == "impaginazione")
         return &Settings::layout;
+    if (key == "date")
+        return &Settings::dates;
     return nullptr;
 }
-const char *const KEYS[] = {"scrittura", "qualita", "figure_scansioni", "figure_tex", "impaginazione"};
+const char *const KEYS[] = {"scrittura", "qualita", "figure_scansioni", "figure_tex", "impaginazione", "date"};
 }
 
 QList<Settings::Choice> Settings::choices(const QString &key)
@@ -39,6 +41,8 @@ QList<Settings::Choice> Settings::choices(const QString &key)
         return {{"tieni", "Tieni il codice"}, {"ridisegna", "Ridisegna"}};
     if (key == "impaginazione")
         return {{"da_sola", "Da sola"}, {"a_richiesta", "Quando lo chiedo"}};
+    if (key == "date")
+        return {{"si", "Sì"}, {"no", "No"}};
     return {};
 }
 

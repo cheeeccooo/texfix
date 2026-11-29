@@ -73,7 +73,7 @@ Rectangle {
         isOpen: row => !root.accepted(row)
         badgeOf: row => row.drawing ? { text: "rigenerazione in corso", color: Theme.accent }
                         : root.accepted(row) ? { text: "accettata", color: Theme.accepted } : { text: "da rivedere", color: Theme.warn }
-        nameOf: row => row.name + " · " + root.stateText(row)
+        nameOf: row => row.name + " · " + root.stateText(row) + (row.piece ? " · " + row.piece : "")
         hintOf: row => row.description || ""
         onGoAsked: row => root.figureAsked(row.lesson, row.line)
         stage: figureStage

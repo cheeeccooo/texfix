@@ -128,7 +128,18 @@ Si fanno le voci che il censimento assegna al passo 2 (elenco in fondo a `CENSIM
 
 Un commit per gruppo di voci, così ogni taglio si annulla da solo.
 
-## Passo 3 — La struttura per argomenti con le date · da fare
+## Passo 3 — La struttura per argomenti con le date · fatto (29/11/2026)
+
+Fatto, con le proposte approvate dall'utente: `core/Course` al posto di Reorganize (pezzi, collocazione per data, lo
+stesso giorno nello stesso pezzo, approfondimenti, numeri per data, argomenti nuovi ricordati per titolo e riordinati per
+file); `\approfondimento` in `texfix.sty`; «Riconosci le date delle lezioni» (`Settings::dates`); la conversione colloca
+la lezione subito dopo averla messa insieme (F7); nel lavoro un compito dell'agente aspetta la conversione sullo stesso
+argomento (F8); i compiti dell'agente hanno la data (F9); la regola delle date nella trascrizione (D10); l'albero con le
+lezioni dentro gli argomenti; le revisioni per argomento, con la lezione di ogni elemento (R10); «Aggiungi materiale a
+questo argomento» (F3); gli agenti sanno della struttura. Prova nuova `lessonPieces`; foto di albero, Rivedi dubbi e PDF.
+Dove va un concetto (lezione, approfondimento, senza data) lo deciderà la mappa al passo 4: qui c'è come farlo.
+
+Il testo di com'era previsto:
 
 **Da decidere all'inizio del passo** (la proposta è fra parentesi):
 - un pezzo di lezione dentro un argomento (`\lezione{N}{data}` prima del pezzo, come oggi);

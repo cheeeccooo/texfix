@@ -35,11 +35,11 @@ void chooseVersion(const Project &project, const QString &file, const QString &u
 // titolo, dopo): le colloca chiudi_lezione. Restano alla chiusura.
 constexpr const char *PROCEDURES = "salvataggi/procedure.json";
 void addPlacements(const Project &project, const QJsonObject &placements);
-// Mette una lezione nel documento, in fondo, se non c'è (poi la colloca reorganize::place). Vero se l'ha messa.
+// Mette una lezione nel documento, in fondo, se non c'è (poi la colloca course::place). Vero se l'ha messa.
 bool addToMain(const Project &project, const QString &lesson);
 // Chiude una lezione scritta dall'agente: la mette nel documento se manca, aggiunge i marcatori dei blocchi che
 // mancano, porta le fonti fra quelle usate e, se ha una collocazione, la mette nel suo argomento
-// (reorganize::place). Restituisce che cosa ha fatto.
+// (course::place). Restituisce che cosa ha fatto.
 QStringList settle(const Project &project, const QStringList &boxes, const QString &figureEnv, const QString &lesson, const QStringList &sources);
 // Le versioni delle fonti. versionOf: la fonte già usata che ha lo stesso nome (senza maiuscole, punteggiatura e « (2)») e
 // la stessa estensione di un file che arriva, e se è identica. Una versione nuova la smista core/Sort: prende il posto

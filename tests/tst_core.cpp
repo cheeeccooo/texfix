@@ -11,7 +11,7 @@
 #include "core/Prompts.h"
 #include "core/Model.h"
 #include "core/Concepts.h"
-#include "core/Reorganize.h"
+#include "core/Course.h"
 #include "core/Run.h"
 #include "core/Worker.h"
 #include "core/Review.h"
@@ -376,7 +376,7 @@ private slots:
         QCOMPARE(r.failure, QString());
         QCOMPARE(r.written(), 1);
         QCOMPARE(r.cost, 1.25);                                                        // trascrizione, verifica, titolo, disegno, revisione
-        QCOMPARE(r.lessons[0].file, "src/src1.tex");
+        QCOMPARE(r.lessons[0].file, "src/arg1.tex");                                  // subito nel suo argomento
         QCOMPARE(r.lessons[0].doubts, 1);
         QCOMPARE(r.lessons[0].figures, 0);                                             // la figura è stata disegnata e inserita
         QCOMPARE(figures::all(p).size(), 1);
@@ -2000,7 +2000,7 @@ private slots:
         for (int n : {1, 2, 3})
             files::write(p.path(QStringLiteral("src/src%1.tex").arg(n)), QStringLiteral("\\section{S%1}\n\\lezione{%1}{}\n").arg(n));
         for (int n : {3, 2})
-            QVERIFY(newlesson::addToMain(p, QStringLiteral("src/src%1.tex").arg(n)));      // in fondo: il posto lo dà reorganize::place
+            QVERIFY(newlesson::addToMain(p, QStringLiteral("src/src%1.tex").arg(n)));      // in fondo: il posto lo dà course::place
         QVERIFY(!newlesson::addToMain(p, "src/src2.tex"));                              // c'è già
         QCOMPARE(p.inputs(), (QStringList{"src/src1.tex", "src/src3.tex", "src/src2.tex"}));
         QVERIFY(files::read(p.path("main.tex")).contains("\\input{src/src3.tex}\n\\clearpage\n\n\\input{src/src2.tex}\n\\clearpage\n"));
@@ -2086,9 +2086,10 @@ private slots:
                                                                           "\\input{src/arg3.tex}\n\\clearpage\n\n\\input{src/arg4.tex}\n\\clearpage\n\n\\end{document}"));
         for (const auto &[n, title] : {std::pair{1, "Uno"}, {2, "Due"}, {3, "Tre"}, {4, "Quattro"}})
             files::write(p.path(QStringLiteral("src/arg%1.tex").arg(n)), QStringLiteral("\\section{%1}\n").arg(title));
-        QVERIFY(reorganize::reorder(p, {"Tre", "Uno", "Due", "Cinque"}));                // Quattro non è nominato: resta
-        QCOMPARE(p.inputs(), (QStringList{"src/arg3.tex", "src/arg1.tex", "src/arg2.tex", "src/arg4.tex"}));
-        QVERIFY(!reorganize::reorder(p, {"Tre", "Uno", "Due"}));                        // già così
+        files::write(p.path("src/arg2.tex"), "\\section{Uno}\n");                             // due argomenti con lo stesso titolo: per file
+        QVERIFY(course::reorder(p, {"src/arg3.tex", "src/arg2.tex", "src/arg1.tex", "src/arg9.tex"}));   // il quarto non è nominato: resta
+        QCOMPARE(p.inputs(), (QStringList{"src/arg3.tex", "src/arg2.tex", "src/arg1.tex", "src/arg4.tex"}));
+        QVERIFY(!course::reorder(p, {"src/arg3.tex", "src/arg2.tex", "src/arg1.tex"}));    // già così
     }
 
     // Il programma del corso: il modello lo legge una volta, poi la risposta è tenuta; senza programma, niente.
@@ -2135,14 +2136,14 @@ private slots:
             files::write(p.path(file), "\\section{" + title + "}\n\\lezione{" + QString::number(n) + "}{}\n");
             QString text = files::read(p.path("main.tex"));
             files::write(p.path("main.tex"), text.replace("\\end{document}", "\\input{" + file + "}\n\\clearpage\n\n\\end{document}"));
-            QCOMPARE(reorganize::place(p, file, {}, title, reorganize::anchor(p, group, rank, {})), QString());
+            QCOMPARE(course::place(p, file, course::Where{{}, title, course::anchor(p, group, rank, {}), {}}), QString());
         };
-        // un'altra lezione che aspetta il suo posto non fa da riferimento
+        // un argomento con lo stesso titolo che non è nato da questo piano non fa da riferimento
         ready(4, "Terapia", 2);
         files::write(p.path("src/src9.tex"), "\\section{Clinica}\n");
         QString text = files::read(p.path("main.tex"));
         files::write(p.path("main.tex"), text.replace("\\end{document}", "\\input{src/src9.tex}\n\\end{document}"));
-        QCOMPARE(reorganize::anchor(p, group, 1, {}), "src/arg1.tex");             // prima di «Terapia», non dopo src9
+        QCOMPARE(course::anchor(p, group, 1, {}), "src/arg1.tex");                 // prima di «Terapia», non dopo src9
         files::write(p.path("main.tex"), files::read(p.path("main.tex")).replace("\\input{src/src9.tex}\n", ""));
         ready(2, "Clinica", 0);
         ready(3, "Neurobiologia", 1);
@@ -2150,7 +2151,74 @@ private slots:
         for (const Lesson &l : p.lessons())
             titles << l.title;
         QCOMPARE(titles, (QStringList{"Limiti", "Clinica", "Neurobiologia", "Terapia"}));
-        QCOMPARE(reorganize::anchor(p, group, -1, "src/arg1.tex"), "src/arg1.tex");   // fuori da un gruppo: il posto dato
+        QCOMPARE(course::anchor(p, group, -1, "src/arg1.tex"), "src/arg1.tex");       // fuori da un gruppo: il posto dato
+    }
+
+    // Dentro un argomento: i pezzi delle lezioni in ordine di data, lo stesso giorno insieme, un approfondimento in fondo
+    // alla sua lezione, una lezione senza data in fondo; i numeri sono l'ordine delle date in tutto il corso.
+    void lessonPieces()
+    {
+        QTemporaryDir dir;
+        const QString root = dir.filePath("prova");
+        QCOMPARE(Project::create(root), QString());
+        const Project p(root);
+        QString main = files::read(p.path("main.tex"));
+        files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/arg1.tex}\n\\clearpage\n\n\\input{src/arg2.tex}\n\\clearpage\n\n\\end{document}"));
+        files::write(p.path("src/arg1.tex"), "\\section{Limiti}\nIntroduzione.\n\n\\lezione{1}{01/10/2026}\nUno.\n\n\\lezione{2}{15/10/2026}\nTre.\n"
+                                             "\n\\approfondimento{Storia}\nCauchy.\n");
+        files::write(p.path("src/arg2.tex"), "\\section{Serie}\n\\lezione{3}{08/10/2026}\nSerie.\n");
+        const QList<course::Piece> before = course::pieces(files::read(p.path("src/arg1.tex")));
+        QCOMPARE(before.size(), 2);
+        QCOMPARE(before[0].date, "01/10/2026");
+        QCOMPARE(before[1].deepenings, QStringList{"Storia"});
+
+        auto lesson = [&](const QString &file, const QString &text) {
+            files::write(p.path(file), text);
+            files::write(p.path("main.tex"), files::read(p.path("main.tex")).replace("\\end{document}", "\\input{" + file + "}\n\\clearpage\n\n\\end{document}"));
+        };
+        // una data in mezzo: prima della lezione più tardi
+        lesson("src/src4.tex", "\\section{Limiti destri}\n\\lezione{4}{08/10/2026}\nDue.\n");
+        QCOMPARE(course::place(p, "src/src4.tex", course::Where{"src/arg1.tex", {}, {}, {}}), QString());
+        // lo stesso giorno: nello stesso pezzo, prima dei suoi approfondimenti
+        lesson("src/src5.tex", "\\section{Altro}\n\\lezione{5}{15/10/2026}\nQuattro.\n");
+        QCOMPARE(course::place(p, "src/src5.tex", course::Where{"src/arg1.tex", {}, {}, {}}), QString());
+        // un approfondimento: in fondo alla lezione del suo giorno
+        lesson("src/src6.tex", "\\section{Altro}\n\\lezione{6}{01/10/2026}\nEpsilon e delta.\n");
+        QCOMPARE(course::place(p, "src/src6.tex", course::Where{"src/arg1.tex", {}, {}, "Definizione rigorosa"}), QString());
+        // senza data: un pezzo in fondo
+        lesson("src/src7.tex", "\\section{Altro}\n\\lezione{7}{}\nEsercizi.\n");
+        QString placed;
+        QCOMPARE(course::place(p, "src/src7.tex", course::Where{"src/arg1.tex", {}, {}, {}}, &placed), QString());
+        QCOMPARE(placed, "src/arg1.tex");
+        QCOMPARE(p.inputs(), (QStringList{"src/arg1.tex", "src/arg2.tex"}));
+        QCOMPARE(files::read(p.path("src/arg1.tex")),
+                 "\\section{Limiti}\nIntroduzione.\n\n\\lezione{1}{01/10/2026}\nUno.\n\n\\approfondimento{Definizione rigorosa}\nEpsilon e delta.\n\n"
+                 "\\lezione{4}{08/10/2026}\nDue.\n\n\\lezione{2}{15/10/2026}\nTre.\n\nQuattro.\n\n\\approfondimento{Storia}\nCauchy.\n\n"
+                 "\\lezione{7}{}\nEsercizi.\n");
+
+        // i numeri: l'ordine delle date di tutto il corso (l'8 ottobre è anche nell'argomento delle serie); senza data niente
+        QCOMPARE(course::renumber(p), 4);                                                   // 4→2, 2→3, 7→nessuno, 3→2
+        QVERIFY(files::read(p.path("src/arg1.tex")).contains("\\lezione{1}{01/10/2026}\nUno.\n\n\\approfondimento{Definizione rigorosa}"));
+        QVERIFY(files::read(p.path("src/arg1.tex")).contains("\\lezione{2}{08/10/2026}\nDue."));
+        QVERIFY(files::read(p.path("src/arg1.tex")).contains("\\lezione{3}{15/10/2026}\nTre."));
+        QVERIFY(files::read(p.path("src/arg1.tex")).endsWith("\\lezione{}{}\nEsercizi.\n"));
+        QCOMPARE(files::read(p.path("src/arg2.tex")), "\\section{Serie}\n\\lezione{2}{08/10/2026}\nSerie.\n");
+        QCOMPARE(course::renumber(p), 0);                                                   // già così
+
+        // un approfondimento senza la sua lezione, in un argomento nuovo: un pezzo senza data a sé; e texfix.sty lo sa scrivere
+        lesson("src/src8.tex", "\\section{Altro}\n\\lezione{8}{}\nIl teorema di Bolzano.\n");
+        QCOMPARE(course::place(p, "src/src8.tex", course::Where{{}, "Continuità", "src/arg1.tex", "Bolzano"}, &placed), QString());
+        QCOMPARE(placed, "src/arg3.tex");
+        QCOMPARE(p.inputs(), (QStringList{"src/arg1.tex", "src/arg3.tex", "src/arg2.tex"}));
+        QCOMPARE(files::read(p.path("src/arg3.tex")), "\\section{Continuità}\n\n\\lezione{}{}\n\n\\approfondimento{Bolzano}\nIl teorema di Bolzano.\n");
+        QCOMPARE(course::newTopic(p, "Continuità"), "src/arg3.tex");
+        QVERIFY(files::read(p.path("texfix.sty")).contains("\\providecommand{\\approfondimento}[1]"));
+        if (hasLatexmk()) {                                                             // il documento compila
+            Compiler compiler;
+            compiler.setProject(p);
+            const BuildResult b = build(compiler, {});
+            QVERIFY2(!b.hasErrors(), qPrintable(b.issues.isEmpty() ? b.failure : b.issues.first().text));
+        }
     }
 
     // Il materiale nuovo va negli argomenti, e ogni pezzo ricorda la sua lezione.
@@ -2168,8 +2236,8 @@ private slots:
         QCOMPARE(newlesson::nextNumber(p), 4);
 
         // un argomento nuovo in testa, e una lezione in fondo a un argomento che c'è
-        QCOMPARE(reorganize::place(p, "src/src2.tex", {}, "Serie numeriche", "^"), QString());
-        QCOMPARE(reorganize::place(p, "src/src3.tex", "src/arg1.tex", {}), QString());
+        QCOMPARE(course::place(p, "src/src2.tex", course::Where{{}, "Serie numeriche", "^", {}}), QString());
+        QCOMPARE(course::place(p, "src/src3.tex", course::Where{"src/arg1.tex", {}, {}, {}}), QString());
         QCOMPARE(p.inputs(), (QStringList{"src/arg2.tex", "src/arg1.tex"}));
         QVERIFY(!QFileInfo::exists(p.path("src/src2.tex")));
         QCOMPARE(files::read(p.path("src/arg2.tex")), "\\section{Serie numeriche}\n\n\\lezione{2}{}\n\\subsection{Criteri}\nIl criterio del rapporto.\n");
@@ -2195,7 +2263,7 @@ private slots:
                                                                 QJsonObject{{"key", "L1"}, {"title", "Serie numeriche"}}}},
                                         {"valore", true}};
         const sort::Prepared fused = sort::prepare(p, ordered);
-        QCOMPARE(fused.order, (QStringList{"Successioni", "Serie numeriche"}));
+        QCOMPARE(fused.order, (QStringList{"new:Successioni", "src/arg2.tex"}));         // per file: i nuovi per titolo, ritrovati alla fine
         QCOMPARE(fused.failure, QString());
         QCOMPARE(fused.sources, QStringList{"fonti/coda/A · Successioni.tex"});
         QCOMPARE(fused.wanted.value("fonti/coda/A · Successioni.tex").title, "Successioni");
@@ -2349,7 +2417,7 @@ private slots:
         files::write(p.path("src/src2.tex"), two);
         files::write(p.path("salvataggi/dubbi/src2.json"), R"({"dubbi":[{"id":"src2-d1","what":"quattro o quarto?","latex":"Testo quattro.","readings":[{"text":"quattro","latex":"Testo quattro."},{"text":"quarto","latex":"Testo quarto."}]}]})");
 
-        const QList<reorganize::Section> all = reorganize::sections(p);
+        const QList<course::Section> all = course::sections(p);
         QCOMPARE(all.size(), 4);
         QCOMPARE(all[1].id, "src/src1.tex#2");
         QCOMPARE(all[1].title, "Serie: primi esempi");
@@ -2357,10 +2425,10 @@ private slots:
         QCOMPARE(all[0].lines.size(), 5);                                             // il \paragraph resta nella sua sezione
 
         // la lezione 2 in fondo all'argomento dei limiti: i suoi dubbi seguono il passo, e lì si decidono
-        QCOMPARE(reorganize::place(p, "src/src2.tex", "src/src1.tex", {}), QString());
+        QCOMPARE(course::place(p, "src/src2.tex", course::Where{"src/src1.tex", {}, {}, {}}), QString());
         QCOMPARE(p.inputs(), QStringList{"src/src1.tex"});
-        QCOMPARE(reorganize::sections(p).size(), 4);
-        QCOMPARE(reorganize::sections(p)[3].lesson, 2);
+        QCOMPARE(course::sections(p).size(), 4);
+        QCOMPARE(course::sections(p)[3].lesson, 2);
         QCOMPARE(review::doubts(p, "src/src1.tex").size(), 1);
         QCOMPARE(review::choose(p, "src/src1.tex", "src2-d1", 1), QString());
         QVERIFY(files::read(p.path("src/src1.tex")).contains("Testo quarto."));
@@ -3622,7 +3690,7 @@ private slots:
         QVERIFY(!resumedIds.isEmpty());
         QVERIFY(std::all_of(resumedIds.begin(), resumedIds.end(), [&](int id) { return id > lastBefore; }));
         QVERIFY(std::any_of(resumed.begin(), resumed.end(), [](const QJsonObject &e) {
-            return e.value("tipo").toString() == "passo" && e.value("testo").toString() == "Compilo src/src2.tex" && e.value("stato").toString() == "fatto"
+            return e.value("tipo").toString() == "passo" && e.value("testo").toString() == "Compilo src/arg1.tex" && e.value("stato").toString() == "fatto"
                    && e.value("esito").toString() == "pulita" && !e.value("cantiere").toString().isEmpty(); }));
         QVERIFY(std::any_of(resumed.begin(), resumed.end(), [](const QJsonObject &e) {   // la fase saltata dice perché
             return e.value("fase").toString() == "Impaginazione" && e.value("stato").toString() == "saltata" && e.value("nota").toString().contains("a richiesta"); }));

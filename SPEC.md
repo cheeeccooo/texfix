@@ -221,8 +221,16 @@ sua analisi, un esempio, un esercizio) va dove serve, anche se il file da cui vi
   poteva essere per data, e Riorganizza passava dall'una all'altra).
 - **[S]** Il materiale nuovo va nell'argomento con cui si sovrappone (con le stesse scelte: fondi, a parte, salta) o in un
   argomento nuovo, messo nel punto della scaletta dove sta meglio (il programma del corso, se c'è, dà l'ordine). Ogni
-  pezzo ricorda la lezione da cui viene (`\lezione{N}{data}` prima del pezzo). Le date dentro gli argomenti, gli
-  approfondimenti e le lezioni senza data: passo 3 di PIANO.md.
+  pezzo ricorda la lezione da cui viene (`\lezione{N}{data}` prima del pezzo).
+- **[S]** **Le date** («Riconosci le date delle lezioni», nelle impostazioni, accesa da sé): dentro un argomento le
+  lezioni vanno in ordine di data, e ciò che viene dallo stesso giorno sta nello stesso pezzo. Una lezione senza data è
+  `\lezione{}{}`. I numeri delle lezioni sono l'ordine delle date in tutto il corso e si rifanno da soli, senza modello;
+  nel PDF si legge solo la data.
+- **[S]** **Un approfondimento** (`\approfondimento{titolo}`, uguale in ogni stile) sta in fondo alla lezione del suo
+  giorno: ciò che la approfondisce senza essere stato spiegato quel giorno. Senza la sua lezione diventa un pezzo senza
+  data a sé.
+- **[S]** L'albero mostra dentro ogni argomento le sue lezioni con la data e gli approfondimenti; le revisioni vanno per
+  argomento e dicono di ogni elemento in quale lezione sta.
 
 ### 3.6 La conversione
 La conversione non è più un tasto: è il modo in cui «Avvia» scrive una lezione nuova da una fonte sola.

@@ -280,7 +280,7 @@ Rectangle {
             spacing: Theme.gap
             readonly property bool inside: deck.lesson !== ""
             readonly property int at: deck.groups.findIndex(g => g.row.lesson === deck.lesson)
-            TxButton { visible: parent.inside; text: "←  Lezioni"; hint: "Tutte le lezioni (Esc)"; onClicked: deck.back() }
+            TxButton { visible: parent.inside; text: "←  Argomenti"; hint: "Tutti gli argomenti (Esc)"; onClicked: deck.back() }
             TxLabel {
                 Layout.fillWidth: true
                 text: parent.inside ? deck.lessonTitle : deck.title
@@ -295,8 +295,8 @@ Rectangle {
                 font.pixelSize: Theme.smallSize
             }
             Slot { visible: deck.group !== null; sourceComponent: deck.group ? deck.lessonActions : null; row: deck.group ? deck.group.row : ({}); group: deck.group || ({ row: {}, cards: [] }) }
-            TxButton { visible: parent.inside; text: "‹"; hint: "La lezione prima (←)"; enabled: parent.at > 0; onClicked: deck.stepLesson(-1) }
-            TxButton { visible: parent.inside; text: "›"; hint: "La lezione dopo (→)"; enabled: parent.at >= 0 && parent.at < deck.groups.length - 1; onClicked: deck.stepLesson(1) }
+            TxButton { visible: parent.inside; text: "‹"; hint: "L'argomento prima (←)"; enabled: parent.at > 0; onClicked: deck.stepLesson(-1) }
+            TxButton { visible: parent.inside; text: "›"; hint: "L'argomento dopo (→)"; enabled: parent.at >= 0 && parent.at < deck.groups.length - 1; onClicked: deck.stepLesson(1) }
             RowLayout { id: actionRow; visible: !parent.inside; spacing: Theme.gap }
         }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
@@ -344,7 +344,7 @@ Rectangle {
                             }
                             TxLabel {
                                 text: (lessonRow.pending > 0 ? lessonRow.pending + " da rivedere su " + lessonRow.modelData.cards.length : "tutto deciso, " + lessonRow.modelData.cards.length)
-                                      + (lessonRow.modelData.row.done === true ? " · lezione fatta" : "")
+                                      + (lessonRow.modelData.row.done === true ? " · argomento fatto" : "")
                                 color: lessonRow.pending > 0 ? Theme.warn : Theme.textFaint
                                 font.pixelSize: Theme.smallSize
                             }
@@ -361,7 +361,7 @@ Rectangle {
             visible: deck.lesson === "" && deck.groups.length === 0 || deck.lesson !== "" && deck.cards.length === 0
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
-            text: deck.lesson === "" ? deck.emptyText : "In questa lezione non c'è niente da rivedere."
+            text: deck.lesson === "" ? deck.emptyText : "In questo argomento non c'è niente da rivedere."
             color: Theme.textFaint
         }
 

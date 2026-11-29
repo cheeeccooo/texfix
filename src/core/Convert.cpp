@@ -9,7 +9,7 @@
 #include "core/NewLesson.h"
 #include "core/Pages.h"
 #include "core/Prompts.h"
-#include "core/Reorganize.h"
+#include "core/Course.h"
 #include "core/Sources.h"
 #include "core/TexSource.h"
 #include "core/Tools.h"
@@ -465,14 +465,18 @@ Convert::Result Convert::run(const QStringList &sources, const QHash<QString, Wa
     // un lavoro ripreso: i nomi dati alle lezioni e quelle già messe nel documento restano (niente lezioni scritte due volte)
     const QJsonObject before = readJson(m_project.path(RUNNING));
     QJsonObject names = before.value("nomi").toObject();
-    QStringList assembled;
+    QStringList assembled, settled;                    // messe insieme; già nel loro argomento
     for (const QJsonValue &v : before.value("scritte").toArray())
         assembled << v.toString();
+    for (const QJsonValue &v : before.value("collocate").toArray())
+        settled << v.toString();
+    QJsonObject born = before.value("nati").toObject();   // il nome con cui è nata ogni lezione (srcN: le sue figure)
     QMutex runningMutex;
     auto saveRunning = [&] {
         QMutexLocker lock(&runningMutex);
         writeJson(m_project.path(RUNNING), QJsonObject{{"fonti", QJsonArray::fromStringList(sources)}, {"scelte", chosen}, {"nomi", names},
-                                                       {"scritte", QJsonArray::fromStringList(assembled)}});
+                                                       {"scritte", QJsonArray::fromStringList(assembled)},
+                                                       {"collocate", QJsonArray::fromStringList(settled)}, {"nati", born}});
     };
     saveRunning();
     auto progress = [&](double fraction, const QString &label) {
@@ -598,7 +602,7 @@ Convert::Result Convert::run(const QStringList &sources, const QHash<QString, Wa
             const QString kept = names.value(work.source).toString();
             if (!kept.isEmpty() && assembled.contains(work.source) && m_project.inputs().contains(kept)) {
                 work.file = kept;
-                work.name = QFileInfo(kept).completeBaseName();
+                work.name = born.value(work.source).toString(QFileInfo(kept).completeBaseName());
                 work.assembled = true;
                 const tx::Lesson there = Project::lessonOf(kept, files::read(m_project.path(kept)));
                 work.lesson.number = there.number;
@@ -618,6 +622,7 @@ Convert::Result Convert::run(const QStringList &sources, const QHash<QString, Wa
                 while (QFileInfo::exists(m_project.path("src/" + work.name + ".tex")));
                 work.file = QStringLiteral("src/%1.tex").arg(work.name);
                 names[work.source] = work.file;
+                born[work.source] = work.name;
             }
             const int written = work.outline.value("lesson").toString().toInt();
             const QString writtenDate = work.outline.value("date").toString().trimmed();
@@ -634,6 +639,8 @@ Convert::Result Convert::run(const QStringList &sources, const QHash<QString, Wa
             }
             if (work.isTex && work.texDate.isValid() && wanted.value(work.source).number <= 0)
                 work.lesson.date = work.texDate.toString("dd/MM/yyyy");
+            if (m_settings.dates == "no")              // senza le date ogni pezzo è una lezione senza data
+                work.lesson.date.clear();
             lastNumber = qMax(lastNumber, work.lesson.number);
             taken << work.lesson.number;
             total += work.outline.value("chunks").toArray().size();
@@ -716,12 +723,27 @@ Convert::Result Convert::run(const QStringList &sources, const QHash<QString, Wa
                             m_control->log(QStringLiteral("%1, figure dell'autore: %2 tenute, %3 adattate alla colonna, %4 ridisegnate, %5 che non compilano da sole")
                                                .arg(work.file).arg(a.kept).arg(a.fitted).arg(a.redrawn).arg(a.failed));
                     }
-                } else {                                 // ripresa: le figure ancora da disegnare sono quelle del registro
+                } else {                                 // ripresa: le figure ancora da disegnare sono le sue del registro
                     work.lesson.file = work.file;
                     work.figures.clear();
                     for (const figures::Figure &figure : figures::all(m_project))
-                        if (figure.state == "da_inserire" && figures::lessonOf(m_project, figure.id) == work.file)
+                        if (figure.state == "da_inserire" && figure.id.startsWith(work.name + '-') && figures::lessonOf(m_project, figure.id) == work.file)
                             work.figures << figure;
+                }
+                // subito nel suo argomento: figure, errori, righe e impaginazione si fanno lì, dove la lezione resta (F7)
+                if (!settled.contains(work.source)) {
+                    const Wanted chosen = wanted.value(work.source);
+                    QString placed;
+                    const QString error = course::place(m_project, work.file, course::Where{chosen.topic, chosen.title,
+                                                        course::anchor(m_project, chosen.group, chosen.rank, chosen.after), chosen.deepening}, &placed);
+                    if (error.isEmpty()) {
+                        work.file = work.lesson.file = placed;
+                        names[work.source] = placed;
+                        settled << work.source;
+                        saveRunning();
+                    } else {
+                        m_control->log(QStringLiteral("%1 resta una lezione a sé: %2").arg(work.file, error));
+                    }
                 }
                 // le figure, insieme: ridisegnate o ritagliate dalla pagina; quelle che non riescono restano segnaposto
                 progress(0.97, QStringLiteral("preparo le figure"));
@@ -805,16 +827,6 @@ Convert::Result Convert::run(const QStringList &sources, const QHash<QString, Wa
             if (left)
                 continue;
             sources::archive(m_project, it.key());
-        }
-        // ogni lezione scritta va nel suo argomento (ciò che ha da fare la lezione è fatto); senza un posto scelto diventa un
-        // argomento nuovo, in fondo
-        for (Work &work : works) {
-            const Wanted chosen = wanted.value(work.source);
-            if (work.lesson.file.isEmpty())
-                continue;
-            if (const QString error = reorganize::place(m_project, work.lesson.file, chosen.topic, chosen.title,
-                                                             reorganize::anchor(m_project, chosen.group, chosen.rank, chosen.after)); !error.isEmpty())
-                m_control->log(QStringLiteral("%1 resta una lezione a sé: %2").arg(work.lesson.file, error));
         }
         QFile::remove(m_project.path(RUNNING));        // arrivato in fondo: niente da riprendere
     } catch (const Stopped &) {

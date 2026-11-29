@@ -47,7 +47,8 @@ public:
         QString note;                                  // ciò che il corso spiega già: si richiama, non si riscrive
         QString only;                                  // le pagine portano anche altro: solo questi concetti (dal piano)
         QStringList group;                             // gli argomenti nuovi del piano con lo stesso `after`, in ordine
-        int rank = -1;                                 // il posto di questo fra loro (reorganize::anchor)
+        int rank = -1;                                 // il posto di questo fra loro (course::anchor)
+        QString deepening;                             // un approfondimento con questo titolo (course::Where)
     };
     Result run(const QStringList &sources, const QHash<QString, Wanted> &wanted = {});
 

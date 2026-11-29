@@ -8,6 +8,7 @@ Rectangle {
     id: root
     property string currentFile
     signal fileChosen(string file)
+    signal lineChosen(string file, int line)          // una lezione dentro un argomento: il file a quella riga
     color: Theme.panel
 
     component GroupTitle: TxLabel {
@@ -36,11 +37,12 @@ Rectangle {
         property string panel                          // la riga apre un pannello Rivedi su questa lezione
         property string why                            // perché non si è riconosciuta (in arrivo)
         property string status                         // lo stato a parole (una lezione), nel suggerimento
+        property int line: 0                           // una lezione dentro un argomento: si apre il file a questa riga
         property var reviews: []                       // ciò che si rivede di una lezione: nel menu, «Rivedi»
         signal arrowClicked()
         width: parent ? parent.width : 0
         height: Theme.rowHeight
-        color: root.currentFile === file ? Theme.selected : area.containsMouse ? Theme.hover : "transparent"
+        color: root.currentFile === file && line === 0 ? Theme.selected : area.containsMouse ? Theme.hover : "transparent"
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: Theme.gap + 4 + row.indent
@@ -68,7 +70,7 @@ Rectangle {
                 if (mouse.button === Qt.LeftButton && row.arrow !== "" && mouse.x < Theme.gap + 28 + row.indent)
                     return row.arrowClicked()
                 if (mouse.button === Qt.LeftButton)
-                    return row.panel !== "" ? root.panelAsked(row.panel, row.file) : root.fileChosen(row.file)
+                    return row.panel !== "" ? root.panelAsked(row.panel, row.file) : row.line > 0 ? root.lineChosen(row.file, row.line) : root.fileChosen(row.file)
                 if (row.file.includes(":") || row.panel !== "")
                     return                             // un lavoro, non un file
                 fileMenu.file = row.file
@@ -169,11 +171,11 @@ Rectangle {
             height: visible ? implicitHeight : 0
             onTriggered: root.newVersionAsked(target)
         }
-        MenuItem { text: "Aggiungi materiale a questa lezione…"; visible: fileMenu.lesson; height: visible ? implicitHeight : 0; onTriggered: root.sourcesAsked(fileMenu.file) }
+        MenuItem { text: "Aggiungi materiale a questo argomento…"; visible: fileMenu.lesson; height: visible ? implicitHeight : 0; onTriggered: root.sourcesAsked(fileMenu.file) }
         MenuItem { text: "Riconosci di nuovo"; visible: fileMenu.file.startsWith("fonti/coda/"); height: visible ? implicitHeight : 0; onTriggered: Workspace.sortMaterial([fileMenu.file]) }
         MenuItem { text: "Impagina di nuovo, tutta da capo"; visible: fileMenu.lesson && !fileMenu.done; height: visible ? implicitHeight : 0; enabled: !Workspace.busy; onTriggered: root.repaginateAsked(fileMenu.file) }
         MenuItem { text: "Fai decidere al modello tutti i dubbi"; visible: fileMenu.lesson; height: visible ? implicitHeight : 0; onTriggered: Workspace.decideDoubts(fileMenu.file, []) }
-        MenuItem { text: fileMenu.done ? "Non è più fatta" : "Segna come fatta"; visible: fileMenu.lesson; height: visible ? implicitHeight : 0; onTriggered: Workspace.setDone(fileMenu.file, !fileMenu.done) }
+        MenuItem { text: fileMenu.done ? "Non è più fatto" : "Segna come fatto"; visible: fileMenu.lesson; height: visible ? implicitHeight : 0; onTriggered: Workspace.setDone(fileMenu.file, !fileMenu.done) }
     }
 
     // Rivedi, di una lezione: dubbi, correzioni, impaginazione, figure, con quanto resta (✓: tutto deciso)
@@ -270,7 +272,7 @@ Rectangle {
                 Column {
                     id: lessonBlock
                     required property var modelData
-                    readonly property bool hasInside: modelData.sources.length > 0
+                    readonly property bool hasInside: modelData.sources.length > 0 || modelData.pieces.length > 0
                     readonly property bool open: root.openLessons[modelData.file] === true
                     width: column.width
                     TreeRow {
@@ -291,7 +293,20 @@ Rectangle {
                             root.openLessons = all
                         }
                     }
-                    // dentro: le sue fonti (ciò che si rivede sta nel menu, «Rivedi»)
+                    // dentro: le sue lezioni, con la data e gli approfondimenti, poi le sue fonti (ciò che si rivede sta nel
+                    // menu, «Rivedi»)
+                    Repeater {
+                        model: lessonBlock.open ? lessonBlock.modelData.pieces : []
+                        TreeRow {
+                            required property var modelData
+                            indent: 22
+                            file: lessonBlock.modelData.file
+                            line: modelData.line
+                            name: modelData.name
+                            detail: modelData.detail
+                            status: modelData.deepenings.length > 0 ? "Approfondimenti: " + Array.from(modelData.deepenings).join(", ") : ""
+                        }
+                    }
                     Repeater {
                         model: lessonBlock.open ? lessonBlock.modelData.sources : []
                         TreeRow {

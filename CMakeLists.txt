@@ -45,7 +45,7 @@ qt_add_library(texfix_core STATIC
     src/core/Sort.cpp
     src/core/Concepts.cpp
     src/core/Git.cpp
-    src/core/Reorganize.cpp
+    src/core/Course.cpp
     src/core/TexSource.cpp
     src/core/Profiles.cpp
     src/core/Provenance.cpp
