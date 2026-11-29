@@ -2532,8 +2532,11 @@ QVariantMap Workspace::sourceMap() const
         QVariantList parents;
         for (const sources::Parent &p : c.parents)
             parents << QVariantMap{{"name", p.name}, {"file", p.file}, {"pages", p.pages}, {"concepts", p.concepts}};
+        QVariantList units;
+        for (const sources::UnitRef &u : c.units)
+            units << QVariantMap{{"name", u.name}, {"also", u.also}};
         children << QVariantMap{{"file", c.file}, {"name", c.name}, {"arriving", c.arriving}, {"purpose", c.purpose},
-                                {"created", c.created}, {"lessons", lessonsOf(c.lessons)}, {"parents", parents}};
+                                {"created", c.created}, {"lessons", lessonsOf(c.lessons)}, {"parents", parents}, {"units", units}};
     }
     return {{"originals", originals}, {"children", children}};
 }

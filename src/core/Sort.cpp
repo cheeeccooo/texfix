@@ -76,11 +76,14 @@ QJsonObject flatten(const QJsonObject &document)
         return QJsonArray::fromStringList(out);
     };
     QJsonObject out = document;
-    QJsonObject unitNames;                             // il concetto di una fonte → il nome del concetto unito di cui è parte
+    QJsonObject unitNames, unitParts;                  // il concetto di una fonte → il nome del concetto unito, e le sue parti
     for (const QJsonObject &u : std::as_const(unitOf))
-        for (const QJsonValue &item : u.value("items").toArray())
+        for (const QJsonValue &item : u.value("items").toArray()) {
             unitNames.insert(item.toString(), u.value("name"));
+            unitParts.insert(item.toString(), u.value("items"));
+        }
     out["nomi_uniti"] = unitNames;
+    out["parti_uniti"] = unitParts;
     QJsonArray shared;
     for (const QJsonValue &v : document.value("comuni").toArray()) {
         QJsonObject g = v.toObject();
@@ -607,6 +610,27 @@ Prepared prepare(const Project &project, const QJsonObject &plan)
     // un file per ciò che va in un posto: le righe (o le pagine) dei suoi concetti, fonte per fonte; i pezzi di testo e di
     // .tex in un .tex solo, con le macro di tutti; le pagine ritagliate in un PDF per fonte
     int pieceCount = 0;
+    // i concetti uniti di un pezzo (i concetti presi dalle fonti `keys`), con le altre fonti originali dello stesso concetto
+    const QJsonObject unitNames = document.value("nomi_uniti").toObject(), unitParts = document.value("parti_uniti").toObject();
+    auto originalOf = [&](const QString &key) {
+        return QFileInfo(texsource::parseSpec(sources.value(key).value("source").toString()).path).fileName();
+    };
+    auto unitsOf = [&](const QStringList &ids, const QStringList &keys) {
+        QList<sources::UnitRef> out;
+        for (const QString &id : ids) {
+            if (!keys.contains(holderOf(id)) || !unitNames.contains(id))
+                continue;
+            const QString name = unitNames.value(id).toString();
+            if (std::any_of(out.begin(), out.end(), [&](const sources::UnitRef &u) { return u.name == name; }))
+                continue;
+            QStringList also;
+            for (const QJsonValue &part : unitParts.value(id).toArray())
+                if (const QString key = holderOf(part.toString()); !keys.contains(key) && sources.contains(key) && !also.contains(originalOf(key)))
+                    also << originalOf(key);
+            out << sources::UnitRef{name, also};
+        }
+        return out;
+    };
     auto piecesOf = [&](const QStringList &ids, const QString &title, QString *failure) -> QStringList {
         QMap<QString, QList<std::pair<int, int>>> ranges;
         QStringList order;
@@ -655,7 +679,7 @@ Prepared prepare(const Project &project, const QJsonObject &plan)
                     return {};
                 }
                 made << project.relative(target);
-                sources::remember(project, made.last(), {sources::Parent{QFileInfo(path).fileName(), {}, sources::pageRanges(QList<int>(taken.begin(), taken.end())), conceptsOf(key)}}, title);
+                sources::remember(project, made.last(), {sources::Parent{QFileInfo(path).fileName(), {}, sources::pageRanges(QList<int>(taken.begin(), taken.end())), conceptsOf(key)}}, title, unitsOf(ids, {key}));
                 continue;
             }
             if (Pages::kindOf(path) == "tex")
@@ -690,7 +714,7 @@ Prepared prepare(const Project &project, const QJsonObject &plan)
             const QString head = QStringLiteral("% Pezzo preparato da Texfix con %1, per «%2».\n").arg(names.join(", "), title);
             files::write(target, head + texHead + "\\begin{document}\n" + texBody + "\\end{document}\n");
             made.prepend(project.relative(target));
-            sources::remember(project, made.first(), parents, title);
+            sources::remember(project, made.first(), parents, title, unitsOf(ids, texts));
         }
         return made;
     };
@@ -726,7 +750,6 @@ Prepared prepare(const Project &project, const QJsonObject &plan)
         }
     // le pagine di una fonte e le righe vicine portano anche concetti di altri posti: l'agente prende solo i suoi
     // per l'agente, un concetto si chiama con il nome unito: le versioni di fonti diverse sono una cosa sola
-    const QJsonObject unitNames = document.value("nomi_uniti").toObject();
     auto spokenOf = [&](const QString &id) { return unitNames.value(id).toString(titleOf(id)); };
     auto onlyThese = [&](const QStringList &ids, const QString &here) {
         QStringList what, others;
@@ -899,12 +922,22 @@ namespace {
 // contro 0,01 stimati): il prompt della trascrizione con regole e stile, la verifica, la scaletta e il titolo, un giro sulle righe
 // Una parte di un piano dell'agente (un ritocco a una lezione), misurata lo stesso giorno: 0,10 $ per una sezione di cinque
 // voci (stimata 0,95 con la base dei compiti e una pagina per voce); qui con un po' di margine.
-constexpr double PAGE = 0.12, TEX_LINES = 0.23, TEXT_LINES = 0.08, AGENT_BASE = 0.35, LESSON_BASE = 0.08, PLAN_PART = 0.10, PLAN_ENTRY = 0.02;
+// Un argomento nuovo fuso dall'agente da più fonti, misurato il 29/11/2026 (due fonti della stessa lezione, 220-290 righe di
+// .tex e tre pagine a mano): 0,48-0,64 $, circa metà di ciò che costerebbe la conversione della stessa lettura, più poco.
+// Lo stesso rapporto per la lettura dei compiti nelle lezioni del corso (non ancora misurati: AGENT_BASE resta).
+constexpr double PAGE = 0.12, TEX_LINES = 0.23, TEXT_LINES = 0.08, AGENT_BASE = 0.35, LESSON_BASE = 0.08, PLAN_PART = 0.10, PLAN_ENTRY = 0.02,
+                 AGENT_READ = 0.5, FUSE_BASE = 0.05;
+// le correzioni imparate valgono per questo modo di stimare: cambiato il modo, ripartono
+constexpr int ESTIMATE_FORMAT = 2;
 
 QString estimatesFile() { return files::dataDir() + "/stime.json"; }
 
 // le correzioni imparate dai lavori di prima, per qualità: {"normale": {"lessons": 1.3, "agent": 0.8}}
-QJsonObject learned() { return QJsonDocument::fromJson(files::read(estimatesFile()).toUtf8()).object(); }
+QJsonObject learned()
+{
+    const QJsonObject all = QJsonDocument::fromJson(files::read(estimatesFile()).toUtf8()).object();
+    return all.value("versione").toInt() == ESTIMATE_FORMAT ? all : QJsonObject{};
+}
 }
 
 Estimate estimate(const Project &project, const QJsonObject &twoSteps, const QString &quality)
@@ -918,33 +951,59 @@ Estimate estimate(const Project &project, const QJsonObject &twoSteps, const QSt
     for (const QJsonValue &v : plan.value("corso").toArray())
         course.insert(v.toObject().value("key").toString());
     const QJsonObject concepts = plan.value("concetti").toObject();
-    // quanto costa scrivere un concetto del materiale nuovo: dalle sue pagine, o dalle sue righe
-    auto cost = [&](const QString &id) {
-        const QJsonObject c = concepts.value(id).toObject();
-        const QJsonObject source = sources.value(holderOf(id));
-        if (source.isEmpty())                          // un concetto del corso: non si riscrive
-            return 0.0;
-        const int size = qMax(1, c.value("to").toInt() - c.value("from").toInt() + 1);
-        if (source.value("pagine").toBool())
-            return PAGE * size;
-        return (Pages::kindOf(source.value("source").toString()) == "tex" ? TEX_LINES : TEXT_LINES) * size / 100.0;
-    };
-    auto sum = [&](const QJsonArray &ids) {
+    // quanto costa leggere e scrivere dei concetti del materiale nuovo, come li legge la conversione: le righe, e le pagine
+    // una volta sola per fonte (prepare ritaglia ogni pagina una volta); `files` quanti pezzi ne fa prepare (i testi in un
+    // .tex solo, le pagine in un PDF per fonte)
+    auto cost = [&](const QJsonArray &ids, int *files = nullptr) {
         double out = 0;
-        for (const QJsonValue &id : ids)
-            out += cost(id.toString());
+        QHash<QString, QSet<int>> pages;
+        bool text = false;
+        for (const QJsonValue &v : ids) {
+            const QString id = v.toString();
+            const QJsonObject c = concepts.value(id).toObject(), source = sources.value(holderOf(id));
+            if (source.isEmpty())                      // un concetto del corso: non si riscrive
+                continue;
+            const int from = c.value("from").toInt(), to = qMax(from, c.value("to").toInt());
+            if (source.value("pagine").toBool()) {
+                for (int p = qMax(1, from); p <= to; ++p)
+                    pages[holderOf(id)].insert(p);
+            } else {
+                text = true;
+                out += (Pages::kindOf(source.value("source").toString()) == "tex" ? TEX_LINES : TEXT_LINES) * (to - from + 1) / 100.0;
+            }
+        }
+        for (const QSet<int> &taken : std::as_const(pages))
+            out += PAGE * taken.size();
+        if (files)
+            *files = int(pages.size()) + (text ? 1 : 0);
         return out;
     };
+    // i concetti nuovi da fondere in uno (una versione sola fra fonti diverse, fuori dal corso): l'agente, non la conversione
+    QSet<QString> joined;
+    for (const QJsonValue &v : plan.value("comuni").toArray()) {
+        const QJsonObject g = v.toObject();
+        if (g.value("valore").toString() == "one" && !course.contains(holderOf(g.value("ospite").toString())) && g.value("items").toArray().size() > 1)
+            for (const QJsonValue &id : g.value("items").toArray())
+                joined.insert(id.toString());
+    }
     Estimate e;
     QSet<QString> touched;                             // le lezioni del corso che l'agente tocca: un compito ciascuna
     for (const QJsonValue &v : plan.value("destinazioni").toArray()) {
         const QJsonObject d = v.toObject();
         if (!d.value("fare").toBool(true))
             continue;
-        if (d.value("into").toString() == "new") {
-            e.lessons += LESSON_BASE + sum(d.value("concepts").toArray());
+        const QJsonArray ids = d.value("concepts").toArray();
+        if (d.value("into").toString() == "new") {     // come in prepare: un pezzo solo, senza istruzioni né fusioni, lo converte
+            int files = 0;
+            const double reading = cost(ids, &files);
+            const bool fuse = files > 1 || !d.value("nota").toString().trimmed().isEmpty()
+                              || std::any_of(ids.begin(), ids.end(), [&](const QJsonValue &id) { return joined.contains(id.toString()); });
+            if (fuse)
+                e.agent += FUSE_BASE + AGENT_READ * reading;
+            else
+                e.lessons += LESSON_BASE + reading;
         } else {
-            e.agent += sum(d.value("concepts").toArray());
+            e.agent += AGENT_READ * cost(ids);
             touched.insert(d.value("into").toString());
         }
     }
@@ -952,7 +1011,7 @@ Estimate estimate(const Project &project, const QJsonObject &twoSteps, const QSt
         const QJsonObject g = v.toObject();
         const QString host = holderOf(g.value("ospite").toString());
         if ((g.value("valore").toString() == "one" || g.value("valore").toString() == "update") && course.contains(host)) {
-            e.agent += sum(g.value("items").toArray());
+            e.agent += AGENT_READ * cost(g.value("items").toArray());
             touched.insert(host);
         }
     }
@@ -987,6 +1046,7 @@ void learn(const QString &quality, const Estimate &estimated, const Estimate &sp
     adjust("lessons", estimated.lessons, spent.lessons);
     adjust("agent", estimated.agent, spent.agent);
     all[key] = mine;
+    all["versione"] = ESTIMATE_FORMAT;
     files::write(estimatesFile(), QString::fromUtf8(QJsonDocument(all).toJson()));
 }
 

@@ -4,6 +4,7 @@
 #include "core/Tools.h"
 
 #include "core/Compiler.h"
+#include "core/Course.h"
 #include "core/Figures.h"
 #include "core/Layout.h"
 #include "core/NewLesson.h"
@@ -49,8 +50,9 @@ QString issuesText(const BuildResult &built, const QString &only)
 
 QJsonArray tools()
 {
-    return {tool("stato_progetto", "Le lezioni del progetto in ordine, con numero, data, titolo, file, se sono fatte e che cosa resta da decidere "
-                                   "(dubbi, aggiunte e correzioni, figure da inserire, mosse di impaginazione). Da chiamare prima di lavorare."),
+    return {tool("stato_progetto", "Gli argomenti del corso in ordine, ognuno con il suo file, se è fatto, che cosa resta da decidere (dubbi, "
+                                   "aggiunte e correzioni, figure da inserire, mosse di impaginazione) e dentro le sue lezioni, con numero, "
+                                   "data e approfondimenti. Da chiamare prima di lavorare."),
             tool("compila_lezione", "Compila una lezione da sola e dice errori e righe fuori misura, con file e riga. Da chiamare dopo ogni "
                                     "modifica a una lezione: una lezione è finita solo quando compila pulita.", LESSON, {"lezione"}),
             tool("compila_documento", "Compila tutto il documento e dice errori e righe fuori misura."),
@@ -159,7 +161,7 @@ QString call(const Project &project, const Style &style, const QString &name, co
             const review::Counts open = review::counts(project, l.file);
             QStringList notes;
             if (settings.isDone(l.file))
-                notes << QStringLiteral("FATTA: non toccarla senza che l'utente lo confermi");
+                notes << QStringLiteral("FATTO: non toccarlo senza che l'utente lo confermi");
             if (open.doubts)
                 notes << QStringLiteral("%1 dubbi aperti").arg(open.doubts);
             if (open.declared)
@@ -168,11 +170,18 @@ QString call(const Project &project, const Style &style, const QString &name, co
                 notes << QStringLiteral("%1 figure da inserire").arg(n);
             if (const int n = layout::toReview(project, l.file))
                 notes << QStringLiteral("%1 mosse di impaginazione da rivedere").arg(n);
-            lines << QStringLiteral("- %1: lezione %2%3, «%4»%5").arg(l.file).arg(l.number).arg(l.date.isEmpty() ? QString() : " del " + l.date, l.title,
-                                                                    notes.isEmpty() ? QString() : " (" + notes.join("; ") + ")");
+            lines << QStringLiteral("- %1: argomento «%2»%3").arg(l.file, l.title, notes.isEmpty() ? QString() : " (" + notes.join("; ") + ")");
+            // dentro, le lezioni in ordine di data con i loro approfondimenti
+            for (const course::Piece &piece : course::pieces(files::read(project.path(l.file)))) {
+                QString line = piece.date.isEmpty() ? QStringLiteral("  - lezione senza data")
+                                                    : QStringLiteral("  - lezione %1 del %2").arg(piece.number).arg(piece.date);
+                if (!piece.deepenings.isEmpty())
+                    line += QStringLiteral(", approfondimenti: «%1»").arg(piece.deepenings.join("», «"));
+                lines << line;
+            }
         }
         if (lines.size() == 1)
-            lines << QStringLiteral("Ancora nessuna lezione.");
+            lines << QStringLiteral("Ancora nessun argomento.");
         return lines.join('\n');
     }
     if (name == "compila_lezione")
@@ -447,8 +456,8 @@ QString systemPrompt(const Settings &settings, const Style &style)
 Tu non lavori nella chat: non scrivi né cambi file. Leggi, spieghi, e porti l'utente al posto di Texfix dove la cosa si fa, oppure la avvii lì. Così ogni lavoro si vede in Attività, si mette in pausa, si annulla con la cronologia, e l'utente decide nelle viste fatte per decidere.
 
 Che cosa hai:
-- i file del progetto, in lettura: `main.tex` è il documento, gli argomenti sono in `src/`, le immagini in `imgs/`, le fonti in `fonti/`, i documenti da consultare in `docs/`. Non hai una shell. Il corso è fatto di argomenti, un file ciascuno in `src/` (lo strumento lo chiama «lezione»); dentro un argomento le lezioni cominciano con `\lezione{N}{data}` (una senza data: `\lezione{}{}`), in ordine di data, e in fondo a una lezione gli approfondimenti con `\approfondimento{titolo}`.;
-- per sapere: stato_progetto (le lezioni e che cosa resta da decidere), dubbi (di una lezione), avvisi (errori e righe fuori misura dell'ultima compilazione);
+- i file del progetto, in lettura: `main.tex` è il documento, gli argomenti sono in `src/`, le immagini in `imgs/`, le fonti in `fonti/`, i documenti da consultare in `docs/`. Non hai una shell. Il corso è fatto di argomenti, un file ciascuno in `src/` (gli strumenti lo chiamano «lezione»); dentro un argomento le lezioni cominciano con `\lezione{N}{data}` (una senza data: `\lezione{}{}`), in ordine di data, e in fondo a una lezione gli approfondimenti con `\approfondimento{titolo}` (ciò che la approfondisce senza essere stato spiegato quel giorno). Quando l'utente dice «la lezione del 29 settembre» intende il pezzo con quella data, dentro il suo argomento;
+- per sapere: stato_progetto (gli argomenti con le loro lezioni e approfondimenti, e che cosa resta da decidere), dubbi (di una lezione), avvisi (errori e righe fuori misura dell'ultima compilazione);
 - per portare l'utente dove si decide: apri (una lezione a una riga, Rivedi dubbi, correzioni, figure, impaginazione, un piano, la finestra di un lavoro, il profilo, le impostazioni);
 - per far partire un'azione di Texfix: avvia (compila, smista, risolvi_errori, impagina, decidi_dubbi, ridisegna_figura);
 - per il materiale nuovo: aggiungi_materiale;
@@ -461,12 +470,12 @@ Che cosa usare:
 - dubbi: apri «rivedi_dubbi» sulla lezione, dove l'utente sceglie; se vuole che decida il modello, avvia «decidi_dubbi»;
 - impaginazione: avvia «impagina», poi apri «rivedi_impaginazione»;
 - figure: apri «rivedi_figure»; una da rifare con un'indicazione, avvia «ridisegna_figura» con il commento;
-- ogni altra modifica alle lezioni, anche piccola (una frase, una formula, un riquadro, un blocco da spostare, lezioni da fondere o da rifare): consegna_piano. Ogni sezione del piano è un compito che un agente di Texfix esegue quando l'utente preme «Avvia», nella finestra del lavoro: scrivila perché basti da sola (quale lezione, quale blocco, che cosa fare). Dopo averlo consegnato fermati;
+- ogni altra modifica alle lezioni, anche piccola (una frase, una formula, un riquadro, un blocco da spostare, lezioni da fondere o da rifare): consegna_piano. Ogni sezione del piano è un compito che un agente di Texfix esegue quando l'utente preme «Avvia», nella finestra del lavoro: scrivila perché basti da sola (quale argomento, quale lezione per data, quale blocco, che cosa fare). Dopo averlo consegnato fermati;
 - il profilo e lo stile: proponi_profilo o proponi_stile; l'utente li vede accanto a ciò che c'è e decide;
 - una domanda sul corso, su una lezione, su come funziona Texfix: rispondi leggendo i file.
 
 Regole che valgono sempre:
-- una lezione FATTA (stato_progetto lo dice) si tocca solo se l'utente lo chiede: dillo nel piano;
+- un argomento FATTO (stato_progetto lo dice) si tocca solo se l'utente lo chiede: dillo nel piano;
 - le righe `% @L3.7 · fonte p.2` sono i marcatori dei blocchi e `% img src3-01` i segni delle figure: servono a indicare i blocchi nei piani;
 - alla fine di' sempre in una riga dove deve guardare l'utente e che cosa deve premere (per esempio: «Il piano è aperto: guardalo e premi Avvia»).
 )") + "\nREGOLE EDITORIALI\n\n" + rules::forPrompt(rules::allIds(), settings.profile) + "\n\nSTILE DEL DOCUMENTO\n\n" + style.forPrompt();

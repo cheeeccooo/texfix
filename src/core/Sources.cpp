@@ -80,15 +80,22 @@ QString freshName(const Project &project, const QString &name)
     return QStringLiteral("fonti/coda/") + out;
 }
 
-void remember(const Project &project, const QString &child, const QList<Parent> &parents, const QString &purpose)
+void remember(const Project &project, const QString &child, const QList<Parent> &parents, const QString &purpose,
+              const QList<UnitRef> &units)
 {
     QJsonObject all = QJsonDocument::fromJson(files::read(project.path(REGISTRY)).toUtf8()).object();
     QJsonObject children = all.value("figlie").toObject();
     QJsonArray from;
     for (const Parent &p : parents)
         from.append(QJsonObject{{"nome", p.name}, {"pagine", p.pages}, {"concetti", QJsonArray::fromStringList(p.concepts)}});
-    children.insert(QFileInfo(child).fileName(), QJsonObject{{"genitori", from}, {"per", purpose},
-                                                             {"creata", QDate::currentDate().toString(Qt::ISODate)}});
+    QJsonObject entry{{"genitori", from}, {"per", purpose}, {"creata", QDate::currentDate().toString(Qt::ISODate)}};
+    if (!units.isEmpty()) {
+        QJsonArray list;
+        for (const UnitRef &u : units)
+            list.append(QJsonObject{{"nome", u.name}, {"anche", QJsonArray::fromStringList(u.also)}});
+        entry["uniti"] = list;
+    }
+    children.insert(QFileInfo(child).fileName(), entry);
     all["figlie"] = children;
     files::write(project.path(REGISTRY), QString::fromUtf8(QJsonDocument(all).toJson()));
 }
@@ -126,13 +133,19 @@ Map map(const Project &project, const QHash<QString, QString> &texts)
     for (const Found &f : std::as_const(found)) {
         const QJsonObject entry = known.value(f.name).toObject();
         if (!entry.isEmpty()) {
-            Child c{f.file, f.name, f.arriving, {}, entry.value("per").toString(), entry.value("creata").toString(), {}};
+            Child c{f.file, f.name, f.arriving, {}, entry.value("per").toString(), entry.value("creata").toString(), {}, {}};
             for (const QJsonValue &v : entry.value("genitori").toArray()) {
                 const QJsonObject p = v.toObject();
                 QStringList concepts;
                 for (const QJsonValue &t : p.value("concetti").toArray())
                     concepts << t.toString();
                 c.parents << Parent{p.value("nome").toString(), {}, p.value("pagine").toString(), concepts};
+            }
+            for (const QJsonValue &v : entry.value("uniti").toArray()) {
+                QStringList also;
+                for (const QJsonValue &a : v.toObject().value("anche").toArray())
+                    also << a.toString();
+                c.units << UnitRef{v.toObject().value("nome").toString(), also};
             }
             out.children << c;
         } else if (!f.arriving) {

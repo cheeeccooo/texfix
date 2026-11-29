@@ -1208,7 +1208,8 @@ private slots:
             return ask({{"id", "x"}, {"method", "tools/call"}, {"params", QJsonObject{{"name", name}, {"arguments", arguments}}}}).value("result").toObject();
         };
         const QString state = callTool("stato_progetto", {}).value("content").toArray().first().toObject().value("text").toString();
-        QVERIFY2(state.contains("- src/src1.tex: lezione 1 del 01/10/2026, «Limiti» (FATTA"), qPrintable(state));
+        QVERIFY2(state.contains("- src/src1.tex: argomento «Limiti» (FATTO"), qPrintable(state));
+        QVERIFY2(state.contains("\n  - lezione 1 del 01/10/2026"), qPrintable(state));
         QVERIFY(callTool("compila_lezione", {{"lezione", "src/altro.tex"}}).value("isError").toBool());
         QVERIFY(callTool("non_esiste", {}).value("isError").toBool());
         if (hasLatexmk()) {
@@ -1590,6 +1591,13 @@ private slots:
         QCOMPARE(prepared.placements.value(prepared.tasks[0].lesson).toObject().value("titolo").toString(), "Limiti");
         for (const QString &f : QDir(p.path("fonti/coda")).entryList(QDir::Files))
             QVERIFY2(!files::read(p.path("fonti/coda/" + f)).contains("Un esercizio"), qPrintable(f));
+        // ogni pezzo ricorda i concetti uniti di cui fa parte (Gestisci fonti li mostra)
+        QStringList unitsSeen;
+        for (const sources::Child &c : sources::map(p).children)
+            for (const sources::UnitRef &u : c.units)
+                unitsSeen << c.name + ": " + u.name + (u.also.isEmpty() ? QString() : " con " + u.also.join(","));
+        unitsSeen.sort();
+        QCOMPARE(unitsSeen, (QStringList{"A · Limiti.tex: La continuità", "insieme · Limiti.tex: Il limite"}));
 
         // un'istruzione sul primo passo lo rifà (non è tenuto); una sul secondo rifà solo la mappa
         QDir(p.path("fonti/usate")).removeRecursively();
@@ -1814,10 +1822,24 @@ private slots:
                                                      QJsonObject{{"into", "L1"}, {"concepts", QJsonArray{"T.1"}}, {"fare", true}},
                                                      QJsonObject{{"into", "new"}, {"concepts", QJsonArray{"T.2"}}, {"fare", false}}}},
                          {"comuni", QJsonArray{QJsonObject{{"items", QJsonArray{"L1.4", "T.3"}}, {"valore", "one"}, {"ospite", "L1.4"}}}}};
+        // le correzioni di un modo di stimare di prima non valgono
+        files::write(files::dataDir() + "/stime.json", R"({"normale": {"lessons": 3, "agent": 3}})");
         sort::Estimate e = sort::estimate(p, plan, "normale");
         QVERIFY(qAbs(e.lessons - (0.08 + 5 * 0.12)) < 1e-9);                              // una lezione nuova di cinque pagine
-        QVERIFY(qAbs(e.agent - (2 * 0.08 + 0.08 + 0.35)) < 1e-9);                         // duecento righe, cento, un compito sulla lezione 1
+        // duecento righe, cento, lette dall'agente a metà prezzo; un compito sulla lezione 1
+        QVERIFY(qAbs(e.agent - (0.5 * (2 * 0.08 + 0.08) + 0.35)) < 1e-9);
         QVERIFY(qAbs(sort::estimate(p, plan, "veloce").total() - 0.45 * e.total()) < 1e-9);
+        // un argomento nuovo da due fonti (le pagine e il testo: due pezzi) lo fonde l'agente; le pagine di una fonte contano
+        // una volta sola anche se due concetti le dividono
+        QJsonObject mixed = plan;
+        QJsonObject ideas = plan.value("concetti").toObject();
+        ideas["S.2"] = QJsonObject{{"from", 4}, {"to", 6}};
+        mixed["concetti"] = ideas;
+        mixed["destinazioni"] = QJsonArray{QJsonObject{{"into", "new"}, {"concepts", QJsonArray{"S.1", "S.2", "T.2"}}, {"fare", true}}};
+        mixed["comuni"] = QJsonArray();
+        const sort::Estimate fused = sort::estimate(p, mixed, "normale");
+        QCOMPARE(fused.lessons, 0.0);
+        QVERIFY2(qAbs(fused.agent - (0.05 + 0.5 * (6 * 0.12 + 0.08))) < 1e-9, qPrintable(QString::number(fused.agent)));
 
         // un lavoro costato il doppio per le lezioni: la stima dopo si sposta a metà strada
         sort::learn("normale", e, {e.lessons * 2, e.agent});

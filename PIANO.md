@@ -228,12 +228,21 @@ collocazione del passo 3. Il registro delle fonti dice per ogni pezzo i concetti
 **Prove:** con il finto modello, tutte e due le chiamate, le scelte, `prepare`. Poi **una prova con il modello vero**
 su un progetto di prova, con poche fonti di LabSS (costo stimato prima e chiesto all'utente).
 
-## Passo 5 — Gli strumenti intorno · da fare
+## Passo 5 — Gli strumenti intorno · fatto
 
 - La stima del costo, ricalcolata per i due passi (le medie imparate in `stime.json` ripartono).
 - L'agente della chat: il suo prompt e gli strumenti (`stato_progetto`, `apri`) parlano di argomenti, lezioni e
   approfondimenti.
 - Gestisci fonti: le figlie mostrano i concetti uniti di cui fanno parte.
+
+Fatto (29/11/2026): `sort::estimate` decide come `prepare` chi scrive ogni pezzo di una destinazione (un file solo senza
+istruzioni né fusioni: la conversione; più fonti, una fusione, un'istruzione: l'agente, `FUSE_BASE` più metà della
+lettura, `AGENT_READ`, misurati sulla prova del passo 4) e conta le pagine di una fonte una volta sola; sul piano della
+prova dà 1,25 $ contro 1,29 reali (prima 2,09). `stime.json` ha `versione`: le correzioni del modo di prima non valgono.
+`stato_progetto` elenca gli argomenti con dentro le lezioni (numero, data, approfondimenti); il prompt della chat dice
+«la lezione del 29 settembre» come il pezzo di quel giorno. Il registro delle fonti ricorda per ogni pezzo i concetti
+uniti e con quali altre fonti (`sources::UnitRef`), e Gestisci fonti lo mostra. Prove `sortEstimate`, `agentTools`,
+`sortTwoSteps`; foto di Gestisci fonti.
 
 ## Passo 6 — La versione nuova sui principi nuovi · da fare
 

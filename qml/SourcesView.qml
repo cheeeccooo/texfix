@@ -113,6 +113,17 @@ Rectangle {
                 color: Theme.textMuted
                 font.pixelSize: Theme.smallSize
             }
+            // i concetti uniti di cui fa parte: quelli che vengono anche da altre fonti lo dicono
+            TxLabel {
+                Layout.fillWidth: true
+                visible: (card.piece.units || []).length > 0
+                text: "Concetti: " + Array.from(card.piece.units || []).map(u => "«" + u.name + "»"
+                          + (u.also.length > 0 ? " (unito con " + Array.from(u.also).join(", ") + ")" : "")).join("; ")
+                color: Theme.textMuted
+                font.pixelSize: Theme.smallSize
+                wrapMode: Text.WordWrap
+                elide: Text.ElideNone
+            }
             // i genitori: tutti, con le pagine o i concetti presi da ognuno
             Repeater {
                 model: card.piece.parents
@@ -123,7 +134,7 @@ Rectangle {
                     text: (here ? "Da questa" : card.from !== "" ? "Anche da " + modelData.name : "Da " + modelData.name)
                           + (modelData.file === "" ? " (non c'è più fra le fonti usate)" : "")
                           + (modelData.pages !== "" ? ", pagine " + modelData.pages : "")
-                          + (modelData.concepts.length > 0 ? ": " + Array.from(modelData.concepts).join("; ") : "")
+                          + (modelData.concepts.length > 0 && (card.piece.units || []).length === 0 ? ": " + Array.from(modelData.concepts).join("; ") : "")
                     color: here ? Theme.text : Theme.textMuted
                     font.pixelSize: Theme.smallSize
                     wrapMode: Text.WordWrap

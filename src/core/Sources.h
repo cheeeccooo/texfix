@@ -22,6 +22,11 @@ struct Parent {
     QStringList concepts;                  // i concetti presi da lui
 };
 
+struct UnitRef {                           // un concetto unito di cui fa parte un pezzo (smistando in due passi)
+    QString name;
+    QStringList also;                      // le altre fonti originali da cui viene lo stesso concetto (per nome)
+};
+
 struct Child {
     QString file, name;                    // dov'è ora
     bool arriving = false;                 // ancora in arrivo (fonti/coda): non è ancora diventato una lezione
@@ -29,6 +34,7 @@ struct Child {
     QString purpose;                       // il posto a cui serve: il titolo della lezione nuova o del concetto
     QString created;                       // AAAA-MM-GG
     QStringList lessons;                   // le lezioni che lo usano
+    QList<UnitRef> units;                  // i concetti uniti di cui fa parte, in ordine
 };
 
 struct Original {
@@ -48,7 +54,8 @@ struct Map {
 Map map(const Project &project, const QHash<QString, QString> &texts = {});
 
 // Il pezzo appena fatto (relativo alla radice) e i suoi genitori, nel registro.
-void remember(const Project &project, const QString &child, const QList<Parent> &parents, const QString &purpose);
+void remember(const Project &project, const QString &child, const QList<Parent> &parents, const QString &purpose,
+              const QList<UnitRef> &units = {});
 // Toglie dal registro i pezzi che non ci sono più (per nome).
 void forget(const Project &project, const QStringList &children);
 // Le fonti (per nome, pezzi o originali) da cui è stata scritta una lezione: lo ricorda il registro, perché l'agente non
