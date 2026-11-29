@@ -369,7 +369,6 @@ void Workspace::closeProject()
     m_sortWaiting.clear();
     m_later.clear();                                   // aspettavano il limite nel progetto di prima
     emit waitingLimitChanged();
-    m_converting.clear();
     m_project = Project();
     m_compiler.setProject(m_project);
     m_lessons.clear();
@@ -695,11 +694,7 @@ void Workspace::refreshTree()
     for (QVariant &v : queue) {
         QVariantMap entry = v.toMap();
         const QString file = entry.value("file").toString();
-        bool working = false;
-        for (const QString &source : std::as_const(m_converting))
-            working = working || texsource::parseSpec(source).path == file;
-        working = working || runFiles.contains(file);
-        if (working) {
+        if (runFiles.contains(file)) {
             entry["state"] = "lavoro";
             entry["detail"] = QStringLiteral("in lavorazione");
         } else if (inPlan.contains(file)) {
@@ -1205,26 +1200,7 @@ void Workspace::removeLibraryStyle(const QString &name) { styleswitch::removeFro
 void Workspace::resume()
 {
     if (!m_runId.isEmpty())                            // il lavoro di «Avvia»: riprende tutto, conversione e compiti dell'agente
-        return resumeRun();
-    QHash<QString, Convert::Wanted> wanted;                       // con numero, data e argomento scelti nel piano
-    const QStringList sources = Convert::interrupted(m_project, &wanted);
-    convert(sources, wanted);
-}
-
-void Workspace::convert(const QStringList &sources, const QHash<QString, Convert::Wanted> &wanted)
-{
-    if (!hasProject() || sources.isEmpty())
-        return say(QStringLiteral("Non c'è niente da scrivere."));
-    if (busy())
-        return say(QStringLiteral("C'è già un lavoro in corso."));
-    if (limited(QStringLiteral("Scrivo le lezioni"), [this, sources, wanted] { convert(sources, wanted); }))
-        return;
-    checkpoint(QStringLiteral("Modifiche a mano"));
-    m_converting = sources;
-    startJob(QStringLiteral("Scrivo le lezioni"), [this, project = m_project, settings = m_settings, style = m_style, sources, wanted](JobControl *control) {
-        const Convert::Result result = Convert(project, settings, style, control).run(sources, wanted);
-        return std::function<void()>([this, result] { convertFinished(result); });
-    });
+        resumeRun();
 }
 
 // Un lavoro: gira qui dentro, in un thread suo (nessun altro processo, nessun file che fa da tramite); ciò che
@@ -1268,8 +1244,6 @@ void Workspace::startJob(const QString &title, std::function<std::function<void(
     };
     m_jobControl->onLog = [this](const QString &line) {
         QMetaObject::invokeMethod(this, [this, line] {
-            m_jobLog << QTime::currentTime().toString("HH:mm:ss ") + line;
-            emit jobLogChanged();
             m_console << QTime::currentTime().toString("HH:mm:ss  ") + line;
             emit consoleChanged();
         });
@@ -1277,8 +1251,6 @@ void Workspace::startJob(const QString &title, std::function<std::function<void(
     m_jobTitle = title;
     m_jobProgress = 0;
     m_jobLabel.clear();
-    m_jobLog.clear();
-    emit jobLogChanged();
     m_jobThread = QThread::create([this, work = std::move(work), control = m_jobControl.get(), forRun] {
         std::function<void()> finish;
         try {                                          // niente che esca dal lavoro può chiudere il programma
@@ -1312,7 +1284,6 @@ void Workspace::startJob(const QString &title, std::function<std::function<void(
             finish();
             if (limit.isValid())
                 later(title, forRun ? std::function<void()>([this] { resumeRun(); })
-                           : title == QLatin1String("Scrivo le lezioni") ? std::function<void()>([this] { resume(); })
                            : std::function<void()>([this, title, work, forRun] { restartJob(title, work, forRun); }), limit,
                       forRun ? QStringLiteral("lavoro:") + m_runId : QString(), byCap);
             m_pausedUntil = {};
@@ -1323,53 +1294,6 @@ void Workspace::startJob(const QString &title, std::function<std::function<void(
     m_jobThread->start();
     emit jobChanged();
     emit jobProgressChanged();
-}
-
-void Workspace::convertFinished(const Convert::Result &result)
-{
-    m_converting.clear();
-    checkpoint(QStringLiteral("Aggiungi materiale"));  // tutto il lavoro è un passo solo
-    loadSettings();                                    // i pacchetti chiesti dalle figure
-    refreshTree();
-    emit filesChanged();
-
-    const QLocale italian(QLocale::Italian);
-    QStringList lines;
-    for (const Convert::Lesson &lesson : result.lessons) {
-        if (lesson.file.isEmpty()) {
-            if (!lesson.failure.isEmpty())
-                lines << QStringLiteral("%1: non convertita (%2).").arg(lesson.source, lesson.failure);
-            continue;
-        }
-        QStringList open;
-        if (lesson.doubts)
-            open << plural(lesson.doubts, "dubbio", "dubbi");
-        if (lesson.corrections)
-            open << plural(lesson.corrections, "aggiunta o correzione", "fra aggiunte e correzioni");
-        if (lesson.figures)
-            open << plural(lesson.figures, "figura da inserire", "figure da inserire");
-        if (lesson.layoutOpen)
-            open << plural(lesson.layoutOpen, "mossa di impaginazione da rivedere", "mosse di impaginazione da rivedere");
-        if (lesson.errors)
-            open << plural(lesson.errors, "errore", "errori");
-        if (lesson.rows)
-            open << plural(lesson.rows, "riga fuori misura", "righe fuori misura");
-        lines << QStringLiteral("Lezione %1 · %2: %3.").arg(lesson.number).arg(lesson.title, open.isEmpty() ? QStringLiteral("niente da rivedere") : open.join(", "));
-    }
-    if (result.stopped)
-        lines << QStringLiteral("Lavoro fermato: ciò che è fatto resta, e si riprende da lì con «Riprendi».");
-    if (!result.failure.isEmpty())
-        lines << result.failure;
-    if (!m_outcomeHead.isEmpty())                      // una riga in testa: che cosa si è fatto delle fonti
-        lines.prepend(m_outcomeHead);
-    m_outcomeHead.clear();
-    emit outcomeReady(QVariantMap{{"title", result.stopped ? QStringLiteral("Aggiungi materiale: fermato") : QStringLiteral("Aggiungi materiale: esito")},
-                                  {"lines", lines},
-                                  {"cost", QStringLiteral("%1 $").arg(italian.toString(result.cost, 'f', 2))},
-                                  {"minutes", italian.toString(result.minutes, 'f', 1)}});
-    say(QStringLiteral("Aggiungi materiale: %1.").arg(plural(result.written(), "lezione scritta", "lezioni scritte")));
-    if (result.written() > 0)
-        m_compiler.compileDocument();                  // dà lo stato alle lezioni nuove
 }
 
 QVariantList Workspace::reviewItems(const QString &section, bool summary) const
@@ -1823,11 +1747,6 @@ void Workspace::cropFigure(const QString &id, const QVariantList &box, const QVa
     f.boxChosen = true;
     figures::save(m_project, f);
     redoFigure(id, "ritaglia");
-}
-
-QString Workspace::figurePage(const QString &id) const
-{
-    return hasProject() ? pageImageOf(m_project, figures::find(m_project, id), false) : QString();
 }
 
 QVariantList Workspace::errorLessons() const
@@ -2313,21 +2232,6 @@ void Workspace::setPlanEntry(const QString &id, int section, int entry, const QS
         emit planEdited(id);
 }
 
-void Workspace::setPlanChoice(const QString &id, int section, const QString &field, const QString &value)
-{
-    QJsonObject plan = plans::load(m_project, id);
-    QJsonArray sections = plan.value("sezioni").toArray();
-    QJsonObject s = sections.at(section).toObject(), choice = s.value(field).toObject();
-    if (!hasProject() || (field != "scelta" && field != "intreccio") || !choice.value("valori").toArray().contains(value))
-        return;
-    choice["valore"] = value;
-    s[field] = choice;
-    sections[section] = s;
-    plan["sezioni"] = sections;
-    plans::save(m_project, id, plan);
-    emit planEdited(id);
-}
-
 void Workspace::setPlanAnswer(const QString &id, int question, const QString &answer)
 {
     QJsonObject plan = plans::load(m_project, id);
@@ -2573,23 +2477,6 @@ void Workspace::sortJob(const QStringList &sources, const QJsonObject &previous,
         });
     });
     refreshTree();                                     // le righe in arrivo dicono che si sta riconoscendo
-}
-
-void Workspace::conceptSurvey(const QStringList &sources)
-{
-    if (!hasProject() || sources.isEmpty())
-        return;
-    if (busy())
-        return say(QStringLiteral("C'è già un lavoro in corso."));
-    if (limited(QStringLiteral("Leggo i concetti"), [this, sources] { conceptSurvey(sources); }))
-        return;
-    startJob(QStringLiteral("Leggo i concetti"), [sources, project = m_project, quality = m_settings.quality, this](JobControl *control) {
-        const concepts::Survey s = concepts::survey(project, quality, sources, control);
-        return std::function<void()>([this, s] {
-            say(s.failure.isEmpty() ? QStringLiteral("Mappa dei concetti pronta. Costo: %1 $.").arg(QLocale(QLocale::Italian).toString(s.cost, 'f', 2))
-                                    : QStringLiteral("Mappa dei concetti: %1").arg(s.failure));
-        });
-    });
 }
 
 void Workspace::nextSort()
@@ -3009,9 +2896,7 @@ bool Workspace::resumable() const
 {
     if (!hasProject() || jobRunning())
         return false;
-    if (!m_runId.isEmpty())
-        return m_runState == "fermato" || m_runState == "interrotto";
-    return !Convert::interrupted(m_project).isEmpty();
+    return !m_runId.isEmpty() && (m_runState == "fermato" || m_runState == "interrotto");
 }
 
 void Workspace::loadRun()

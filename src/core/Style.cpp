@@ -247,15 +247,6 @@ QString Style::environmentFor(const QString &role) const
     return {};
 }
 
-QStringList Style::undecided() const
-{
-    QStringList out;
-    for (const Environment &e : environments)
-        if (e.role.isEmpty())
-            out << e.name;
-    return out;
-}
-
 QString Style::forPrompt() const
 {
     QHash<QString, QString> labels;

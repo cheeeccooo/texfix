@@ -56,7 +56,7 @@ Rectangle {
     }
     function kindLabel(kind) {
         return kind === "converti" ? "Lezione nuova" : kind === "integra" ? "Aggiunte a una lezione del corso"
-             : kind === "versione" ? "Versione nuova di una fonte" : kind === "fondi" ? "Lezione nuova, scritta dall'agente"
+             : kind === "fondi" ? "Lezione nuova, scritta dall'agente"
              : kind === "piano" ? "Una parte del piano" : ""
     }
     readonly property string stateText: {

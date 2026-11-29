@@ -134,7 +134,6 @@ qt_add_qml_module(texfix
         qml/PreferencesSheet.qml
         qml/StyleRolesSheet.qml
         qml/StyleMatchSheet.qml
-        qml/OutcomeSheet.qml
         qml/ReviewView.qml
         qml/FiguresView.qml
         qml/LayoutView.qml

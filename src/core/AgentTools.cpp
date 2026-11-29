@@ -527,15 +527,6 @@ bool guarded(const QString &root, const QJsonObject &input)
     return false;
 }
 
-QString guardedRules()
-{
-    QStringList out;
-    for (const char *tool : {"Edit", "Write", "MultiEdit", "NotebookEdit"})
-        for (const char *pattern : {"salvataggi/profilo.md", "salvataggi/proposte/**", "*.sty", "*.stile.json"})
-            out << QStringLiteral("%1(%2)").arg(QLatin1String(tool), QLatin1String(pattern));
-    return out.join(',');
-}
-
 QString procedureMessage(const Project &project, const QString &kind)
 {
     const Settings settings = Settings::load(project);

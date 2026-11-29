@@ -56,10 +56,6 @@ Version versionOf(const Project &project, const QString &path);
 // diventato quella lezione (rimasto in coda da un lavoro di prima). Vuoto se nessuna.
 Lesson namedBy(const Project &project, const QString &file);
 
-// Più scansioni o PDF di una lezione che si seguono (lo dice il piano di Aggiungi materiale): unite fa di loro un PDF
-// solo, nell'ordine dato, fra quelli in arrivo, e toglie quelli che ha unito.
-QString unite(const Project &project, const QStringList &sources, const QList<int> &order, int number);
-
 // Le lezioni di un .tex di un altro autore rispetto al corso. `in` è la lezione del corso che viene da lei: i suoi
 // marcatori nominano il file e ha la sua data, o ne contiene il testo (texsource::contained). `sameDate`: il corso ha
 // una lezione di quel giorno che non viene da lei (la seconda lezione del giorno nel file guarda la seconda del corso).
@@ -78,9 +74,8 @@ QString readable(const Project &project, const QString &file);   // la copia leg
 QStringList forAgent(const Project &project, const QStringList &sources);
 
 // Ciò che si chiede all'agente di un lavoro (core/Worker), dentro un piano già approvato: fondere più fonti in una lezione
-// nuova, integrare fonti nuove in una lezione, portare una versione nuova di una fonte. `main`:
-// le fonti principali, quando ce ne sono anche di integrative: danno la struttura e decidono dove le fonti non concordano.
-QString fuseMessage(const QString &file, int number, const QString &date, const QStringList &sources, const QStringList &main = {},
+// nuova, integrare fonti nuove in una lezione.
+QString fuseMessage(const QString &file, int number, const QString &date, const QStringList &sources,
                     const QString &topic = {});    // con topic: per argomento, «Crea l'argomento»
 QString integrateMessage(const QString &lesson, const QStringList &sources);
 

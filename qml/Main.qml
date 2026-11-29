@@ -222,7 +222,6 @@ ApplicationWindow {
         TxLabel { Layout.fillWidth: true; wrapMode: Text.WordWrap; elide: Text.ElideNone; text: notice.text }
         buttons: TxButton { text: "Va bene"; primary: true; onClicked: notice.close() }
     }
-    OutcomeSheet { id: outcomeSheet; onLogAsked: project.showConsole() }
     RenameSheet { id: renameSheet }
     ProfileSheet { id: profileSheet; onChosen: (path, profile, byTopic, program, style, placement) => window.createProject(path, profile, byTopic, program, style, placement) }
     // ciò che l'agente propone per il profilo o lo stile: accanto a ciò che c'è, e decide l'utente
@@ -311,7 +310,6 @@ ApplicationWindow {
         fileMode: FileDialog.OpenFiles
         onAccepted: Workspace.addMaterial(Workspace.localPaths(selectedFiles), lesson)
     }
-    Connections { target: Workspace; function onOutcomeReady(outcome) { outcomeSheet.show(outcome) } }
     SettingsSheet { id: settingsSheet; onImportAsked: styleDialog.open(); onProgramAsked: programSheet.open() }
     // il primo passaggio per argomento: il programma del corso, se c'è, dà l'ordine degli argomenti
     TxSheet {
@@ -381,8 +379,6 @@ ApplicationWindow {
                     if (argument === "si") Workspace.say(Workspace.acceptProposal(kind)); else Workspace.discardProposal(kind)
                     proposalSheet.close()
                 }
-            } else if (name === "salva-profilo") {
-                Workspace.say(Workspace.saveProfile(argument))
             } else if (name === "argomenti") {
                 Workspace.proposeTopics()
             } else if (name === "applica-argomenti") {

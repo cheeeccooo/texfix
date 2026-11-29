@@ -39,12 +39,6 @@ public:
     Convert(const Project &project, const Settings &settings, const Style &style, JobControl *control);
 
     static QList<Source> queue(const Project &project);
-    // Quanto costa all'incirca convertire queste fonti, in dollari.
-    static double estimate(const QString &quality, const QList<Source> &sources);
-    // I lavori interrotti: le fonti di una conversione che non è arrivata in fondo, con le scelte del piano.
-    struct Wanted;
-    static QStringList interrupted(const Project &project, QHash<QString, Wanted> *wanted = nullptr);
-
     struct Wanted {                                    // numero e data scelti nel piano di Aggiungi materiale
         int number = 0;
         QString date;

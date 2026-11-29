@@ -90,7 +90,6 @@ class Workspace : public QObject {
     Q_PROPERTY(bool offline READ offline NOTIFY jobProgressChanged)
     Q_PROPERTY(bool pausedForConnection READ pausedForConnection NOTIFY jobProgressChanged)
     Q_PROPERTY(bool pausedForCap READ pausedForCap NOTIFY jobProgressChanged)   // la pausa è per il tetto dei lavori
-    Q_PROPERTY(QStringList jobLog READ jobLog NOTIFY jobLogChanged)       // il registro del lavoro (Console)
     // Le regole del progetto, una per voce (Impostazioni del progetto).
     Q_PROPERTY(QStringList projectRules READ projectRules WRITE setProjectRules NOTIFY settingsChanged)
     Q_PROPERTY(QString styleName READ styleName NOTIFY styleChanged)
@@ -129,7 +128,6 @@ public:
     QString jobLabel() const { return m_jobLabel; }
     bool busy() const { return compiling() || jobRunning() || m_agentRunning; }
     bool resumable() const;
-    QStringList jobLog() const { return m_jobLog; }
     QVariantList recentJobs() const { return m_recent; }
     QString pausedUntil() const;
     QVariantMap usage() const;
@@ -244,7 +242,6 @@ public:
     Q_INVOKABLE void acceptAllFigures(const QString &lesson, bool accepted);
     Q_INVOKABLE void useDrawing(const QString &id);
     Q_INVOKABLE void cropFigure(const QString &id, const QVariantList &box, const QVariantList &erase);
-    Q_INVOKABLE QString figurePage(const QString &id) const;
     // «Ricontrolla con le fonti»: l'agente rilegge le fonti e propone un piano.
     Q_INVOKABLE void recheckFigures();
 
@@ -291,7 +288,6 @@ public:
     QVariantList jobs() const { return m_jobs; }
     Q_INVOKABLE QVariantMap plan(const QString &id) const;
     Q_INVOKABLE void setPlanEntry(const QString &id, int section, int entry, const QString &key, const QVariant &value);
-    Q_INVOKABLE void setPlanChoice(const QString &id, int section, const QString &field, const QString &value);   // field: scelta, intreccio
     Q_INVOKABLE void setPlanAnswer(const QString &id, int question, const QString &answer);
     Q_INVOKABLE void setPlanOrder(const QString &id, bool keep);   // l'ordine nuovo degli argomenti: tenerlo o no
     Q_INVOKABLE void setPlanComment(const QString &id, const QString &text);
@@ -328,9 +324,6 @@ public:
     Q_INVOKABLE void startSortPlan(const QString &id);
     Q_INVOKABLE void reviseSortPlan(const QString &id);
     Q_INVOKABLE void askSettings() { emit settingsAsked(); }
-    // I concetti di ciò che è in arrivo e la mappa delle intersezioni (core/Concepts): un lavoro; il risultato in
-    // build/lavori/concetti/ultima-mappa.json. Il piano dei concetti lo userà.
-    Q_INVOKABLE void conceptSurvey(const QStringList &sources);
 
     // Version control: lo usa solo l'utente. changeCount: quante modifiche non salvate (nel titolo della linguetta).
     Q_PROPERTY(int changeCount READ changeCount NOTIFY treeChanged)
@@ -403,10 +396,7 @@ public:
     Q_INVOKABLE void undoRun();
     Q_INVOKABLE void closeRun();
 
-    // La conversione, da «Avvia» di Aggiungi materiale: le fonti diventano lezioni (un passo solo della cronologia), poi
-    // si compila il documento; alla fine outcomeReady con title, lines, cost, minutes. resume riprende un lavoro
-    // interrotto senza rifare ciò che è fatto.
-    void convert(const QStringList &sources, const QHash<QString, tx::Convert::Wanted> &wanted);
+    // Riprende il lavoro di «Avvia» fermato o interrotto, senza rifare ciò che è fatto.
     Q_INVOKABLE void resume();
     // Il limite di utilizzo in ogni azione: un'azione con il modello chiesta quando il limite è raggiunto (limited), o
     // un lavoro che il limite ha fermato, aspetta la ripresa e riparte da sé (later). Attività la mostra con «Adesso»
@@ -496,11 +486,9 @@ signals:
     void pdfChanged();
     void jobChanged();
     void jobProgressChanged();
-    void jobLogChanged();
     void busyChanged();
     void usageChanged();
     void waitingLimitChanged();
-    void outcomeReady(const QVariantMap &outcome);
     void planReady(const QString &id);
     void planEdited(const QString &id);                // una modifica dell'utente al piano, già salvata
     void consoleChanged();
@@ -544,7 +532,6 @@ private:
     // fanno sì che ciò che era fatto non si rifaccia)
     void restartJob(const QString &title, std::function<std::function<void()>(tx::JobControl *)> work, bool forRun);
     void paginateLessons(const QStringList &lessons, const QString &title);
-    void convertFinished(const tx::Convert::Result &result);
     void decided(const QString &lesson, const QString &title, const QString &error);
     void sortJob(const QStringList &sources, const QJsonObject &previous, const QString &replaces);
     void nextSort();                                   // il riconoscimento che aspettava la fine di un lavoro
@@ -593,13 +580,10 @@ private:
     QString m_jobTitle, m_jobLabel;
     double m_jobProgress = 0;
     bool m_agentRunning = false;
-    QStringList m_jobLog;
     QStringList m_console, m_hiddenMarks;
     QHash<QString, QString> m_unrecognized;            // in arrivo, non riconosciuto → perché
     QList<QStringList> m_sortWaiting;                  // da riconoscere appena niente lavora (la lezione scelta: newlesson::chosenLessons)
-    QStringList m_converting;                          // le fonti della conversione in corso
     QVariantList m_tags;
-    QString m_outcomeHead;                             // una riga in testa al prossimo esito di Converti
     bool m_showTags = false;
     int m_tagsRun = 0;                                 // l'ultimo calcolo dei tag chiesto: quelli di prima si buttano
     void computeTags();

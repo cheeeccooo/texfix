@@ -67,7 +67,6 @@ struct Style {
     QStringList boxes() const;                                         // gli ambienti che sono unità di una lezione
     QString figureWrapper() const;                                     // l'ambiente in cui sta una figura
     QString environmentFor(const QString &role) const;                  // vuoto se lo stile non ne ha
-    QStringList undecided() const;                                      // gli ambienti senza ruolo
     QString prefixOf(const Environment &e) const;                       // il suo, o quello del suo ruolo; vuoto se nessuno
     QStringList prefixes() const;                                       // i prefissi delle unità, più fig ed eq
     // Le convenzioni dello stile per un prompt: gli ambienti per ruolo, le macro, rimandi e figure, poi `conventions`.

@@ -155,7 +155,6 @@ private slots:
         const Style classic = Style::classic();
         QCOMPARE(classic.environmentFor("teorema"), "theorem");
         QCOMPARE(classic.environmentFor("attenzione"), QString());
-        QVERIFY(classic.undecided().isEmpty());
         QVERIFY(classic.forPrompt().contains("- Definizione: `definition`, etichetta `\\label{def:…}`, titolo opzionale"));
         QVERIFY(classic.forPrompt().contains("\\cref{etichetta}"));
 
@@ -175,7 +174,6 @@ private slots:
         QCOMPARE(s.environment("definitionbox")->color, "#a4e1ae");
         QCOMPARE(s.environment("achtungbox")->color, "#ff8800");
         QVERIFY(!s.environment("achtungbox")->breaks);
-        QCOMPARE(s.undecided(), QStringList{"sidenote"});
         QCOMPARE(s.macros.size(), 3);
         QCOMPARE(s.macros[1].name, "\\norm");
         QCOMPARE(s.references, "tag");
@@ -372,7 +370,6 @@ private slots:
 
         QCOMPARE(Convert::queue(p).size(), 2);
         QCOMPARE(Convert::queue(p).first().kind, "testo");
-        QVERIFY(Convert::estimate("massima", Convert::queue(p)) > Convert::estimate("veloce", Convert::queue(p)));
         QStringList sources;
         for (const Convert::Source &s : Convert::queue(p))
             sources << s.file;
@@ -402,7 +399,7 @@ private slots:
         QVERIFY(QFileInfo::exists(p.path("fonti/coda/tabella.xlsx")));
         const QJsonObject doubts = QJsonDocument::fromJson(files::read(p.path(Convert::doubtsFile("src/src1.tex"))).toUtf8()).object();
         QCOMPARE(doubts.value("dubbi").toArray().first().toObject().value("id").toString(), "src1-d1");
-        QVERIFY(Convert::interrupted(p).isEmpty());
+        QVERIFY(!QFileInfo::exists(p.path("build/lavori/converti/in-corso.json")));   // arrivato in fondo: niente da riprendere
 
         if (hasLatexmk()) {                                                            // la lezione scritta compila
             Compiler compiler;
@@ -433,7 +430,7 @@ private slots:
         r = future.get();
         QVERIFY(r.stopped);
         QVERIFY(timer.elapsed() < 4000);
-        QCOMPARE(Convert::interrupted(p), QStringList{"fonti/coda/Altra.md"});
+        QVERIFY(files::read(p.path("build/lavori/converti/in-corso.json")).contains("fonti/coda/Altra.md"));   // resta da riprendere
         QVERIFY(QFileInfo::exists(p.path("fonti/coda/Altra.md")));
         qunsetenv("TEXFIX_CLAUDE");
     }
@@ -645,7 +642,6 @@ private slots:
         QCOMPARE(newlesson::chosenVersions(p).value("fonti/coda/scritto a mano.docx"), v.used);
         QFile::remove(p.path("fonti/coda/scritto a mano.docx"));                     // non più in arrivo: la scelta cade
         QVERIFY(newlesson::chosenVersions(p).isEmpty());
-        QVERIFY(newlesson::fuseMessage("src/src2.tex", 2, "", {"a.pdf", "b.pdf"}, {"b.pdf"}).contains("Fonti principali: b.pdf. La struttura la danno loro"));
     }
 
     // Le figure di un .tex di un altro autore con «Tieni»: il codice resta; un disegno più largo della colonna si
@@ -2081,7 +2077,7 @@ private slots:
         QVERIFY(package.contains("\\providecommand{\\lezione}[2]{\\if\\relax\\detokenize{#2}\\relax\\else"));
         QVERIFY(!package.contains("Lezione~#1"));
         QVERIFY(Project::packageText("default").contains("Lezione~#1"));                 // per data resta
-        QVERIFY(newlesson::fuseMessage("src/src2.tex", 2, "", {"a.pdf"}, {}, "Terapia").startsWith("Crea l'argomento «Terapia»"));
+        QVERIFY(newlesson::fuseMessage("src/src2.tex", 2, "", {"a.pdf"}, "Terapia").startsWith("Crea l'argomento «Terapia»"));
         QVERIFY(rules::structuralSection("figure").text.contains("si include così com'è"));
     }
 
@@ -2520,7 +2516,7 @@ private slots:
         QCOMPARE(in.style.references, "tag");
         QCOMPARE(in.style.figureWrapper(), "tikzgraph");
         QVERIFY(in.style.twoColumns());
-        QVERIFY(in.style.undecided().isEmpty());
+        QVERIFY(std::all_of(in.style.environments.cbegin(), in.style.environments.cend(), [](const Style::Environment &e) { return !e.role.isEmpty(); }));
         QVERIFY(!in.style.boxes().contains("eqbox"));                                   // il fulcro non è un'unità a sé
         QVERIFY(in.style.forPrompt().contains("**Il fulcro.**"));
 
@@ -2644,7 +2640,6 @@ private slots:
             QVERIFY2(agent::guarded(p.root(), QJsonObject{{"file_path", p.path(file)}}), file);
         for (const char *file : {"src/src1.tex", "docs/x.sty", "salvataggi/dubbi/a.json"})
             QVERIFY2(!agent::guarded(p.root(), QJsonObject{{"file_path", p.path(file)}}), file);
-        QVERIFY(agent::guardedRules().contains("Edit(salvataggi/profilo.md)"));
         QVERIFY(agent::procedureMessage(p, "crea-profilo").contains("proponi_profilo"));
         QVERIFY(agent::procedureMessage(p, "migliora-stile").contains("science_default.sty"));
 

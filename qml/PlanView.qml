@@ -35,46 +35,8 @@ Rectangle {
     }
 
     readonly property bool editable: plan.stato === "piano"
-    // le domande senza risposta: quelle del piano, e ciò che una lezione nuova riprende (se la sua voce resta)
+    // le domande del piano hanno tutte una risposta
     readonly property bool answered: (plan.domande || []).every(q => (q.risposta || "") !== "")
-                                     && (plan.sezioni || []).every(s => !s.intreccio || s.intreccio.valore !== "" || !(s.voci || []).some(v => v.fare))
-
-    // una scelta di una sezione: un testo, se ha una domanda, e un tasto per opzione
-    component SectionChoice: ColumnLayout {
-        id: sectionChoice
-        property string field
-        property int section
-        property var choice
-        Layout.fillWidth: true
-        visible: !!choice
-        spacing: 4
-        TxLabel {
-            Layout.fillWidth: true
-            visible: !!sectionChoice.choice && !!sectionChoice.choice.testo
-            text: sectionChoice.choice && sectionChoice.choice.testo ? sectionChoice.choice.testo : ""
-            color: sectionChoice.choice && sectionChoice.choice.valore === "" ? Theme.warn : Theme.text
-            wrapMode: Text.WordWrap
-            elide: Text.ElideNone
-        }
-        Flow {
-            Layout.fillWidth: true
-            spacing: Theme.gap
-            Repeater {
-                model: sectionChoice.choice ? sectionChoice.choice.opzioni : []
-                TxButton {
-                    required property string modelData
-                    required property int index
-                    readonly property string value: sectionChoice.choice.valori[index]
-                    readonly property bool on: sectionChoice.choice.valore === value
-                    text: (on ? "✓ " : "") + modelData
-                    primary: on
-                    enabled: root.editable
-                    width: Math.min(implicitWidth, column.width)
-                    onClicked: Workspace.setPlanChoice(root.planId, sectionChoice.section, sectionChoice.field, value)
-                }
-            }
-        }
-    }
 
     // il piano di Aggiungi materiale per concetti ha la sua vista
     readonly property bool byConcepts: plan.formato === "concetti"
@@ -136,10 +98,6 @@ Rectangle {
                     Layout.fillWidth: true
                     spacing: 6
                     TxLabel { Layout.fillWidth: true; Layout.topMargin: Theme.gap; text: section.modelData.titolo || ""; font.weight: Font.DemiBold; wrapMode: Text.WordWrap; elide: Text.ElideNone }
-                    // una scelta per tutta la sezione (una sovrapposizione, una versione, pezzi da unire)
-                    SectionChoice { field: "scelta"; section: section.index; choice: section.modelData.scelta }
-                    // ciò che una lezione nuova riprende di una che c'è: una domanda, senza risposta già scelta
-                    SectionChoice { field: "intreccio"; section: section.index; choice: section.modelData.intreccio }
                     Repeater {
                         model: section.modelData.voci
                         ColumnLayout {
@@ -205,24 +163,6 @@ Rectangle {
                 }
             }
 
-            // il piano del materiale: come si scrive (le impostazioni del progetto) e quanto costa, all'incirca
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.topMargin: Theme.gap
-                visible: root.plan.tipo === "materiale" && root.editable
-                spacing: Theme.gap
-                TxLabel {
-                    Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    elide: Text.ElideNone
-                    color: Theme.textMuted
-                    font.pixelSize: Theme.smallSize
-                    text: (root.plan.impostazioni || "") + (root.plan.stima >= 0.01 ? "\nCosto stimato per scrivere le lezioni nuove: circa " + Number(root.plan.stima).toLocaleString(Qt.locale("it_IT"), "f", 2)
-                                                                                  + " $, più il lavoro dell'agente dove si fonde." : "")
-                }
-                TxButton { text: "Cambia"; hint: "Le impostazioni del progetto (⌘,)"; onClicked: Workspace.askSettings() }
-            }
-
             TxLabel { Layout.fillWidth: true; Layout.topMargin: Theme.gap; visible: root.editable; text: "Commento"; font.weight: Font.Medium }
             TxTextArea {
                 Layout.fillWidth: true
@@ -276,12 +216,8 @@ Rectangle {
                             Workspace.startSortPlan(root.planId)
                             return root.closeAsked()
                         }
-                        if (root.plan.tipo === "materiale")     // un piano di Texfix: lo rifà Texfix
-                            Workspace.reviseSortPlan(root.planId)
-                        else {                                  // un piano dell'agente: lo rifà l'agente, nella chat
-                            root.chatAsked()
-                            Chat.send(Workspace.planRevision(root.planId))
-                        }
+                        root.chatAsked()                   // un piano dell'agente: lo rifà l'agente, nella chat
+                        Chat.send(Workspace.planRevision(root.planId))
                         root.closeAsked()              // il piano rifatto arriva come lavoro nuovo
                     }
                 }

@@ -114,31 +114,6 @@ QList<Convert::Source> Convert::queue(const Project &project)
     return out;
 }
 
-double Convert::estimate(const QString &quality, const QList<Source> &sources)
-{
-    // medie delle conversioni fatte con la vecchia app: una pagina di scansione, cento righe di LaTeX, cento di testo
-    const double factor = quality == "veloce" ? 0.45 : quality == "massima" ? 2.5 : 1.0;
-    double total = 0;
-    for (const Source &s : sources)
-        total += s.kind == "pagine" ? 0.12 * s.size : s.kind == "tex" ? 0.23 * s.size / 100.0 : s.kind == "testo" ? 0.08 * s.size / 100.0 : 0;
-    return factor * total;
-}
-
-QStringList Convert::interrupted(const Project &project, QHash<QString, Wanted> *wanted)
-{
-    QStringList out;
-    const QJsonObject running = readJson(project.path(RUNNING)), chosen = running.value("scelte").toObject();
-    for (const QJsonValue &v : running.value("fonti").toArray()) {
-        if (!QFileInfo::exists(project.path(texsource::parseSpec(v.toString()).path)))
-            continue;
-        out << v.toString();
-        if (const QJsonObject w = chosen.value(v.toString()).toObject(); wanted && !w.isEmpty())
-            wanted->insert(v.toString(), Wanted{w.value("numero").toInt(), w.value("data").toString(), w.value("argomento").toString(),
-                                                w.value("titolo").toString(), w.value("dopo").toString(), w.value("nota").toString()});
-    }
-    return out;
-}
-
 // La scaletta di una fonte: titolo, numero e data, i blocchi di pagine. Dalla cache se la fonte non è cambiata.
 void Convert::plan(Work &work)
 {

@@ -38,8 +38,6 @@ bool outside(const QString &root, const QJsonObject &input);
 // Tocca il profilo o lo stile del progetto (salvataggi/profilo.md, un .sty, una descrizione, le proposte)? Quelli
 // l'agente non li scrive mai: li propone (proponi_profilo, proponi_stile) e l'utente decide.
 bool guarded(const QString &root, const QJsonObject &input);
-// I file che l'agente della chat non scrive, come regole di permesso del CLI (--disallowedTools).
-QString guardedRules();
 
 // Le procedure della chat su profilo e stile: «crea-profilo», «migliora-profilo», «crea-stile», «migliora-stile».
 QString procedureMessage(const Project &project, const QString &kind);

@@ -681,7 +681,7 @@ Prepared prepare(const Project &project, const QJsonObject &document)
     for (const Fuse &f : std::as_const(fuses)) {
         const QString file = QStringLiteral("src/src%1.tex").arg(++next);
         out.tasks << Task{QStringLiteral("fondi"), file, QStringLiteral("Lezione nuova %1: %2").arg(f.number).arg(f.where.title.isEmpty() ? f.title : f.where.title), f.sources,
-                          newlesson::fuseMessage(file, f.number, f.date, f.named, {}, f.where.byTopic() ? f.where.title : QString())
+                          newlesson::fuseMessage(file, f.number, f.date, f.named, f.where.byTopic() ? f.where.title : QString())
                               + "\n- " + f.concepts.join("\n- ")
                               + (f.notes.isEmpty() ? QString() : "\nIstruzioni dell'utente: " + f.notes.join("; "))};
         if (f.where.byTopic())

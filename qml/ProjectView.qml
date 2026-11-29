@@ -305,13 +305,8 @@ Item {
             } else if (name === "materiale-lezione") {
                 const a = argument.split(" ")
                 Workspace.addMaterial(a.slice(1), a[0])
-            } else if (name === "mappa") {
-                Workspace.conceptSurvey(Workspace.queue.map(q => q.file))
             } else if (name === "smista") {
                 Workspace.sortMaterial(Workspace.queue.filter(q => q.state === "smistare" || q.state === "errore").map(q => q.file))
-            } else if (name === "avvia-materiale") {
-                if (Workspace.jobs.length > 0)
-                    Workspace.startSortPlan(Workspace.jobs[0].id)
             } else if (name === "lavoro") {              // la finestra del lavoro di «Avvia»
                 if (Workspace.run.id)
                     root.openFile("lavoro:" + Workspace.run.id)

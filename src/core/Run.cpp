@@ -411,7 +411,7 @@ Result execute(const Project &project, const Settings &settings, const Style &st
         worker();
         other.get();
     };
-    runTasks({"integra", "versione", "piano"});      // le parti di un piano dell'agente hanno la stessa «lezione» (nessuna): una alla volta
+    runTasks({"integra", "piano"});      // le parti di un piano dell'agente hanno la stessa «lezione» (nessuna): una alla volta
     out.converted = converting.get();
     if (!stopped && !out.converted.stopped && !(control && (control->stopped() || control->pausedUntil().isValid()))) {
         tasks = state.value("compiti").toArray();
