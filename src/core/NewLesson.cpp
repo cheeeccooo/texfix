@@ -217,7 +217,6 @@ QList<TexLecture> texLectures(const Project &project, const QString &file)
     if (all.isEmpty())
         return {};
     // il corso: di ogni lezione le fonti che i marcatori nominano e il testo, per confronto
-    static const QRegularExpression marker(R"(^% @L\d+\.\d+ · (.+?)(?: (?:pp?\.|r\.)\s*[\d-]+)?\s*$)", QRegularExpression::MultilineOption);
     struct Course {
         Lesson info;
         QSet<QString> named, words;
@@ -226,8 +225,8 @@ QList<TexLecture> texLectures(const Project &project, const QString &file)
     for (const Lesson &lesson : project.lessons()) {
         const QString text = files::read(project.path(lesson.file));
         Course c{lesson, {}, texsource::shingles(text)};
-        for (auto it = marker.globalMatch(text); it.hasNext();)
-            c.named << files::bare(it.next().captured(1));
+        for (const QString &name : blocks::sourcesNamed(text))
+            c.named << files::bare(name);
         course << c;
     }
     const QString bare = files::bare(QFileInfo(file).fileName());
@@ -349,11 +348,10 @@ QString integrateMessage(const QString &lesson, const QStringList &sources)
 
 Lesson namedBy(const Project &project, const QString &file)
 {
-    static const QRegularExpression marker(R"(^% @L\d+\.\d+ · (.+?)(?: (?:pp?\.|r\.)\s*[\d-]+)?\s*$)", QRegularExpression::MultilineOption);
     const QString bare = files::bare(QFileInfo(file).fileName());
     for (const Lesson &lesson : project.lessons())
-        for (auto it = marker.globalMatch(files::read(project.path(lesson.file))); it.hasNext();)
-            if (files::bare(it.next().captured(1)) == bare)
+        for (const QString &name : blocks::sourcesNamed(files::read(project.path(lesson.file))))
+            if (files::bare(name) == bare)
                 return lesson;
     return {};
 }

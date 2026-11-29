@@ -1,4 +1,5 @@
 #include "core/Sort.h"
+#include "core/Blocks.h"
 
 #include "core/Concepts.h"
 #include "core/Files.h"
@@ -535,8 +536,8 @@ Prepared prepare(const Project &project, const QJsonObject &plan)
                 continue;
             QStringList lines = concepts::extract(files::read(project.path(lesson)), {{c.value("from").toInt(), c.value("to").toInt()}}).split('\n');
             // il titolo, la data e i marcatori dei blocchi non si tolgono
-            static const QRegularExpression head(R"(^\s*(\\(section|lezione)\b|% @L\d))");
-            while (!lines.isEmpty() && (head.match(lines.first()).hasMatch() || lines.first().trimmed().isEmpty()))
+            static const QRegularExpression head(R"(^\s*\\(section|lezione)\b)");
+            while (!lines.isEmpty() && (head.match(lines.first()).hasMatch() || blocks::markerOf(lines.first()) || lines.first().trimmed().isEmpty()))
                 lines.removeFirst();
             const QString passage = lines.join('\n').trimmed(), title = c.value("title").toString(), names = versionNames.join(", ");
             if (passage.isEmpty())

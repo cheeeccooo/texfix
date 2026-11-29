@@ -1,4 +1,5 @@
 #include "core/Concepts.h"
+#include "core/Blocks.h"
 
 #include "core/Files.h"
 #include "core/NewLesson.h"
@@ -581,7 +582,6 @@ Survey survey(const Project &project, const QString &quality, const QStringList 
                     if (texsource::parseSpec(h.source).path == it.key())
                         versionOf.insert(h.key, name);
             }
-            static const QRegularExpression marker(R"(^\s*% @L\d+\.\d+(?: · (.+?)(?: (?:pp?\.|r\.)\s*[\d-]+)?)?\s*$)");
             for (const Holder &h : std::as_const(out.course)) {
                 const QStringList lines = files::read(project.path(h.source)).split('\n');
                 // un blocco senza la fonte nel marcatore (le lezioni dell'agente di prima): è della versione vecchia se il
@@ -599,8 +599,8 @@ Survey survey(const Project &project, const QString &quality, const QStringList 
                 QStringList from(lines.size());        // di ogni riga, la versione vecchia da cui viene il suo blocco (vuoto: altro)
                 QString now;
                 for (qsizetype i = 0; i < lines.size(); ++i) {
-                    if (const auto m = marker.match(lines[i]); m.hasMatch())
-                        now = m.captured(1).isEmpty() ? unnamed : nameOfBare.value(files::bare(m.captured(1)));
+                    if (const auto m = blocks::markerOf(lines[i]))
+                        now = m->source.isEmpty() ? unnamed : nameOfBare.value(files::bare(blocks::sourceName(m->source)));
                     from[i] = now;
                 }
                 for (const Concept &c : h.concepts)

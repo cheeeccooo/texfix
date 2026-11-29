@@ -275,7 +275,7 @@ QList<Placed> measure(const Project &project, const Style &style, const QString 
 bool needed(const Project &project, const QString &file)
 {
     const QString text = files::read(project.path(file));
-    if (!text.contains("% @L") && !text.trimmed().isEmpty())
+    if (!text.contains(QLatin1String("% @L")) && !text.trimmed().isEmpty())   // (una ricerca veloce: basta sapere se ce n'è uno)
         return true;                                   // nessun marcatore: non è mai stata misurata davvero
     const QJsonObject entry = registry(project).value(file).toObject();
     return entry.value("da_rifare").toBool() || entry.value("impronta").toString() != contentHash(text);
@@ -288,10 +288,9 @@ QList<Move> moves(const Project &project, const QString &file)
     QList<Move> out;
     QHash<QString, int> where;
     const QStringList lines = files::read(project.path(file)).split('\n');
-    static const QRegularExpression marker(R"(^\s*%\s*@(L\d+\.\d+))");
     for (int i = 0; i < lines.size(); ++i)
-        if (const auto m = marker.match(lines[i]); m.hasMatch())
-            where.insert(m.captured(1), i + 1);
+        if (const auto m = blocks::markerOf(lines[i]))
+            where.insert(m->id, i + 1);
     for (const QJsonValue &v : registry(project).value(file).toObject().value("mosse").toArray()) {
         const QJsonObject o = v.toObject();
         out << Move{file, o.value("blocco").toString(), o.value("che_cosa").toString(), o.value("vuoto").toDouble(), o.value("stato").toString(),
@@ -1216,7 +1215,6 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
                     stale << i;
                     break;
                 }
-        static const QRegularExpression marker(R"(^\s*%\s*@(L\d+\.\d+))");
         for (qsizetype n = stale.size() - 1; n >= 0; --n) {
             const Move m = fresh.takeAt(stale[n]);
             tried.removeAll(m.block);
@@ -1231,13 +1229,13 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
             QStringList lines = files::read(path).split('\n');
             int at = -1;
             for (int k = 0; k < lines.size() && at < 0; ++k)
-                if (marker.match(lines[k]).captured(1) == m.block)
+                if (const auto mk = blocks::markerOf(lines[k]); mk && mk->id == m.block)
                     at = k;
             if (at < 0)
                 continue;
             const bool above = m.sign.trimmed().startsWith("\\newpage") || m.sign.trimmed().startsWith("\\enlargethispage");
             int end = at + 1;
-            while (end < lines.size() && !marker.match(lines[end]).hasMatch())
+            while (end < lines.size() && !blocks::markerOf(lines[end]))
                 ++end;
             int sign = -1;
             for (int k = above ? qMax(0, at - 10) : at; k < (above ? at : end) && sign < 0; ++k)
@@ -1314,10 +1312,9 @@ QString decide(const Project &project, const QString &file, const QString &block
         // l'impronta segue la decisione solo se la lezione era ancora quella misurata: una lezione cambiata a mano resta da
         // rimpaginare (decidere una mossa non la misura di nuovo)
         const bool measured = entry.value("impronta").toString() == contentHash(lines.join('\n'));
-        static const QRegularExpression marker(R"(^\s*%\s*@(L\d+\.\d+))");
         int at = -1;                                   // il marcatore del blocco
         for (int k = 0; k < lines.size() && at < 0; ++k)
-            if (marker.match(lines[k]).captured(1) == block)
+            if (const auto m = blocks::markerOf(lines[k]); m && m->id == block)
                 at = k;
         if (at < 0)
             return QStringLiteral("Il blocco non è più nella lezione.");
@@ -1326,7 +1323,7 @@ QString decide(const Project &project, const QString &file, const QString &block
         const bool above = written.trimmed().startsWith("\\newpage") || written.trimmed().startsWith("\\enlargethispage");
         const bool wraps = written.contains("\\scalebox");          // la misura di una figura: una riga apre, una chiude
         int end = at + 1;                              // dove finisce il blocco: al marcatore dopo
-        while (end < lines.size() && !marker.match(lines[end]).hasMatch())
+        while (end < lines.size() && !blocks::markerOf(lines[end]))
             ++end;
         int sign = -1;
         for (int k = above ? qMax(0, at - 10) : at; k < (above ? at : end) && sign < 0; ++k)
@@ -1518,11 +1515,10 @@ QStringList changedBlocks(const Project &project, const QString &file)
             ++first;
     }
     // i blocchi dal punto cambiato in giù: quello che lo contiene e i successivi
-    static const QRegularExpression marker(R"(^\s*%\s*@(L\d+\.\d+))");
     QStringList before;                                // i blocchi che cominciano sopra
     for (qsizetype i = 0; i < now.size() && i <= first; ++i)
-        if (const auto m = marker.match(now[i]); m.hasMatch())
-            before << m.captured(1);
+        if (const auto m = blocks::markerOf(now[i]))
+            before << m->id;
     if (!before.isEmpty())
         before.removeLast();                           // quello che contiene il punto cambiato
     QStringList out;
@@ -1569,10 +1565,9 @@ int reset(const Project &project, const QString &file)
 namespace tx::layout {
 QString written(const QString &text)
 {
-    static const QRegularExpression marker(R"(^\s*%\s*@L\d+\.\d+)");
     QStringList out;
     for (const QString &line : text.split('\n'))
-        if (!line.trimmed().isEmpty() && !line.trimmed().endsWith(QLatin1String("% impaginazione")) && !marker.match(line).hasMatch())
+        if (!line.trimmed().isEmpty() && !line.trimmed().endsWith(QLatin1String("% impaginazione")) && !blocks::markerOf(line))
             out << line;
     return out.join('\n');
 }

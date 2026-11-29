@@ -3759,9 +3759,8 @@ QVariantMap Workspace::moveSpot(const QString &lesson, const QString &block) con
         }
     // la riga della mossa nella lezione, se c'è: attorno al blocco
     const QStringList lines = files::read(m_project.path(lesson)).split('\n');
-    static const QRegularExpression marker(R"(^\s*%\s*@L\d+\.\d+)");
     int end = line;
-    while (end < lines.size() && !marker.match(lines[end]).hasMatch())
+    while (end < lines.size() && !blocks::markerOf(lines[end]))
         ++end;
     for (int i = qMax(0, line - 11); i < end && i < lines.size(); ++i)
         if (!sign.isEmpty() && lines[i].trimmed() == sign)

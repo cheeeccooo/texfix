@@ -1,4 +1,5 @@
 #include "core/Review.h"
+#include "core/Blocks.h"
 #include "core/Sources.h"
 
 #include "core/Convert.h"
@@ -239,7 +240,7 @@ QString drop(const Project &project, const QString &lesson, const QString &hash)
             ++last;
         if (last >= lines.size() || !lines[first].trimmed().startsWith("\\begin{"))
             return QStringLiteral("Non riesco a togliere questo pezzo: toglilo a mano nella lezione.");
-        while (first > 0 && lines[first - 1].contains("% @L"))                         // il suo marcatore se ne va con lui
+        while (first > 0 && blocks::markerOf(lines[first - 1]))                         // il suo marcatore se ne va con lui
             --first;
         const QString removed = lines.mid(first, last - first + 1).join('\n');
         const QString before = first > 0 ? lines[first - 1] : QString();

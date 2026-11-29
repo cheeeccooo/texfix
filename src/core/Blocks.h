@@ -4,6 +4,7 @@
 #include <QStringList>
 
 #include <functional>
+#include <optional>
 
 // I blocchi di una lezione: ogni unità del .tex (un riquadro, una figura, un tratto di testo fra gli uni e gli altri)
 // ha un marcatore su una riga a sé, subito prima:
@@ -29,6 +30,16 @@ struct Units {
 };
 
 QList<Block> parse(const QString &tex, const Units &units);
+// L'unico modo di leggere un marcatore: quello di una riga (anche senza numero, «% @L · fonte»), o niente.
+struct Marker {
+    QString id;                            // «L6.3»; vuoto se non ha ancora il numero
+    QString source;                        // «appunti.pdf p.2»; vuoto se non lo dice
+};
+std::optional<Marker> markerOf(const QString &line);
+// Il nome della fonte di un marcatore, senza pagine o righe: «appunti.pdf p.2» → «appunti.pdf».
+QString sourceName(const QString &source);
+// I nomi delle fonti che i marcatori di un testo nominano, una volta ciascuna, in ordine.
+QStringList sourcesNamed(const QString &tex);
 QString markerLine(const QString &id, const QString &source);
 // Un marcatore a ogni blocco che non ce l'ha, con il numero dopo l'ultimo della lezione; un marcatore senza numero
 // («% @L · fonte p.2», come lo scrive l'agente) prende il suo e tiene la fonte. `source` dice da dove viene

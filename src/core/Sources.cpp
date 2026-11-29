@@ -1,4 +1,5 @@
 #include "core/Sources.h"
+#include "core/Blocks.h"
 #include "core/Files.h"
 
 #include <QDate>
@@ -270,7 +271,6 @@ Map map(const Project &project, const QHash<QString, QString> &texts)
                 }
 
     // le lezioni: chi le nomina nei marcatori dei blocchi; un originale anche attraverso le figlie
-    static const QRegularExpression marker(R"(^% @L\d+\.\d+ · (.+?)(?: (?:pp?\.|r\.)\s*[\d-]+)?\s*$)", QRegularExpression::MultilineOption);
     QHash<QString, QSet<QString>> recorded;            // lezione → le fonti che il registro dice
     {
         const QJsonObject used = QJsonDocument::fromJson(files::read(project.path(REGISTRY)).toUtf8()).object().value("lezioni").toObject();
@@ -281,8 +281,8 @@ Map map(const Project &project, const QHash<QString, QString> &texts)
     for (const Lesson &lesson : project.lessons()) {
         const QString text = texts.contains(lesson.file) ? texts.value(lesson.file) : files::read(project.path(lesson.file));
         QSet<QString> named = recorded.value(lesson.file);
-        for (auto it = marker.globalMatch(text); it.hasNext();)
-            named << files::bare(it.next().captured(1));
+        for (const QString &name : blocks::sourcesNamed(text))
+            named << files::bare(name);
         for (Child &c : out.children)
             if (!c.arriving && named.contains(files::bare(c.name)))
                 c.lessons << lesson.file;

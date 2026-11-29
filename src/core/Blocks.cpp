@@ -44,6 +44,31 @@ int depthChange(const QString &line)
 }
 }
 
+std::optional<Marker> markerOf(const QString &line)
+{
+    const auto m = markerRe().match(line);
+    if (!m.hasMatch())
+        return std::nullopt;
+    return Marker{m.captured(1), m.captured(2).trimmed()};
+}
+
+QString sourceName(const QString &source)
+{
+    static const RE tail(R"(\s+(?:pp?\.|r\.)\s*[\d\s,–-]+$)");
+    return QString(source).remove(tail).trimmed();
+}
+
+QStringList sourcesNamed(const QString &tex)
+{
+    QStringList out;
+    for (const QStringView line : QStringView(tex).split(u'\n'))
+        if (line.contains(u'@'))
+            if (const auto m = markerOf(line.toString()); m && !m->source.isEmpty())
+                if (const QString name = sourceName(m->source); !out.contains(name))
+                    out << name;
+    return out;
+}
+
 QList<int> Block::pages() const
 {
     static const RE re(R"(\bpp?\.\s*(\d+)(?:\s*[-–]\s*(\d+))?)");
