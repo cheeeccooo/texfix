@@ -129,8 +129,7 @@ nome, `fatta` dentro `salvataggi/lezioni/<srcN>.json`, dubbi come stringhe «P1:
 - **[S]** Il nome sta a sinistra; a destra, piccolo, il dettaglio (data, conto, stato). Ogni voce ha il nome intero nel suggerimento.
 - **[S]** Un clic apre ciò che va in una scheda; il doppio clic apre anche ciò che prende la finestra o un'altra app; la freccia apre solo il ramo. Ciò che l'utente apre o chiude resta così fra un aggiornamento e l'altro.
 - **[S]** Lo stato di una lezione mette insieme `\lezione`, le fonti, i dubbi aperti, le aggiunte da tenere, le figure da scegliere o inserire e gli avvisi dell'ultima compilazione. Il documento intero aggiorna tutte le lezioni, un file solo aggiorna la sua.
-- **[C]** *(se le fonti si ritrovano per nome)* «notes_LabSS (1).pdf» deve ritrovare notes_LabSS_1.pdf: si confronta il nome senza maiuscole, punteggiatura e « (2)». Questa regola sta in un posto solo (`Sources::bare`).
-- **[C]** Le lezioni di prima senza manifest si riconoscono dal nome `srcN.*` o dalla data nel nome dei file in `fonti/usate`.
+- **[C]** *(se le fonti si ritrovano per nome)* «notes_LabSS (1).pdf» deve ritrovare notes_LabSS_1.pdf: si confronta il nome senza maiuscole e punteggiatura. Il numero di « (2)» resta: è il nome libero di un file diverso con lo stesso nome. Questa regola sta in un posto solo (`files::bare`).
 
 ### 3.4 Aggiungi materiale (decisioni del 18/11/2026)
 Una porta sola per il materiale nuovo. Non ci sono più Nuova lezione, il tasto Converti, «Smista in lezioni» né
@@ -170,14 +169,14 @@ sua analisi, un esempio, un esercizio) va dove serve, anche se il file da cui vi
   ciò che «Avvia» farà (le lezioni nuove e il lavoro dell'agente, detti a parte), segue ogni spunta e ogni decisione, e
   si corregge da ciò che sono costati davvero i lavori di prima; durante il lavoro si vede quanto ne resta (decisione
   del 23/11/2026).
-- **[S]** **Date.** La data è un indizio fra gli altri. Ciò che non ha data in un progetto per data diventa una lezione
-  senza data, in fondo.
+- **[S]** **Date.** La data è un indizio fra gli altri: dice di quale lezione è un pezzo dentro un argomento (passo 3 di
+  PIANO.md).
 - **[S]** **«Avvia»**: di ogni fonte si prendono le righe (o le pagine) dei concetti che vanno in un posto, allargate al
   paragrafo, e diventano un file fra quelli in arrivo. Una lezione nuova di soli testi e `.tex` (anche da più file, con le
   macro di tutti) la scrive la conversione (§3.6); ciò che va in una lezione che c'è, una versione sola di un concetto in
   comune che sta nel corso, una lezione nuova che mescola pagine e testi o che ha un'istruzione la fa l'agente, senza
   chat e senza un piano suo: basta l'approvazione del piano dei concetti (decisione del 18/11/2026). Le aggiunte alla
-  stessa lezione sono un compito solo. Gli originali smistati vanno in `fonti/usate/smistate/`. Tutto il lavoro è un
+  stessa lezione sono un compito solo. Gli originali smistati vanno fra le fonti usate (`fonti/usate/`, i pezzi in `fonti/usate/pezzi/`). Tutto il lavoro è un
   passo solo della cronologia.
 - **[S]** **Il lavoro di «Avvia»** (decisioni del 18/11/2026): Texfix fa da orchestratore, in un lavoro solo, e lo mostra
   in una finestra sua che prende tutto lo spazio come le revisioni: lo stato, quanto è fatto, il tempo, il costo; i
@@ -217,14 +216,13 @@ sua analisi, un esempio, un esercizio) va dove serve, anche se il file da cui vi
 - **[S]** Se numero e data letti da una scansione non tornano con quelli del piano, si crea un dubbio sulla riga
   `\lezione` con le due letture.
 
-### 3.5 Per data o per argomento
-- **[S]** Un progetto è **per data** (le lezioni di un corso, in ordine di calendario) o **per argomento** (un libro, una
-  dispensa, un corso senza calendario). Si sceglie alla creazione e si cambia quando si vuole dalle impostazioni: verso
-  gli argomenti con Riorganizza (§3.11), verso le date tornando a un file per lezione. Un progetto vuoto cambia e basta.
-- **[S]** In un progetto per argomento il materiale nuovo va nell'argomento con cui si sovrappone (con le stesse scelte:
-  fondi, a parte, salta) o in un argomento nuovo, messo nel punto della scaletta dove sta meglio. Ogni pezzo ricorda la
-  lezione da cui viene (`\lezione{N}{data}` prima del pezzo), così si torna sempre per data; ciò che non ha data torna
-  come lezione senza data.
+### 3.5 Gli argomenti
+- **[S]** La struttura è una sola, per argomenti: un file per argomento (decisione del 29/11/2026; prima un progetto
+  poteva essere per data, e Riorganizza passava dall'una all'altra).
+- **[S]** Il materiale nuovo va nell'argomento con cui si sovrappone (con le stesse scelte: fondi, a parte, salta) o in un
+  argomento nuovo, messo nel punto della scaletta dove sta meglio (il programma del corso, se c'è, dà l'ordine). Ogni
+  pezzo ricorda la lezione da cui viene (`\lezione{N}{data}` prima del pezzo). Le date dentro gli argomenti, gli
+  approfondimenti e le lezioni senza data: passo 3 di PIANO.md.
 
 ### 3.6 La conversione
 La conversione non è più un tasto: è il modo in cui «Avvia» scrive una lezione nuova da una fonte sola.
@@ -320,13 +318,10 @@ Le mosse e le misure sono regole strutturali (§4.1); quanto essere severi è un
 - **[O]** `Hbox::fixHbox` con schede, proposte, giri; test golden con compilazioni vere.
 
 ### 3.11 Riorganizza
-- **[S]** **Per argomenti.** Il modello propone gli argomenti sulle sezioni del corso (fra un `\subsection` e il successivo; i `\paragraph` restano dentro). L'utente sistema la scaletta: rinomina, ordina, sposta, nuovo argomento. Il programma fa il piano, lo controlla e lo scrive. Lo stesso contenuto deve uscire riga per riga, e il documento deve compilare.
-- **[S]** **Per data di lezione**, cioè il ritorno a un file per lezione. È attivo solo se i file sono per argomenti.
-- **[S]** I marcatori dei blocchi seguono la loro unità.
-- **[O]** Il ritorno a un file per lezione è una procedura dell'agente (`agente/reorganize.md`). *→ Probabilmente si può fare in modo deterministico, come l'andata.*
+*→ Non c'è più (decisione del 29/11/2026): la struttura è una sola, per argomenti (§3.5).*
 
 ### 3.12 Lavori: piano, esito, archivio
-- **[S]** Ogni lavoro con un punto di controllo ha un piano che si apre come documento fra le schede. Sono la fusione delle fonti, l'integrazione, Riorganizza, i dubbi all'agente, Ricontrolla le figure e lo smistamento. Il piano contiene:
+- **[S]** Ogni lavoro con un punto di controllo ha un piano che si apre come documento fra le schede. Sono la fusione delle fonti, l'integrazione, i dubbi all'agente, Ricontrolla le figure e lo smistamento. Il piano contiene:
   - riepilogo;
   - sezioni di voci con la spunta, modificabili, con istruzioni sotto ogni voce;
   - domande con opzioni;
@@ -368,7 +363,7 @@ Le mosse e le misure sono regole strutturali (§4.1); quanto essere severi è un
 - **[C]** *(se il menu legge la cronologia da file)* Il menu deve fare una lettura sola, non quattro.
 
 ### 3.15 Impostazioni del progetto (⌘,)
-- **[S]** Organizzazione: Per data · Per argomento (§3.5).
+- **[S]** Il programma del corso (§3.5): sceglierlo, cambiarlo, toglierlo.
 - **[S]** Stile: Da studiare · Fedele. Qualità: Veloce · Bilanciata · Massima (oggi i profili `sonnet-low`, `default`, `opus-medium`). Figure delle scansioni: Ridisegna · Ritaglia. Figure dei `.tex`: Tieni · Ridisegna. Impaginazione: da sola · quando lo chiedo.
 - **[S]** Regole del progetto: entrano nei prompt di trascrizione e di decisione e l'agente le legge. Le segue la cronologia.
 - **[S]** «Fatta» (menu della lezione): pallino verde con ✓, esce dai pannelli Rivedi; i lavori del modello chiedono conferma; le modifiche a mano restano libere; ⌘Z la annulla.
@@ -555,17 +550,23 @@ Decisioni successive (14/11/2026):
 - uno stile alla volta o nessuno; cambiare stile riconverte il progetto;
 - l'agente può modificare o creare lo stile del progetto;
 - **D8, D9**: all'importazione e alla riconversione l'app fa domande all'utente, che risponde;
-- **D10**: senza stile il progetto è un classico documento LaTeX matematico;
+- **D10**: senza stile il progetto è un classico documento LaTeX matematico *(→ superata: un progetto ha sempre uno stile, e nasce con `science_default`)*;
 - il progetto di prova usa il nuovo `styles` con preferenze che riproducono la vecchia Texfix, e diventa il primo profilo di partenza;
 - l'impaginazione vale per tutto il documento, non solo per le box (§3.9).
 
 Decisioni del 18/11/2026 (§3.4, §3.5): una porta sola per il materiale, Aggiungi materiale, con il piano sempre mostrato;
-il progetto è per data o per argomento, scelto alla creazione e cambiabile quando si vuole; il riconoscimento usa il
+il progetto è per data o per argomento, scelto alla creazione e cambiabile quando si vuole *(→ superata il 29/11/2026: solo
+per argomenti)*; il riconoscimento usa il
 modello a ogni aggiunta, ma niente fallisce in silenzio; si smista per concetti, con il grafo delle intersezioni in cima
 al piano, e la qualità viene prima del costo.
 
 Decisioni del 23/11/2026 (§3.4): Aggiungi materiale mette solo in arrivo, senza far partire niente; il riconoscimento e
 il piano partono con «Smista».
+
+Decisioni del 29/11/2026 (PIANO.md): i progetti delle versioni di prima non si aprono più (formato 2, nessuna
+conversione); la struttura è una sola, per argomenti, e la data diventa un modo di riconoscere da quale lezione viene un
+pezzo dentro un argomento; le fonti usate stanno in due cartelle, `fonti/usate/` per gli originali e
+`fonti/usate/pezzi/` per le figlie; `myprofile` resta solo nella libreria dell'utente.
 
 Le domande D8–D10 come erano poste:
 - **D8. Come Texfix conosce uno stile importato.** (a) Lo stile porta un piccolo file di descrizione (ambienti e ruoli, macro, colori) accanto al `.sty`; `styles` lo avrà, per gli altri lo si scrive all'importazione. (b) All'importazione Texfix legge il `.sty`, trova ambienti e macro, il modello propone i ruoli e l'utente li conferma; il risultato si salva come in (a). Proposta: (b), che produce (a), così ogni stile funziona e quelli già descritti non costano niente.
