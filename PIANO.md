@@ -5,7 +5,9 @@ allo smistamento. Tutto ciò che non serve a questo si toglie: i progetti fatti 
 più. Si lavora un passo alla volta. Ogni passo:
 - finisce con tutte le prove che passano (`./build.sh prove`), le foto delle viste toccate, CLAUDE.md e SPEC.md
   aggiornati e un commit;
-- aggiorna qui il suo stato (da fare, in corso, fatto) con le decisioni prese strada facendo.
+- aggiorna qui il suo stato (da fare, in corso, fatto) con le decisioni prese strada facendo;
+- scrive qui ciò che non fa subito (una voce fatta a metà, rimandata, una verifica che resta), con il perché, nel passo
+  in cui andrà fatto: niente resta solo nel censimento, in un commit o in un messaggio (decisione del 30/11/2026).
 
 Il passo dopo comincia solo quando il precedente è fatto, salvo dove è detto.
 
@@ -279,8 +281,40 @@ c'è quella dell'albero intero; CLAUDE.md dice ciò che è in comune e dove; SPE
 sezione 2 resta il formato della vecchia app, come dichiara). Trovato e corretto: «Avvia» impagina alla fine gli argomenti
 che ha cambiato. Prove: 87.
 
+## Passo 7 bis — Ciò che il passo 7 ha lasciato indietro · da fare
+
+Il passo 7 ha fatto meno di quanto era scritto in queste voci, senza chiederlo (30/11/2026). Si fanno per intero prima
+del passo 8, con le prove e le foto.
+- **S1, la finestra del lavoro in una classe sua** (come diceva il censimento): il suo stato (`m_run…`) chiuso lì,
+  `Workspace` più piccolo davvero; in QML `Workspace.run…` diventa il nome nuovo; la classe chiede a `Workspace` solo
+  ciò che le serve (avviare un lavoro, la cronologia, i messaggi). Oggi è solo in un file a sé, `WorkspaceRun.cpp`.
+- **S1, il resto nel motore, con le prove:** ciò che mostrano le revisioni (`reviewItems`, `figureItems`) e la coda di
+  «Ridisegno le figure».
+- **A11, il processo `claude` in un modulo:** la lettura delle righe (utilizzo, limite con l'ora, connessione, risultato)
+  è ancora scritta due volte, in `Model::ask` e in `worker::run`; la chat la fa a modo suo.
+- **S3, il resto di `layout::lesson`:** il `Where` costruito quattro volte (`whereOf(spot)`), `measure` che rifà
+  `geometryOf`, la riga di una mossa tolta in due posti, un giro per funzione. Le prove dell'impaginazione identiche.
+- **A22, gli altri tre lavori** con `eachOne` e `jobDone`: `refreshShots`, `renderFigures`, `redoFollowing`.
+- **La prova del passo 6 come era chiesta:** il piano di una versione nuova confrontato con quello di uno smistamento
+  fatto dall'inizio con la versione nuova (stesso piano, a meno delle decisioni dell'utente), con il finto modello. Oggi
+  `sortVersionFamily` controlla le famiglie delle fonti e che la mappa sappia che cosa viene dalla vecchia, non i piani.
+- **S13:** `Project::create` riceve i file dello stile scelto (non la libreria), così il progetto nasce con lui invece di
+  nascere con quello di partenza e cambiarlo.
+- **`runPauseKeepsConversation`**, che sotto carico a volte non passa (visto al passo 3 bis, rimandato al 7 e lì
+  dimenticato): trovare il perché e renderla sicura.
+- **SPEC.md riletta riga per riga** contro il codice: al passo 7 ho cercato solo i nomi che non ci sono più.
+- **Una domanda per l'utente:** una versione nuova si riconosce dal nome con `files::bare`, che ignora maiuscole, spazi e
+  punteggiatura ma non le cifre: «appunti (2).md» non è la versione di «appunti.md» e va caricata con «Carica una
+  versione nuova…». Va bene così, o « (2)» va riconosciuto da sé (la regola dei nomi la usano anche altre parti)?
+
 ## Passo 8 — latexgne new 2 · da fare
 
 - **Prova generale** su una copia in una cartella `prova-…`, con le fonti del passo 0 e il modello vero: il costo stimato
   prima, il risultato guardato insieme.
+- Nella prova generale si verifica anche ciò che solo il modello vero mostra:
+  - che l'agente scriva la fonte sopra ogni blocco nuovo (`% @L · fonte p.N`, passo 6);
+  - che la scaletta della conversione dia ai pezzi i titoli dei soli concetti loro (passo 4: il titolo preso dal resto
+    della pagina);
+  - quanto costano i compiti dell'agente nelle lezioni che ci sono (`AGENT_BASE` in `sort::estimate`, mai misurato) e
+    l'impaginazione alla fine di «Avvia», poi le stime si correggono.
 - Poi l'utente crea il progetto vero. Texfix non prova mai sul documento vero: quello lo fa l'utente.
