@@ -129,7 +129,7 @@ bool unbreakable(const Style &style, const QString &kind)
 // Dove sta il testo nelle pagine di una lezione compilata, e dove cade una sua riga.
 struct Geometry {
     QString pdf;
-    double textTop = 0, textHeight = 1, pageWidth = 1;
+    double textTop = 0, textHeight = 1, pageWidth = 1, pageHeight = 1;
     bool twoColumns = false;
 };
 Geometry geometryOf(const Project &project, const Style &style, const QString &lesson)
@@ -140,7 +140,7 @@ Geometry geometryOf(const Project &project, const Style &style, const QString &l
     static const QRegularExpression size(R"(Page size:\s+([\d.]+) x ([\d.]+))"), text(R"(TEXFIX pagina: alto (-?[\d.]+)pt, testo ([\d.]+)pt)");
     const auto s = size.match(tools::run("pdfinfo", {g.pdf}, project.root()).text);
     g.pageWidth = qMax(1.0, s.captured(1).toDouble());
-    g.textHeight = qMax(1.0, s.captured(2).toDouble());
+    g.pageHeight = g.textHeight = qMax(1.0, s.captured(2).toDouble());
     if (const auto m = text.match(files::read(g.pdf.chopped(4) + ".log")); m.hasMatch()) {
         g.textTop = m.captured(1).toDouble() * 72.0 / 72.27;
         g.textHeight = qMax(1.0, m.captured(2).toDouble() * 72.0 / 72.27);
@@ -152,12 +152,18 @@ struct Where {
     int slot = 0;                                      // la pagina, o la colonna
     double bottom = 0;                                 // quanto è scesa la riga nella colonna, fra 0 e 1
 };
+// Un segno dentro l'area del testo (non intestazione né piè di pagina), e dove sta: pagina o colonna, e quanto è sceso.
+bool inText(const Geometry &g, const synctex::Spot &s) { return s.y >= g.textTop - 2 && s.y + s.height <= g.textTop + g.textHeight + 2; }
+Where whereOf(const Geometry &g, const synctex::Spot &s)
+{
+    return {true, g.twoColumns ? s.page * 2 + (s.x > g.pageWidth / 2 ? 1 : 0) : s.page, qBound(0.0, (s.y + s.height - g.textTop) / g.textHeight, 1.0)};
+}
 // Il segno che una riga lascia nel testo. Una riga durante la quale la pagina si chiude si prende anche l'intestazione e il
 // piè di pagina: quei segni, fuori dall'area del testo, non contano.
 synctex::Spot spotOf(const Project &project, const Geometry &g, const QString &lesson, int line)
 {
     for (const synctex::Spot &s : synctex::allToPdf(project.root(), g.pdf, lesson, line))
-        if (s.y >= g.textTop - 2 && s.y + s.height <= g.textTop + g.textHeight + 2)
+        if (inText(g, s))
             return s;
     return {};
 }
@@ -166,7 +172,7 @@ Where whereIs(const Project &project, const Geometry &g, const QString &lesson, 
     const synctex::Spot s = spotOf(project, g, lesson, line);
     if (!s.ok)
         return {};
-    return {true, g.twoColumns ? s.page * 2 + (s.x > g.pageWidth / 2 ? 1 : 0) : s.page, qBound(0.0, (s.y + s.height - g.textTop) / g.textHeight, 1.0)};
+    return whereOf(g, s);
 }
 // Dove finisce ciò che una riga lascia nel PDF: il suo segno più avanti (una formula lascia anche, in fondo alla colonna di
 // prima, lo spazio che la precede).
@@ -174,9 +180,9 @@ Where whereEnds(const Project &project, const Geometry &g, const QString &lesson
 {
     Where best;
     for (const synctex::Spot &s : synctex::allToPdf(project.root(), g.pdf, lesson, line)) {
-        if (s.y < g.textTop - 2 || s.y + s.height > g.textTop + g.textHeight + 2)
+        if (!inText(g, s))
             continue;
-        const Where w{true, g.twoColumns ? s.page * 2 + (s.x > g.pageWidth / 2 ? 1 : 0) : s.page, qBound(0.0, (s.y + s.height - g.textTop) / g.textHeight, 1.0)};
+        const Where w = whereOf(g, s);
         if (!best.ok || w.slot > best.slot || (w.slot == best.slot && w.bottom > best.bottom))
             best = w;
     }
@@ -188,9 +194,9 @@ Where whereStarts(const Project &project, const Geometry &g, const QString &less
 {
     Where best;
     for (const synctex::Spot &s : synctex::allToPdf(project.root(), g.pdf, lesson, line)) {
-        if (s.y < g.textTop - 2 || s.y + s.height > g.textTop + g.textHeight + 2)
+        if (!inText(g, s))
             continue;
-        const Where w{true, g.twoColumns ? s.page * 2 + (s.x > g.pageWidth / 2 ? 1 : 0) : s.page, qBound(0.0, (s.y + s.height - g.textTop) / g.textHeight, 1.0)};
+        const Where w = whereOf(g, s);
         if (!best.ok || w.slot < best.slot || (w.slot == best.slot && w.bottom < best.bottom))
             best = w;
     }
@@ -204,7 +210,7 @@ synctex::Spot tallest(const Project &project, const Geometry &g, const QString &
     const int step = qMax(1, (lastLine - line + 1) / 24);
     for (int k = line; k <= lastLine; k += step)
         for (const synctex::Spot &s : synctex::allToPdf(project.root(), g.pdf, lesson, k))
-            if ((!best.ok || s.height > best.height) && s.y >= g.textTop - 2 && s.y + s.height <= g.textTop + g.textHeight + 2)
+            if ((!best.ok || s.height > best.height) && inText(g, s))
                 best = s;
     return best;
 }
@@ -214,9 +220,51 @@ Where unitWhere(const Project &project, const Style &style, const Geometry &g, c
     if (!unbreakable(style, kind))
         return whereIs(project, g, lesson, line);
     const synctex::Spot s = tallest(project, g, lesson, line, lastLine);
-    if (!s.ok)
-        return whereIs(project, g, lesson, line);
-    return {true, g.twoColumns ? s.page * 2 + (s.x > g.pageWidth / 2 ? 1 : 0) : s.page, qBound(0.0, (s.y + s.height - g.textTop) / g.textHeight, 1.0)};
+    return s.ok ? whereOf(g, s) : whereIs(project, g, lesson, line);
+}
+}
+
+namespace {
+const char *const CLOSE_SIGN = "}% impaginazione";    // la riga che chiude la misura di una figura
+
+// La riga di una mossa nella lezione: il marcatore del blocco (at), dove finisce il blocco (end, al marcatore dopo), e la
+// riga del segno (sign), prima del blocco per un a capo o un allungamento (above), dentro per uno spezzamento o una misura
+// (wraps: una riga apre, una chiude). -1 dove non c'è.
+struct SignAt {
+    int at = -1, end = 0, sign = -1;
+    bool above = false, wraps = false;
+};
+SignAt findSign(const QStringList &lines, const QString &block, const QString &written)
+{
+    SignAt out;
+    for (int k = 0; k < lines.size() && out.at < 0; ++k)
+        if (const auto m = blocks::markerOf(lines[k]); m && m->id == block)
+            out.at = k;
+    if (out.at < 0)
+        return out;
+    out.above = written.trimmed().startsWith("\\newpage") || written.trimmed().startsWith("\\enlargethispage");
+    out.wraps = written.contains("\\scalebox");
+    out.end = out.at + 1;
+    while (out.end < lines.size() && !blocks::markerOf(lines[out.end]))
+        ++out.end;
+    for (int k = out.above ? qMax(0, out.at - 10) : out.at; k < (out.above ? out.at : out.end) && out.sign < 0; ++k)
+        if (lines[k].trimmed() == written.trimmed())
+            out.sign = k;
+    return out;
+}
+// Toglie la riga della mossa (e quella che chiude una misura); delle due righe vuote attorno ne resta una.
+void removeSign(QStringList &lines, const SignAt &at)
+{
+    if (at.sign < 0)
+        return;
+    lines.removeAt(at.sign);
+    for (int k = at.sign; at.wraps && k < at.end - 1 && k < lines.size(); ++k)
+        if (lines[k].trimmed() == QLatin1String(CLOSE_SIGN)) {
+            lines.removeAt(k);
+            break;
+        }
+    if (!at.above && at.sign < lines.size() && at.sign > 0 && lines[at.sign].trimmed().isEmpty() && lines[at.sign - 1].trimmed().isEmpty())
+        lines.removeAt(at.sign);
 }
 }
 
@@ -228,14 +276,12 @@ QList<Placed> measure(const Project &project, const Style &style, const QString 
         *failure = built.failure.isEmpty() && built.hasErrors() ? QStringLiteral("La lezione ha errori di compilazione: prima vanno sistemati.") : built.failure;
     if (!built.failure.isEmpty() || built.hasErrors())
         return out;
-    static const QRegularExpression size(R"(Page size:\s+([\d.]+) x ([\d.]+))");
-    const auto sizeMatch = size.match(tools::run("pdfinfo", {built.pdf}, project.root()).text);
-    const double pageHeight = qMax(1.0, sizeMatch.captured(2).toDouble()), pageWidth = qMax(1.0, sizeMatch.captured(1).toDouble());
+    const Geometry geometry0 = geometryOf(project, style, lesson);   // una volta: la pagina e l'area del testo
+    const double pageHeight = geometry0.pageHeight;
     // su due colonne ciò che conta è la colonna: la prima e la seconda di ogni pagina, in fila
-    auto slot = [&](const synctex::Spot &s) { return style.twoColumns() ? s.page * 2 + (s.x > pageWidth / 2 ? 1 : 0) : s.page; };
+    auto slot = [&](const synctex::Spot &s) { return whereOf(geometry0, s).slot; };
     const QStringList lines = files::read(project.path(lesson)).split('\n');
 
-    const Geometry geometry0 = geometryOf(project, style, lesson);
     // dove cade una riga del sorgente; se quella non lascia segno nel PDF, una vicina. Le righe vuote (e i commenti) non
     // contano: SyncTeX le mette dove comincia ciò che le segue, magari nella colonna dopo
     auto spot = [&](int line, int step, int until) {
@@ -446,7 +492,7 @@ void snap(const Project &project, const Style &style, const QString &file, const
         for (int line = b.line; line <= b.endLine; line += step) {
             const synctex::Spot s = synctex::toPdf(project.root(), g.pdf, file, line);
             // una riga che non lascia segno nel testo (un comando, un'etichetta) può finire fuori dall'area del testo: non conta
-            if (!s.ok || s.y < g.textTop - 2 || s.y + s.height > g.textTop + g.textHeight + 2)
+            if (!s.ok || !inText(g, s))
                 continue;
             const int column = g.twoColumns && s.x > g.pageWidth / 2 ? 1 : 0;
             if (column == 0)
@@ -543,7 +589,6 @@ int wideLines(const Project &project, const QString &file)
 }
 
 namespace {
-const char *const CLOSE_SIGN = "}% impaginazione";
 
 // La misura di una figura: il disegno rimpicciolito quanto basta perché la figura stia con ciò che la precede invece di
 // passare oltre lasciando un grande vuoto. Resta se, ricompilata, la figura comincia dove finisce il blocco di prima.
@@ -1191,30 +1236,10 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
             if (m.state != "fatta" || m.sign.isEmpty())
                 continue;
             QStringList lines = files::read(path).split('\n');
-            int at = -1;
-            for (int k = 0; k < lines.size() && at < 0; ++k)
-                if (const auto mk = blocks::markerOf(lines[k]); mk && mk->id == m.block)
-                    at = k;
-            if (at < 0)
+            const SignAt found = findSign(lines, m.block, m.sign);
+            if (found.sign < 0)
                 continue;
-            const bool above = m.sign.trimmed().startsWith("\\newpage") || m.sign.trimmed().startsWith("\\enlargethispage");
-            int end = at + 1;
-            while (end < lines.size() && !blocks::markerOf(lines[end]))
-                ++end;
-            int sign = -1;
-            for (int k = above ? qMax(0, at - 10) : at; k < (above ? at : end) && sign < 0; ++k)
-                if (lines[k].trimmed() == m.sign.trimmed())
-                    sign = k;
-            if (sign < 0)
-                continue;
-            lines.removeAt(sign);
-            for (int k = sign; m.sign.contains("\\scalebox") && k < end - 1 && k < lines.size(); ++k)
-                if (lines[k].trimmed() == QLatin1String(CLOSE_SIGN)) {
-                    lines.removeAt(k);
-                    break;
-                }
-            if (!above && sign < lines.size() && sign > 0 && lines[sign].trimmed().isEmpty() && lines[sign - 1].trimmed().isEmpty())
-                lines.removeAt(sign);
+            removeSign(lines, found);
             files::write(path, lines.join('\n'));
             dropped = true;
         }
@@ -1276,23 +1301,13 @@ QString decide(const Project &project, const QString &file, const QString &block
         // l'impronta segue la decisione solo se la lezione era ancora quella misurata: una lezione cambiata a mano resta da
         // rimpaginare (decidere una mossa non la misura di nuovo)
         const bool measured = entry.value("impronta").toString() == contentHash(lines.join('\n'));
-        int at = -1;                                   // il marcatore del blocco
-        for (int k = 0; k < lines.size() && at < 0; ++k)
-            if (const auto m = blocks::markerOf(lines[k]); m && m->id == block)
-                at = k;
-        if (at < 0)
-            return QStringLiteral("Il blocco non è più nella lezione.");
         // la riga di questa mossa, se c'è: un a capo sopra il blocco (prima dei titoli che lo aprono), o uno spezzamento dentro
         const QString written = move.value("segno").toString(QString::fromUtf8(SIGN));
-        const bool above = written.trimmed().startsWith("\\newpage") || written.trimmed().startsWith("\\enlargethispage");
-        const bool wraps = written.contains("\\scalebox");          // la misura di una figura: una riga apre, una chiude
-        int end = at + 1;                              // dove finisce il blocco: al marcatore dopo
-        while (end < lines.size() && !blocks::markerOf(lines[end]))
-            ++end;
-        int sign = -1;
-        for (int k = above ? qMax(0, at - 10) : at; k < (above ? at : end) && sign < 0; ++k)
-            if (lines[k].trimmed() == written.trimmed())
-                sign = k;
+        const SignAt found = findSign(lines, block, written);
+        if (found.at < 0)
+            return QStringLiteral("Il blocco non è più nella lezione.");
+        const int at = found.at, end = found.end, sign = found.sign;
+        const bool above = found.above, wraps = found.wraps;
         if (state == "accettata" && sign < 0) {
             if (above) {
                 blocks::Block b;
@@ -1326,14 +1341,7 @@ QString decide(const Project &project, const QString &file, const QString &block
                 }
             }
         } else if (state == "lasciata" && sign >= 0) {
-            lines.removeAt(sign);
-            for (int k = sign; wraps && k < end - 1 && k < lines.size(); ++k)
-                if (lines[k].trimmed() == QLatin1String(CLOSE_SIGN)) {       // anche la riga che chiudeva
-                    lines.removeAt(k);
-                    break;
-                }
-            if (!above && sign < lines.size() && sign > 0 && lines[sign].trimmed().isEmpty() && lines[sign - 1].trimmed().isEmpty())
-                lines.removeAt(sign);                  // delle due righe vuote attorno ne resta una
+            removeSign(lines, found);
         }
         if (!files::write(path, lines.join('\n')))
             return QStringLiteral("Non riesco a scrivere la lezione.");
