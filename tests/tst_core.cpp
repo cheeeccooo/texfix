@@ -2907,6 +2907,21 @@ private slots:
             QVERIFY2(agent::guarded(p.root(), QJsonObject{{"file_path", p.path(file)}}), file);
         for (const char *file : {"src/src1.tex", "docs/x.sty", "salvataggi/dubbi/a.json"})
             QVERIFY2(!agent::guarded(p.root(), QJsonObject{{"file_path", p.path(file)}}), file);
+        // la regola dei permessi, una per la chat e per l'agente di un lavoro
+        using P = agent::Permission;
+        const QJsonObject lesson{{"file_path", p.path("src/src1.tex")}}, profile{{"file_path", p.path("salvataggi/profilo.md")}},
+                          away{{"file_path", dir.filePath("fuori.txt")}};
+        QCOMPARE(agent::permission(p.root(), "Edit", lesson, true).kind, P::Allow);
+        QCOMPARE(agent::permission(p.root(), "Edit", profile, true).kind, P::Deny);
+        QCOMPARE(agent::permission(p.root(), "Read", profile, true).kind, P::Allow);
+        QCOMPARE(agent::permission(p.root(), "Read", away, true).kind, P::Deny);
+        QCOMPARE(agent::permission(p.root(), "Bash", {{"command", "ls"}}, true).kind, P::Deny);
+        QCOMPARE(agent::permission(p.root(), "mcp__texfix__compila_lezione", {}, true).kind, P::Allow);
+        QCOMPARE(agent::permission(p.root(), "mcp__texfix__avvia", {}, true).kind, P::Deny);           // non è dei suoi
+        QCOMPARE(agent::permission(p.root(), "Read", lesson, false).kind, P::Ask);                     // la chat chiede
+        QCOMPARE(agent::permission(p.root(), "Read", lesson, false, true).kind, P::Allow);             // in «Autonomo» no
+        QCOMPARE(agent::permission(p.root(), "Read", away, false, true).kind, P::Deny);                // fuori mai
+        QVERIFY(!agent::permission(p.root(), "Read", away, false).note.isEmpty());
         QVERIFY(agent::procedureMessage(p, "crea-profilo").contains("proponi_profilo"));
         QVERIFY(agent::procedureMessage(p, "migliora-stile").contains("science_default.sty"));
 

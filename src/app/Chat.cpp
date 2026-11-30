@@ -85,20 +85,12 @@ Chat::Chat()
                         const QJsonObject result{{"content", QJsonArray{QJsonObject{{"type", "text"}, {"text", QString::fromUtf8(QJsonDocument(decision).toJson(QJsonDocument::Compact))}}}}};
                         socket->write(QJsonDocument(QJsonObject{{"jsonrpc", "2.0"}, {"id", id}, {"result", result}}).toJson(QJsonDocument::Compact) + '\n');
                     };
-                    if (agent::outside(workspace->root(), input)) {
-                        add("note", QStringLiteral("L'agente ha provato a uscire dal progetto (%1): negato.").arg(target));
-                        reply(QJsonObject{{"behavior", "deny"}, {"message", "Fuori dal progetto: non è permesso. Lavora solo sui file del progetto."}});
-                        continue;
-                    }
-                    if (agent::guarded(workspace->root(), input) && asked.value("tool_name").toString() != "Read"
-                        && asked.value("tool_name").toString() != "Grep" && asked.value("tool_name").toString() != "Glob") {
-                        add("note", QStringLiteral("L'agente ha provato a scrivere %1: negato (il profilo e lo stile si propongono).").arg(workspace->project().relative(target)));
-                        reply(QJsonObject{{"behavior", "deny"}, {"message", "Il profilo e lo stile non si scrivono a mano: consegna la proposta con "
-                                                                              "proponi_profilo o proponi_stile, e l'utente decide."}});
-                        continue;
-                    }
-                    if (m_mode == "autonomo") {        // dentro il progetto non chiede mai
-                        reply(QJsonObject{{"behavior", "allow"}, {"updatedInput", input}});
+                    const agent::Permission allowed = agent::permission(workspace->root(), asked.value("tool_name").toString(), input,
+                                                                         false, m_mode == "autonomo");
+                    if (allowed.kind != agent::Permission::Ask) {
+                        if (!allowed.note.isEmpty())
+                            add("note", allowed.note);
+                        reply(allowed.reply(input));
                         continue;
                     }
                     m_asking = socket;

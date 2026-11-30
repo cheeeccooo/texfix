@@ -583,6 +583,31 @@ bool outside(const QString &root, const QJsonObject &input)
     return false;
 }
 
+QJsonObject Permission::reply(const QJsonObject &input) const
+{
+    return kind == Allow ? QJsonObject{{"behavior", "allow"}, {"updatedInput", input}} : QJsonObject{{"behavior", "deny"}, {"message", message}};
+}
+
+Permission permission(const QString &root, const QString &tool, const QJsonObject &input, bool worker, bool autonomous)
+{
+    const QString target = input.value("file_path").toString(input.value("command").toString(input.value("pattern").toString()));
+    if (outside(root, input))
+        return {Permission::Deny, QStringLiteral("Fuori dal progetto: non è permesso. Lavora solo sui file del progetto."),
+                QStringLiteral("L'agente ha provato a uscire dal progetto (%1): negato.").arg(target)};
+    const bool reads = QStringList{"Read", "Grep", "Glob"}.contains(tool);
+    if (guarded(root, input) && !reads)
+        return {Permission::Deny, QStringLiteral("Il profilo e lo stile non si scrivono a mano: consegna la proposta con proponi_profilo o "
+                                                 "proponi_stile, e l'utente decide."),
+                QStringLiteral("L'agente ha provato a scrivere %1: negato (il profilo e lo stile si propongono).").arg(Project(root).relative(target))};
+    if (worker) {
+        const bool files = reads || QStringList{"Edit", "Write", "MultiEdit"}.contains(tool);
+        if (files || (tool.startsWith("mcp__texfix__") && WORKER_TOOLS.contains(tool.mid(13))))
+            return {Permission::Allow, {}, {}};
+        return {Permission::Deny, QStringLiteral("Non è permesso: lavora solo sui file del progetto e con gli strumenti che hai."), {}};
+    }
+    return {autonomous ? Permission::Allow : Permission::Ask, {}, {}};
+}
+
 int serve(const QString &root)
 {
     const Project project(root);
@@ -605,13 +630,7 @@ int serve(const QString &root)
         } else if (method == "tools/call" && params.value("name").toString() == "conferma") {
             // i file del progetto sì, fuori no; uno strumento di Texfix solo se è fra i suoi
             const QJsonObject asked = params.value("arguments").toObject(), input = asked.value("input").toObject();
-            const QString tool = asked.value("tool_name").toString();
-            const bool writes = QStringList{"Edit", "Write", "MultiEdit"}.contains(tool);
-            const bool allowed = QStringList{"Read", "Edit", "Write", "MultiEdit", "Grep", "Glob"}.contains(tool)
-                                     ? !outside(root, input) && !(writes && guarded(root, input))
-                                     : tool.startsWith("mcp__texfix__") && WORKER_TOOLS.contains(tool.mid(13));
-            const QJsonObject decision = allowed ? QJsonObject{{"behavior", "allow"}, {"updatedInput", input}}
-                                                 : QJsonObject{{"behavior", "deny"}, {"message", "Non è permesso: lavora solo sui file del progetto e con gli strumenti che hai."}};
+            const QJsonObject decision = permission(root, asked.value("tool_name").toString(), input, true).reply(input);
             const QJsonObject result{{"content", QJsonArray{QJsonObject{{"type", "text"}, {"text", QString::fromUtf8(QJsonDocument(decision).toJson(QJsonDocument::Compact))}}}}};
             reply = QJsonDocument(QJsonObject{{"jsonrpc", "2.0"}, {"id", message.value("id")}, {"result", result}}).toJson(QJsonDocument::Compact) + '\n';
         } else if (method == "tools/call" && !WORKER_TOOLS.contains(params.value("name").toString())) {

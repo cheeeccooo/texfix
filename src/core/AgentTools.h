@@ -38,6 +38,16 @@ bool outside(const QString &root, const QJsonObject &input);
 // Tocca il profilo o lo stile del progetto (salvataggi/profilo.md, un .sty, una descrizione, le proposte)? Quelli
 // l'agente non li scrive mai: li propone (proponi_profilo, proponi_stile) e l'utente decide.
 bool guarded(const QString &root, const QJsonObject &input);
+// L'unica regola dei permessi dell'agente (la richiesta del CLI: lo strumento e i suoi argomenti). Fuori dal progetto no,
+// per tutti; il profilo e lo stile si leggono e non si scrivono. L'agente di un lavoro (worker): i file del progetto e i suoi
+// strumenti di Texfix, nient'altro. La chat: in «Autonomo» sì da sé, negli altri modi chiede all'utente.
+struct Permission {
+    enum Kind { Allow, Deny, Ask } kind = Deny;
+    QString message;                       // per l'agente, quando è no
+    QString note;                          // per l'utente, nella chat, quando è no
+    QJsonObject reply(const QJsonObject &input) const;   // la risposta per il CLI (allow con l'input, o deny con il perché)
+};
+Permission permission(const QString &root, const QString &tool, const QJsonObject &input, bool worker, bool autonomous = false);
 
 // Le procedure della chat su profilo e stile: «crea-profilo», «migliora-profilo», «crea-stile», «migliora-stile».
 QString procedureMessage(const Project &project, const QString &kind);
