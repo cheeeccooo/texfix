@@ -3124,36 +3124,6 @@ void Workspace::saveRunView() const
 }
 
 namespace {
-// chi è una chiamata per chi guarda: il suo ruolo e su che cosa lavora
-QString roleOf(const QString &stage, const QString &tag)
-{
-    if (stage == "outline")
-        return tag.endsWith(" titolo") ? QStringLiteral("Titolo") : QStringLiteral("Scaletta");
-    if (stage == "transcribe")
-        return tag.endsWith(" correzione") ? QStringLiteral("Correzione dopo la verifica") : QStringLiteral("Trascrizione");
-    if (stage == "verify")
-        return QStringLiteral("Verifica");
-    if (stage == "figure")
-        return QStringLiteral("Figura");
-    if (stage.startsWith("fix"))
-        return QStringLiteral("Errori e righe");
-    if (stage == "decide")
-        return QStringLiteral("Dubbio");
-    if (stage == "integrate")
-        return QStringLiteral("Agente");
-    return stage;
-}
-QString whatOf(const QString &stage, const QString &tag)
-{
-    static const QRegularExpression block(R"(#(\d+))"), figure(R"(-(\d+)$)");
-    if (stage == "integrate")
-        return {};
-    if (const auto m = block.match(tag); m.hasMatch())
-        return QStringLiteral("blocco %1").arg(m.captured(1));
-    if (const auto m = figure.match(tag); m.hasMatch() && stage == "figure")
-        return QStringLiteral("figura %1").arg(m.captured(1).toInt());
-    return {};
-}
 const QStringList CONVERT_PHASES{"Scaletta", "Blocchi", "Lezione", "Figure", "Errori e righe", "Impaginazione"};
 }
 
@@ -3237,8 +3207,8 @@ void Workspace::runEvent(const QJsonObject &e)
         QVariantMap &call = m_runCalls[m_runCallAt.value(id)];
         const QString stage = e.value("fase").toString(), tag = e.value("etichetta").toString();
         call["site"] = key;
-        call["role"] = roleOf(stage, tag);
-        call["what"] = whatOf(stage, tag);
+        call["role"] = Model::roleOf(stage, tag);
+        call["what"] = Model::whatOf(stage, tag);
         call["tag"] = tag;
         call["model"] = e.value("modello").toString().contains("opus") ? QStringLiteral("Opus") : QStringLiteral("Sonnet");
         const QString effort = e.value("impegno").toString();

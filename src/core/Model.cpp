@@ -201,6 +201,43 @@ QString Model::effortFor(const QString &quality, const QString &stage)
     return stage == "fix" ? "low" : "medium";            // anche «decide»: un dubbio alla volta, con la pagina
 }
 
+// chi è una chiamata per chi guarda: il suo ruolo e su che cosa lavora
+QString Model::roleOf(const QString &stage, const QString &tag)
+{
+    if (stage == "outline")
+        return tag.endsWith(" titolo") ? QStringLiteral("Titolo") : QStringLiteral("Scaletta");
+    if (stage == "transcribe")
+        return tag.endsWith(" correzione") ? QStringLiteral("Correzione dopo la verifica") : QStringLiteral("Trascrizione");
+    if (stage == "verify")
+        return QStringLiteral("Verifica");
+    if (stage == "figure")
+        return QStringLiteral("Figura");
+    if (stage.startsWith("fix"))
+        return QStringLiteral("Errori e righe");
+    if (stage == "decide")
+        return QStringLiteral("Dubbio");
+    if (stage == "integrate")
+        return QStringLiteral("Agente");
+    if (stage == "concepts")
+        return QStringLiteral("Lettura dei concetti");
+    if (stage == "map")
+        return tag == "concetti uniti" ? QStringLiteral("Le fonti fra loro") : QStringLiteral("Mappa dei concetti");
+    if (stage == "program")
+        return QStringLiteral("Programma del corso");
+    return stage;
+}
+QString Model::whatOf(const QString &stage, const QString &tag)
+{
+    static const QRegularExpression block(R"(#(\d+))"), figure(R"(-(\d+)$)");
+    if (stage == "integrate")
+        return {};
+    if (const auto m = block.match(tag); m.hasMatch())
+        return QStringLiteral("blocco %1").arg(m.captured(1));
+    if (const auto m = figure.match(tag); m.hasMatch() && stage == "figure")
+        return QStringLiteral("figura %1").arg(m.captured(1).toInt());
+    return {};
+}
+
 QString Model::block(const QString &text, const QString &lang)
 {
     const QRegularExpression re("```" + lang + R"([^\n]*\n(.*?)```)", QRegularExpression::DotMatchesEverythingOption);

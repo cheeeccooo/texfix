@@ -44,6 +44,11 @@ public:
 
     static QString modelFor(const QString &quality, const QString &stage);
     static QString effortFor(const QString &quality, const QString &stage);
+    // le fasi per chi guarda un lavoro: il ruolo di una chiamata («Trascrizione», «Errori e righe») e su che cosa lavora
+    // («blocco 3», «figura 2»), dalla fase e dall'etichetta. Le fasi sono queste: outline, transcribe, verify, figure, fix,
+    // fix2, fix3, decide, integrate, concepts, map, program.
+    static QString roleOf(const QString &stage, const QString &tag);
+    static QString whatOf(const QString &stage, const QString &tag);
     // Il blocco ```lang di una risposta (vuoto se manca) e il suo JSON (lancia std::runtime_error se non si legge).
     static QString block(const QString &text, const QString &lang);
     static QJsonValue json(const QString &text);
