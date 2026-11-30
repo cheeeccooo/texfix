@@ -3794,6 +3794,53 @@ private slots:
         QCOMPARE(sum.status, "Fatta.");
     }
 
+    // «Ridisegno le figure» nel motore: la coda si riempie anche mentre gira (una figura una volta), ogni figura pronta lo
+    // dice, alla fine i conti; niente resta «in disegno».
+    void figureQueue()
+    {
+        if (!hasLatexmk())
+            QSKIP("serve una distribuzione TeX");
+        QTemporaryDir dir;
+        const QString root = dir.filePath("prova");
+        QCOMPARE(Project::create(root), QString());
+        const Project p(root);
+        QString main = files::read(p.path("main.tex"));
+        files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/src1.tex}\n\\end{document}"));
+        const QString drawn = "\\begin{tikzpicture}\n\\draw (0,0) -- (1,1);\n\\end{tikzpicture}";
+        files::write(p.path("src/src1.tex"), "\\section{S}\n\\begin{figure}\n\\centering\n" + drawn + "\n\\caption{Una}\n\\end{figure}\n"
+                                             "\\begin{figure}\n\\centering\n" + drawn + "\n\\caption{Due}\n\\end{figure}\n");
+        QCOMPARE(figures::adopt(p, Style::classic()), 2);
+        auto reply = [&](const char *name, const QString &text) {
+            files::writeBytes(dir.filePath(name), QJsonDocument(QJsonObject{{"type", "result"}, {"result", text}, {"total_cost_usd", 0.01}}).toJson(QJsonDocument::Compact) + '\n');
+        };
+        reply("figura.json", "```latex\n\\begin{tikzpicture}\n    \\draw[->] (0,0) -- (2,0);\n\\end{tikzpicture}\n```");
+        reply("bene.json", "OK");
+        files::write(dir.filePath("claude"), QString("#!/bin/sh\nin=$(cat)\ncase \"$in\" in *'how your code renders'*) cat '%1/bene.json'; exit 0;; esac\n"
+                                                     "cat '%1/figura.json'\n").arg(dir.path()));
+        QFile(dir.filePath("claude")).setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        qputenv("TEXFIX_CLAUDE", dir.filePath("claude").toUtf8());
+        figures::Queue queue;
+        queue.start({"src1-01", "ridisegna", {}});
+        QVERIFY(queue.add({"src1-02", "ridisegna", "più grande"}));
+        QVERIFY(!queue.add({"src1-01", "ridisegna", {}}));                             // già in coda
+        QVERIFY(queue.drawing("src1-02"));
+        JobControl control;
+        QStringList ready;
+        QMutex readyLock;
+        const figures::Queue::Outcome out = queue.run(p, Settings::load(p), Style::classic(), &control, [&](const QString &id, const QString &error) {
+            QMutexLocker lock(&readyLock);
+            ready << id + (error.isEmpty() ? QString() : ": " + error);
+        });
+        qunsetenv("TEXFIX_CLAUDE");
+        QCOMPARE(out.done, 2);
+        QCOMPARE(out.failed, 0);
+        QVERIFY(!out.stopped && !out.more);
+        ready.sort();
+        QCOMPARE(ready, (QStringList{"src1-01", "src1-02"}));
+        QVERIFY(queue.drawing().isEmpty());
+        QVERIFY(files::read(p.path("src/src1.tex")).contains("(2,0)"));
+    }
+
     // Una fonte senza date i cui concetti uniti sono quasi tutti di un giorno è di quel giorno: i suoi concetti soli lo
     // prendono, e nel piano la data dedotta si toglie (decisione dell'utente del 30/11/2026).
     void inferredDates()

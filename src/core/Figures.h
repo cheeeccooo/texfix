@@ -1,4 +1,8 @@
 #pragma once
+#include <functional>
+#include <QSet>
+#include <QWaitCondition>
+#include <QMutex>
 #include "core/Model.h"
 #include "core/Project.h"
 #include "core/Settings.h"
@@ -105,5 +109,40 @@ QList<Placed> placed(const Project &project, const QString &only = {});
 // circuitikz con i \resizebox e \scalebox che lo avvolgono, o un'immagine (\includegraphics, \imgslot) fino alla fine
 // delle sue graffe. L'unica regola: la usano il ridisegno e la misura di una figura nell'impaginazione.
 bool drawingSpan(const QStringList &inner, int *from, int *to);
+
+
+// La pagina intera della fonte da cui viene una figura (vuota se non viene da una pagina); make: la fa se non c'è (le
+// pagine di una fonte si fanno una volta, anche con più figure insieme).
+QString pageImage(const Project &project, const Figure &figure, bool make);
+
+// «Ridisegno le figure»: la coda che il lavoro svuota, al più tante figure insieme quante chiamate permette la velocità
+// dei lavori; ci si aggiunge anche mentre gira, e ogni figura pronta si dice subito (each). Il limite di utilizzo ferma il
+// lavoro: ciò che non è finito resta in coda per la ripresa (run rilancia LimitPause); «Ferma» la svuota.
+class Queue {
+public:
+    struct Item {
+        QString id, how, instruction;      // how: «ridisegna» o «ritaglia»
+    };
+    struct Outcome {
+        int done = 0, failed = 0;
+        double cost = 0;
+        bool stopped = false, more = false; // more: aggiunte mentre il lavoro chiudeva
+    };
+    void start(const Item &first);         // un lavoro nuovo: la coda è lei sola, i conti da capo
+    bool add(const Item &item);            // falso se c'è già
+    bool drawing(const QString &id) const; // in coda o a metà
+    QSet<QString> drawing() const;
+    // Svuota la coda; each(id, perché non è riuscita) dal thread che finisce la figura.
+    Outcome run(const Project &project, const Settings &settings, const Style &style, JobControl *control,
+                const std::function<void(const QString &, const QString &)> &each);
+
+private:
+    mutable QMutex m_lock;
+    QWaitCondition m_wake;
+    QList<Item> m_queue;
+    QSet<QString> m_drawing;
+    int m_done = 0, m_failed = 0;
+    double m_cost = 0;
+};
 
 }

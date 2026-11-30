@@ -1,4 +1,5 @@
 #pragma once
+#include "core/Figures.h"
 #include "core/Words.h"
 #include "core/Compiler.h"
 #include "core/Convert.h"
@@ -625,13 +626,7 @@ private:
     QHash<QString, QByteArray> m_shotsTried;            // il testo di una lezione di cui si sono già rifatte le pagine in piccolo
     QSet<QString> m_figuresTried;                       // le figure (nome e codice) di cui si è già provata la resa
     // «Ridisegno le figure»: ciò che aspetta (lo prende il lavoro), le figure in coda o a metà, quante sono finite
-    struct FigureRedo { QString id, how, instruction; };
-    QList<FigureRedo> m_figureQueue;
-    QSet<QString> m_figuresDrawing;
-    mutable QMutex m_figureLock;
-    QWaitCondition m_figureWake;
-    int m_figuresDone = 0, m_figuresFailed = 0;
-    double m_figuresCost = 0;
+    tx::figures::Queue m_figureQueue;                  // «Ridisegno le figure»
     void startFigureJob();
     bool figureFree(const QString &id) const;
     int m_errorCount = 0, m_openDoubts = 0, m_openDeclared = 0, m_openFigures = 0, m_openLayout = 0, m_changeCount = 0;

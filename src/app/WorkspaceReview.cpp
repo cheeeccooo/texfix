@@ -199,27 +199,6 @@ void Workspace::restoreDeclared(const QString &lesson, const QString &hash)
 
 namespace {
 // La pagina della fonte da cui viene una figura, in immagine (la si rende se `make`; altrimenti vuoto se non c'è ancora).
-QString pageImageOf(const Project &project, const figures::Figure &figure, bool make)
-{
-    if (figure.source.isEmpty() || figure.page <= 0)
-        return {};
-    const QString dir = project.path("build/lavori/figure/pagine/" + figure.source);
-    if (!make) {
-        const QString full = dir + "/full-" + QString::number(figure.page) + ".png";
-        if (QFileInfo::exists(full))
-            return full;
-        for (const QString &name : QDir(dir).entryList({"full-*.png"}, QDir::Files, QDir::Name))   // pdftoppm: full-01, full-001
-            if (name.section('-', -1).section('.', 0, 0).toInt() == figure.page)
-                return dir + "/" + name;
-        return {};
-    }
-    static QMutex rendering;                           // le figure si ridisegnano insieme: le pagine di una fonte si fanno una volta
-    QMutexLocker lock(&rendering);
-    const QString source = sources::find(project, figure.source);
-    if (source.isEmpty())
-        return {};
-    return Pages::read(project.path(source), dir).full.value(figure.page - 1);
-}
 }
 
 QVariantList Workspace::figureItems(const QString &only) const
@@ -227,11 +206,7 @@ QVariantList Workspace::figureItems(const QString &only) const
     QVariantList out;
     if (!hasProject())
         return out;
-    QSet<QString> drawing;                             // in coda o a metà in «Ridisegno le figure»
-    if (drawingFigures()) {
-        QMutexLocker lock(&m_figureLock);
-        drawing = m_figuresDrawing;
-    }
+    const QSet<QString> drawing = drawingFigures() ? m_figureQueue.drawing() : QSet<QString>();   // in coda o a metà
     QString current;
     for (const figures::Placed &at : figures::placed(m_project, only)) {
         const figures::Figure &f = at.figure;
@@ -251,7 +226,7 @@ QVariantList Workspace::figureItems(const QString &only) const
                            {"description", caption.isEmpty() ? f.description : caption}, {"state", f.state}, {"note", f.note},
                            {"source", f.source}, {"page", f.page}, {"decision", f.decision}, {"origin", origin},
                            {"line", at.line}, {"render", figures::rendered(m_project, f.id, at.lesson)}, {"piece", at.piece},
-                           {"original", figures::originalPath(m_project, f)}, {"pageImage", origin == "fonte" ? pageImageOf(m_project, f, false) : QString()},
+                           {"original", figures::originalPath(m_project, f)}, {"pageImage", origin == "fonte" ? figures::pageImage(m_project, f, false) : QString()},
                            {"hasDrawing", f.state == "disegnata" || !figures::drawing(m_project, f.id).isEmpty()},
                            {"box", box}, {"erase", erase}, {"drawing", drawing.contains(f.id)}};
     }
@@ -265,14 +240,8 @@ void Workspace::redoFigure(const QString &id, const QString &how, const QString 
     if (figures::find(m_project, id).id.isEmpty())   // un nome che il registro non ha non deve lasciarvi una voce vuota
         return say(QStringLiteral("Non trovo la figura «%1».").arg(id));
     if (drawingFigures()) {                            // il lavoro delle figure gira: questa si aggiunge e va insieme alle altre
-        {
-            QMutexLocker lock(&m_figureLock);
-            if (m_figuresDrawing.contains(id))
-                return;
-            m_figureQueue << FigureRedo{id, how, instruction};
-            m_figuresDrawing.insert(id);
-            m_figureWake.wakeAll();
-        }
+        if (!m_figureQueue.add({id, how, instruction}))
+            return;
         m_jobHolds << figures::lessonOf(m_project, id);  // il disegno nuovo si scrive nella sua lezione
         emit treeChanged();
         return;
@@ -282,13 +251,7 @@ void Workspace::redoFigure(const QString &id, const QString &how, const QString 
     if (how != "ritaglia" && limited(QStringLiteral("Ridisegno la figura"), [this, id, how, instruction] { redoFigure(id, how, instruction); }, "figura:" + id))
         return;
     checkpoint(QStringLiteral("Modifiche a mano"));
-    {
-        QMutexLocker lock(&m_figureLock);
-        m_figureQueue = {FigureRedo{id, how, instruction}};
-        m_figuresDrawing = {id};
-        m_figuresDone = m_figuresFailed = 0;
-        m_figuresCost = 0;
-    }
+    m_figureQueue.start({id, how, instruction});
     holdNext({figures::lessonOf(m_project, id)});
     startFigureJob();
     emit treeChanged();                                // Rivedi figure: questa è in rigenerazione
@@ -300,78 +263,17 @@ void Workspace::redoFigure(const QString &id, const QString &how, const QString 
 void Workspace::startFigureJob()
 {
     startJob(QStringLiteral("Ridisegno le figure"), [this, project = m_project, settings = m_settings, style = m_style](JobControl *control) {
-        QThreadPool pool;
-        pool.setMaxThreadCount(8);
-        int active = 0;
-        bool limit = false, stopped = false;
-        QMutexLocker lock(&m_figureLock);
-        for (;;) {
-            if (!stopped && control->stopped())
-                stopped = true;
-            if (active == 0 && (stopped || limit || m_figureQueue.isEmpty()))
-                break;
-            if (!stopped && !limit && !m_figureQueue.isEmpty() && active < Model::parallelCalls()) {
-                const FigureRedo item = m_figureQueue.takeFirst();
-                ++active;
-                pool.start([this, item, control, project, settings, style, &active, &limit] {
-                    QString error;
-                    double cost = 0;
-                    bool paused = false;
-                    try {
-                        const figures::Figure figure = figures::find(project, item.id);
-                        // la pagina della fonte, dalle fonti usate; per una figura dell'autore, la resa del suo codice
-                        QString page = pageImageOf(project, figure, true);
-                        if (figures::origin(project, figure) == "autore" && figures::original(project, figure, {}))
-                            page = figures::originalPath(project, figure);
-                        Model model(settings.quality, project.root(), control);
-                        error = item.how == "ritaglia" ? figures::crop(project, figure, page)
-                                                       : figures::draw(project, settings, style, model, figure, page, item.instruction);
-                        figures::render(project, item.id);   // com'è venuta, per Rivedi figure
-                        cost = model.cost();
-                    } catch (const LimitPause &) {
-                        paused = true;
-                    } catch (const Stopped &) {
-                        error = QStringLiteral("Lavoro fermato.");
-                    } catch (const std::exception &e) {
-                        error = QString::fromUtf8(e.what());
-                    }
-                    QMutexLocker done(&m_figureLock);
-                    --active;
-                    if (paused) {                      // si rifà alla ripresa
-                        limit = true;
-                        m_figureQueue.prepend(item);
-                    } else {
-                        m_figuresDrawing.remove(item.id);
-                        ++(error.isEmpty() ? m_figuresDone : m_figuresFailed);
-                        m_figuresCost += cost;
-                    }
-                    m_figureWake.wakeAll();
-                    done.unlock();
-                    if (!paused)
-                        QMetaObject::invokeMethod(this, [this, id = item.id, error] {
-                            if (!error.isEmpty() && error != QLatin1String("Lavoro fermato."))
-                                say(QStringLiteral("La figura %1 non è stata inserita: %2").arg(id, error));
-                            refreshTree();
-                            emit filesChanged();
-                        });
-                });
-            }
-            const int finished = m_figuresDone + m_figuresFailed, all = finished + active + int(m_figureQueue.size());
-            control->progress(all > 0 ? double(finished) / all : 0,
-                              QStringLiteral("%1 di %2 figure").arg(finished).arg(all));
-            m_figureWake.wait(&m_figureLock, 300);
-        }
-        if (stopped) {
-            m_figureQueue.clear();
-            m_figuresDrawing.clear();
-        }
-        const int done = m_figuresDone, failed = m_figuresFailed;
-        const double cost = m_figuresCost;
-        const bool more = !stopped && !limit && !m_figureQueue.isEmpty();
-        lock.unlock();
-        pool.waitForDone();
-        if (limit)
-            throw LimitPause();
+        const figures::Queue::Outcome out = m_figureQueue.run(project, settings, style, control, [this](const QString &id, const QString &error) {
+            QMetaObject::invokeMethod(this, [this, id, error] {   // ogni figura pronta si vede subito
+                if (!error.isEmpty() && error != QLatin1String("Lavoro fermato."))
+                    say(QStringLiteral("La figura %1 non è stata inserita: %2").arg(id, error));
+                refreshTree();
+                emit filesChanged();
+            });
+        });
+        const int done = out.done, failed = out.failed;
+        const double cost = out.cost;
+        const bool more = out.more, stopped = out.stopped;
         return std::function<void()>([this, done, failed, cost, more, stopped] {
             checkpoint(done + failed == 1 ? QStringLiteral("Figura ridisegnata") : QStringLiteral("Figure ridisegnate"));
             loadSettings();
@@ -436,7 +338,7 @@ void Workspace::renderFigures()
             if (!figures::origin(project, todo[i]).isEmpty()) {
                 QString page;
                 try {
-                    page = pageImageOf(project, todo[i], true);
+                    page = figures::pageImage(project, todo[i], true);
                 } catch (const std::exception &) {     // senza la pagina, l'originale si fa dal codice dell'autore
                     rethrowStops();
                 }
@@ -478,10 +380,7 @@ bool Workspace::figureFree(const QString &id) const
 {
     if (!busy())
         return true;
-    if (!drawingFigures())
-        return false;
-    QMutexLocker lock(&m_figureLock);
-    return !m_figuresDrawing.contains(id);
+    return drawingFigures() && !m_figureQueue.drawing(id);
 }
 
 void Workspace::useDrawing(const QString &id)

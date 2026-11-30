@@ -1,4 +1,7 @@
 #include "core/Figures.h"
+#include "core/Pages.h"
+#include "core/Sources.h"
+#include <QThreadPool>
 #include "core/Blocks.h"
 #include "core/Course.h"
 
@@ -951,6 +954,130 @@ void decide(const Project &project, const QString &id, bool accepted)
         return;
     figure.decision = accepted ? QStringLiteral("accettata") : QString();
     save(project, figure);
+}
+
+
+QString pageImage(const Project &project, const Figure &figure, bool make)
+{
+    if (figure.source.isEmpty() || figure.page <= 0)
+        return {};
+    const QString dir = project.path("build/lavori/figure/pagine/" + figure.source);
+    if (!make) {
+        const QString full = dir + "/full-" + QString::number(figure.page) + ".png";
+        if (QFileInfo::exists(full))
+            return full;
+        for (const QString &name : QDir(dir).entryList({"full-*.png"}, QDir::Files, QDir::Name))   // pdftoppm: full-01, full-001
+            if (name.section('-', -1).section('.', 0, 0).toInt() == figure.page)
+                return dir + "/" + name;
+        return {};
+    }
+    static QMutex rendering;
+    QMutexLocker lock(&rendering);
+    const QString source = sources::find(project, figure.source);
+    if (source.isEmpty())
+        return {};
+    return Pages::read(project.path(source), dir).full.value(figure.page - 1);
+}
+
+void Queue::start(const Item &first)
+{
+    QMutexLocker lock(&m_lock);
+    m_queue = {first};
+    m_drawing = {first.id};
+    m_done = m_failed = 0;
+    m_cost = 0;
+}
+
+bool Queue::add(const Item &item)
+{
+    QMutexLocker lock(&m_lock);
+    if (m_drawing.contains(item.id))
+        return false;
+    m_queue << item;
+    m_drawing.insert(item.id);
+    m_wake.wakeAll();
+    return true;
+}
+
+bool Queue::drawing(const QString &id) const
+{
+    QMutexLocker lock(&m_lock);
+    return m_drawing.contains(id);
+}
+
+QSet<QString> Queue::drawing() const
+{
+    QMutexLocker lock(&m_lock);
+    return m_drawing;
+}
+
+Queue::Outcome Queue::run(const Project &project, const Settings &settings, const Style &style, JobControl *control,
+                          const std::function<void(const QString &, const QString &)> &each)
+{
+    QThreadPool pool;
+    pool.setMaxThreadCount(8);
+    int active = 0;
+    bool limit = false, stopped = false;
+    QMutexLocker lock(&m_lock);
+    for (;;) {
+        if (!stopped && control->stopped())
+            stopped = true;
+        if (active == 0 && (stopped || limit || m_queue.isEmpty()))
+            break;
+        if (!stopped && !limit && !m_queue.isEmpty() && active < Model::parallelCalls()) {
+            const Item item = m_queue.takeFirst();
+            ++active;
+            pool.start([this, item, control, &project, &settings, &style, &active, &limit, &each] {
+                QString error;
+                double cost = 0;
+                bool paused = false;
+                try {
+                    const Figure figure = find(project, item.id);
+                    // la pagina della fonte, dalle fonti usate; per una figura dell'autore, la resa del suo codice
+                    QString page = pageImage(project, figure, true);
+                    if (origin(project, figure) == "autore" && original(project, figure, {}))
+                        page = originalPath(project, figure);
+                    Model model(settings.quality, project.root(), control);
+                    error = item.how == "ritaglia" ? crop(project, figure, page) : draw(project, settings, style, model, figure, page, item.instruction);
+                    render(project, item.id);          // com'è venuta, per Rivedi figure
+                    cost = model.cost();
+                } catch (const LimitPause &) {
+                    paused = true;
+                } catch (const Stopped &) {
+                    error = QStringLiteral("Lavoro fermato.");
+                } catch (const std::exception &e) {
+                    error = QString::fromUtf8(e.what());
+                }
+                QMutexLocker done(&m_lock);
+                --active;
+                if (paused) {                          // si rifà alla ripresa
+                    limit = true;
+                    m_queue.prepend(item);
+                } else {
+                    m_drawing.remove(item.id);
+                    ++(error.isEmpty() ? m_done : m_failed);
+                    m_cost += cost;
+                }
+                m_wake.wakeAll();
+                done.unlock();
+                if (!paused && each)
+                    each(item.id, error);
+            });
+        }
+        const int finished = m_done + m_failed, all = finished + active + int(m_queue.size());
+        control->progress(all > 0 ? double(finished) / all : 0, QStringLiteral("%1 di %2 figure").arg(finished).arg(all));
+        m_wake.wait(&m_lock, 300);
+    }
+    if (stopped) {
+        m_queue.clear();
+        m_drawing.clear();
+    }
+    const Outcome out{m_done, m_failed, m_cost, stopped, !stopped && !limit && !m_queue.isEmpty()};
+    lock.unlock();
+    pool.waitForDone();
+    if (limit)
+        throw LimitPause();
+    return out;
 }
 
 }
