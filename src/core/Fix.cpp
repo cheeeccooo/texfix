@@ -92,12 +92,7 @@ std::pair<int, int> display(const QStringList &lines, int first, int last)
 
 QString said(const Measure &m)
 {
-    QStringList out;
-    if (m.errors)
-        out << (m.errors == 1 ? QStringLiteral("1 errore") : QStringLiteral("%1 errori").arg(m.errors));
-    if (m.rows)
-        out << (m.rows == 1 ? QStringLiteral("1 riga fuori misura") : QStringLiteral("%1 righe fuori misura").arg(m.rows));
-    return out.isEmpty() ? QStringLiteral("pulita") : out.join(QStringLiteral(" · "));
+    return Compiler::said(m.errors, m.rows);
 }
 
 // Prova un testo nuovo per la lezione: resta se migliora, altrimenti torna quello di prima. what: che cosa prova, per

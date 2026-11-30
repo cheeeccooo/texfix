@@ -56,12 +56,18 @@ QString summary(const BuildResult &built)
         else if (built.lesson.isEmpty() || issue.file == built.lesson)   // di una lezione, solo le sue righe
             ++rows;
     }
-    QStringList said;
-    if (errors)
-        said << (errors == 1 ? QStringLiteral("1 errore") : QStringLiteral("%1 errori").arg(errors));
-    if (rows)
-        said << (rows == 1 ? QStringLiteral("1 riga fuori misura") : QStringLiteral("%1 righe fuori misura").arg(rows));
-    return said.isEmpty() ? QStringLiteral("pulita") : said.join(QStringLiteral(" · "));
+    return Compiler::said(errors, rows);
+}
+
+// Butta .aux e .fdb_latexmk (senza .fdb_latexmk latexmk rifà tutte le passate): dopo una compilazione interrotta il .aux
+// può essere troncato. Su Windows pdflatex appena fermato può tenere ancora aperto il file: si riprova per un momento.
+void dropAux(const QString &base)
+{
+    for (const char *ext : {".aux", ".fdb_latexmk"}) {
+        const QString file = base + QLatin1String(ext);
+        for (int i = 0; i < 20 && QFileInfo::exists(file) && !QFile::remove(file); ++i)
+            QThread::msleep(100);
+    }
 }
 
 int sectionsIn(const QString &text)
@@ -296,14 +302,16 @@ void Compiler::stop()
     emit finished(m_result);
 }
 
-void Compiler::dropAux() const
+void Compiler::dropAux() const { tx::dropAux(base()); }
+
+QString Compiler::said(int errors, int rows)
 {
-    for (const char *ext : {".aux", ".fdb_latexmk"}) { // senza .fdb_latexmk latexmk rifà tutte le passate
-        const QString file = base() + QLatin1String(ext);
-        // su Windows pdflatex appena fermato può tenere ancora aperto il file: si riprova per un momento
-        for (int i = 0; i < 20 && QFileInfo::exists(file) && !QFile::remove(file); ++i)
-            QThread::msleep(100);
-    }
+    QStringList out;
+    if (errors)
+        out << (errors == 1 ? QStringLiteral("1 errore") : QStringLiteral("%1 errori").arg(errors));
+    if (rows)
+        out << (rows == 1 ? QStringLiteral("1 riga fuori misura") : QStringLiteral("%1 righe fuori misura").arg(rows));
+    return out.isEmpty() ? QStringLiteral("pulita") : out.join(QStringLiteral(" · "));
 }
 
 void Compiler::finish()
@@ -397,8 +405,7 @@ BuildResult Compiler::compileSync(const Project &project, const QString &lesson,
             if ((control && control->stopped()) || timer.elapsed() > 10 * 60 * 1000) {
                 tools::stopGroup(process.processId());
                 process.waitForFinished(2000);
-                for (const char *ext : {".aux", ".fdb_latexmk"})   // interrotta a metà: il suo .aux può essere troncato
-                    QFile::remove(base + QLatin1String(ext));
+                tx::dropAux(base);                     // interrotta a metà: il suo .aux può essere troncato
                 break;
             }
         }
@@ -409,8 +416,7 @@ BuildResult Compiler::compileSync(const Project &project, const QString &lesson,
         }
         if (attempt > 0 || !texlog::brokenAux(files::read(base + ".log")))
             break;
-        for (const char *ext : {".aux", ".fdb_latexmk"})
-            QFile::remove(base + QLatin1String(ext));
+        tx::dropAux(base);
     }
     result.issues = texlog::parse(files::read(base + ".log"));
     if (exitCode != 0 && unwritable(base + ".log", logBefore))

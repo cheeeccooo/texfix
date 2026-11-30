@@ -41,6 +41,8 @@ public:
     static QString pdfOf(const Project &project, const QString &lesson);
     // La stessa compilazione, aspettando la fine: per i lavori, in un thread di lavoro. Si ferma con il lavoro.
     static BuildResult compileSync(const Project &project, const QString &lesson, class JobControl *control = nullptr);
+    // Com'è andata, in poche parole: «pulita», «2 errori · 3 righe fuori misura» (anche per le prove di core/Fix).
+    static QString said(int errors, int rows);
     // Il main con il solo \input della lezione, e il contatore di sezione che avrebbe nel documento.
     static QString reducedMain(const Project &project, const QString &lesson, QString *error = nullptr);
 
