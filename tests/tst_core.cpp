@@ -3679,6 +3679,33 @@ private slots:
         QCOMPARE(files::read(p.path("src/src1.tex")), "\\section{Limiti}\n\\lezione{1}{01/10/2026}\n\nIl limite.\n");   // niente scritto
     }
 
+    // Il riassunto di una lezione per l'albero: quanto resta da rivedere e lo stato a parole; una lezione fatta non ha niente.
+    void lessonSummary()
+    {
+        QTemporaryDir dir;
+        const QString root = dir.filePath("prova");
+        QCOMPARE(Project::create(root), QString());
+        const Project p(root);
+        QString main = files::read(p.path("main.tex"));
+        files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/src1.tex}\n\\end{document}"));
+        const QString text = "\\section{S}\n\\lezione{1}{01/10/2026}\nUno.\n";
+        files::write(p.path("src/src1.tex"), text);
+        QCOMPARE(review::flag(p, "src/src1.tex", "Quale?", "", "Uno.", "Così", {review::Reading{"Altro", "Due."}}), QString());
+        Settings s = Settings::load(p);
+        review::Summary sum = review::summarize(p, s, "src/src1.tex", text, "good", {});
+        QCOMPARE(sum.doubts, 1);
+        QCOMPARE(sum.doubtsOpen, 1);
+        QCOMPARE(sum.toReview(), 1);
+        QVERIFY(sum.paginate);                                                        // pulita e mai impaginata
+        QCOMPARE(sum.status, "Compila senza problemi. Da rivedere: 1 dubbio.");
+        QCOMPARE(review::summarize(p, s, "src/src1.tex", text, "bad", "2 errori").status, "Non compila: 2 errori. Da rivedere: 1 dubbio.");
+        s.setDone("src/src1.tex", true);
+        sum = review::summarize(p, s, "src/src1.tex", text, "good", {});
+        QCOMPARE(sum.toReview(), 0);
+        QVERIFY(!sum.paginate);
+        QCOMPARE(sum.status, "Fatta.");
+    }
+
     // Le modifiche dell'utente ai piani, nel motore: solo i campi e i valori che valgono; una scelta che cambia ciò che
     // «Avvia» farà rifà la stima, una nota no.
     void planEdits()

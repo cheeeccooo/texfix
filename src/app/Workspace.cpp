@@ -485,73 +485,29 @@ QVariantMap Workspace::lessonRow(const Lesson &lesson, const QString &text, cons
                               {"detail", piece.deepenings.isEmpty() ? QString() : plural(int(piece.deepenings.size()), "approfondimento", "approfondimenti")},
                               {"deepenings", piece.deepenings}};
     // ciò che c'è da rivedere nella lezione: quanto resta, e se c'è qualcosa da mostrare
-    int allDoubts = 0, allDeclared = 0, allFigures = 0;
-    review::Counts open;
-    for (const review::Doubt &d : review::doubts(m_project, lesson.file)) {
-        ++allDoubts;
-        open.doubts += d.open;
-    }
-    for (const review::Declared &d : review::declared(m_project, lesson.file)) {
-        ++allDeclared;
-        open.declared += d.state == "aperta";
-    }
-    allFigures = int(text.count("% img "));
-    const int allMoves = int(layout::moves(m_project, lesson.file).size()), movesLeft = layout::toReview(m_project, lesson.file);
+    const review::Summary sum = review::summarize(m_project, m_settings, lesson.file, text, m_states.value(lesson.file, "idle"), m_details.value(lesson.file));
     QVariantList rows;
     auto row = [&rows](const QString &name, const QString &panel, int all, int left) {
         if (all > 0)
             rows << QVariantMap{{"name", name}, {"panel", panel}, {"detail", left > 0 ? QString::number(left) : QStringLiteral("✓")}};
     };
-    const bool done = m_settings.isDone(lesson.file);
+    const bool done = sum.done;
     if (!done) {
-        counts.doubts += open.doubts;
-        counts.declared += open.declared;
+        counts.doubts += sum.doubtsOpen;
+        counts.declared += sum.declaredOpen;
+        counts.figures += sum.figuresOpen;
+        counts.layout += sum.movesOpen + (sum.paginate ? 1 : 0);   // da impaginare solo ciò che compila pulito
     }
-    const int figuresLeft = figures::pending(m_project, lesson.file);
-    if (!done) {
-        counts.figures += figuresLeft;
-        // da impaginare solo ciò che compila pulito; le mosse da rivedere contano sempre
-        counts.layout += layout::toReview(m_project, lesson.file)
-                        + (m_states.value(lesson.file) == "good" && layout::needed(m_project, lesson.file) ? 1 : 0);
-    }
-    const int toReview = done ? 0 : open.doubts + open.declared + figuresLeft;
     QString state = m_states.value(lesson.file, "idle"), detail = m_details.value(lesson.file);
-    if (toReview > 0 && state != "bad") {          // pronta solo quando non resta niente da decidere
+    if (sum.toReview() > 0 && state != "bad") {    // pronta solo quando non resta niente da decidere
         state = "warn";
-        detail = QStringLiteral("%1 da rivedere").arg(toReview);
+        detail = QStringLiteral("%1 da rivedere").arg(sum.toReview());
     }
-    // lo stato a parole, per il suggerimento sulla lezione: la compilazione, poi ciò che resta da rivedere
-    QString status;
-    const QString compiled = m_states.value(lesson.file, "idle"), said = m_details.value(lesson.file);
-    if (done)
-        status = QStringLiteral("Fatta.");
-    else if (compiled == "bad")
-        status = QStringLiteral("Non compila") + (said.isEmpty() ? QString() : ": " + said) + '.';
-    else if (compiled == "warn")
-        status = QStringLiteral("Compila") + (said.isEmpty() ? QString() : ", con " + said) + '.';
-    else if (compiled == "good")
-        status = QStringLiteral("Compila senza problemi.");
-    else
-        status = QStringLiteral("Non ancora compilata.");
-    if (!done) {
-        QStringList left;
-        if (open.doubts)
-            left << plural(open.doubts, "dubbio", "dubbi");
-        if (open.declared)
-            left << plural(open.declared, "aggiunta o correzione", "aggiunte o correzioni");
-        if (figuresLeft)
-            left << plural(figuresLeft, "figura", "figure");
-        if (movesLeft)
-            left << plural(movesLeft, "mossa di impaginazione", "mosse di impaginazione");
-        if (!left.isEmpty())
-            status += QStringLiteral(" Da rivedere: ") + left.join(", ") + '.';
-        else if (compiled == "good")
-            status += QStringLiteral(" Niente da rivedere.");
-    }
-    row(QStringLiteral("Dubbi"), "rivedi:dubbi", allDoubts, done ? 0 : open.doubts);
-    row(QStringLiteral("Correzioni"), "rivedi:correzioni", allDeclared, done ? 0 : open.declared);
-    row(QStringLiteral("Impaginazione"), "rivedi:impaginazione", allMoves, done ? 0 : movesLeft);
-    row(QStringLiteral("Figure"), "rivedi:figure", allFigures, done ? 0 : figuresLeft);
+    const QString status = sum.status;
+    row(QStringLiteral("Dubbi"), "rivedi:dubbi", sum.doubts, done ? 0 : sum.doubtsOpen);
+    row(QStringLiteral("Correzioni"), "rivedi:correzioni", sum.declared, done ? 0 : sum.declaredOpen);
+    row(QStringLiteral("Impaginazione"), "rivedi:impaginazione", sum.moves, done ? 0 : sum.movesOpen);
+    row(QStringLiteral("Figure"), "rivedi:figure", sum.figures, done ? 0 : sum.figuresOpen);
     return QVariantMap{{"file", lesson.file},
                            {"rows", rows}, {"sources", sources}, {"pieces", pieces}, {"status", status},
                            {"number", lesson.number},

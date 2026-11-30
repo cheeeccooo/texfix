@@ -70,4 +70,16 @@ struct Counts {
 };
 Counts counts(const Project &project, const QString &lesson);
 
+// Una lezione per chi guarda l'albero: quanto c'è e quanto resta di dubbi, aggiunte e correzioni, figure e mosse di
+// impaginazione, se è da impaginare, e lo stato a parole. `compiled` com'è andata l'ultima compilazione (good, warn, bad,
+// idle) e `said` il suo riassunto; `text` il testo della lezione. Una lezione fatta non ha niente da rivedere.
+struct Summary {
+    int doubts = 0, doubtsOpen = 0, declared = 0, declaredOpen = 0, figures = 0, figuresOpen = 0, moves = 0, movesOpen = 0;
+    bool done = false, paginate = false;   // paginate: compila pulita e non è impaginata
+    QString status;
+    int toReview() const { return done ? 0 : doubtsOpen + declaredOpen + figuresOpen; }
+};
+Summary summarize(const Project &project, const Settings &settings, const QString &lesson, const QString &text, const QString &compiled,
+                  const QString &said);
+
 }

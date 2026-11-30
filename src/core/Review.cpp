@@ -3,7 +3,9 @@
 #include "core/Sources.h"
 
 #include "core/Convert.h"
+#include "core/Figures.h"
 #include "core/Files.h"
+#include "core/Layout.h"
 #include "core/Model.h"
 #include "core/Pages.h"
 
@@ -406,6 +408,55 @@ QString decide(const Project &project, const Settings &settings, Model &model, c
         o.remove("scelta");
         return {};
     });
+}
+
+
+Summary summarize(const Project &project, const Settings &settings, const QString &lesson, const QString &text, const QString &compiled,
+                  const QString &said)
+{
+    Summary out;
+    for (const Doubt &d : doubts(project, lesson)) {
+        ++out.doubts;
+        out.doubtsOpen += d.open;
+    }
+    for (const Declared &d : declared(project, lesson)) {
+        ++out.declared;
+        out.declaredOpen += d.state == "aperta";
+    }
+    out.figures = int(text.count("% img "));
+    out.figuresOpen = figures::pending(project, lesson);
+    out.moves = int(layout::moves(project, lesson).size());
+    out.movesOpen = layout::toReview(project, lesson);
+    out.done = settings.isDone(lesson);
+    out.paginate = !out.done && compiled == "good" && layout::needed(project, lesson);
+    auto plural = [](int n, const char *one, const char *many) { return QStringLiteral("%1 %2").arg(n).arg(QString::fromUtf8(n == 1 ? one : many)); };
+    // la compilazione, poi ciò che resta da rivedere
+    if (out.done)
+        out.status = QStringLiteral("Fatta.");
+    else if (compiled == "bad")
+        out.status = QStringLiteral("Non compila") + (said.isEmpty() ? QString() : ": " + said) + '.';
+    else if (compiled == "warn")
+        out.status = QStringLiteral("Compila") + (said.isEmpty() ? QString() : ", con " + said) + '.';
+    else if (compiled == "good")
+        out.status = QStringLiteral("Compila senza problemi.");
+    else
+        out.status = QStringLiteral("Non ancora compilata.");
+    if (!out.done) {
+        QStringList left;
+        if (out.doubtsOpen)
+            left << plural(out.doubtsOpen, "dubbio", "dubbi");
+        if (out.declaredOpen)
+            left << plural(out.declaredOpen, "aggiunta o correzione", "aggiunte o correzioni");
+        if (out.figuresOpen)
+            left << plural(out.figuresOpen, "figura", "figure");
+        if (out.movesOpen)
+            left << plural(out.movesOpen, "mossa di impaginazione", "mosse di impaginazione");
+        if (!left.isEmpty())
+            out.status += QStringLiteral(" Da rivedere: ") + left.join(", ") + '.';
+        else if (compiled == "good")
+            out.status += QStringLiteral(" Niente da rivedere.");
+    }
+    return out;
 }
 
 }
