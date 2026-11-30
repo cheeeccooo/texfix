@@ -75,12 +75,13 @@ QString eachOne(JobControl *control, qsizetype count, const std::function<QStrin
 }
 
 // La fine comune dei lavori che cambiano le lezioni: un passo della cronologia, l'albero e gli editor riletti, l'esito.
-void Workspace::jobDone(const QString &step, const QString &said)
+void Workspace::jobDone(const QString &step, const QString &said, bool lessons)
 {
     if (!step.isEmpty())
         checkpoint(step);
     refreshTree();
-    emit filesChanged();
+    if (lessons)                                       // ciò che sta solo in build/ (pagine in piccolo, rese) non rilegge gli editor
+        emit filesChanged();
     if (!said.isEmpty())
         say(said);
 }
@@ -479,23 +480,20 @@ void Workspace::renderFigures()
         return;
     holdNext({});                                      // le rese stanno in build/
     startJob(QStringLiteral("Preparo le figure"), [this, todo, project = m_project](JobControl *control) {
-        try {
-            for (int i = 0; i < todo.size(); ++i) {
-                control->check();
-                control->progress(double(i) / todo.size(), todo[i].id);
-                figures::render(project, todo[i].id);
-                if (!figures::origin(project, todo[i]).isEmpty()) {
-                    QString page;
-                    try {
-                        page = pageImageOf(project, todo[i], true);
-                    } catch (const std::exception &) {
-                    }
-                    figures::original(project, todo[i], page);
+        const QString stopped = eachOne(control, todo.size(), [&](qsizetype i) { return todo[i].id; }, [&](qsizetype i) {
+            control->check();
+            figures::render(project, todo[i].id);
+            if (!figures::origin(project, todo[i]).isEmpty()) {
+                QString page;
+                try {
+                    page = pageImageOf(project, todo[i], true);
+                } catch (const std::exception &) {     // senza la pagina, l'originale si fa dal codice dell'autore
+                    rethrowStops();
                 }
+                figures::original(project, todo[i], page);
             }
-        } catch (const Stopped &) {
-        }
-        return std::function<void()>([this] { refreshTree(); });
+        });
+        return std::function<void()>([this, stopped] { jobDone({}, stopped.startsWith(QLatin1String("Lavoro fermato")) ? QString() : stopped.trimmed(), false); });
     });
 }
 
@@ -689,14 +687,9 @@ void Workspace::refreshShots()
         return;
     holdNext({});                                      // le pagine in piccolo stanno in build/: la lezione non si tocca
     startJob(QStringLiteral("Rifaccio le pagine in piccolo"), [this, work, project = m_project, style = m_style](JobControl *control) {
-        try {
-            for (int i = 0; i < work.size(); ++i) {
-                control->progress(double(i) / work.size(), QFileInfo(work[i].first).fileName());
-                layout::retake(project, style, work[i].first, work[i].second, control);
-            }
-        } catch (const Stopped &) {
-        }
-        return std::function<void()>([this] { refreshTree(); });
+        const QString stopped = eachOne(control, work.size(), [&](qsizetype i) { return QFileInfo(work[i].first).fileName(); },
+                                        [&](qsizetype i) { layout::retake(project, style, work[i].first, work[i].second, control); });
+        return std::function<void()>([this, stopped] { jobDone({}, stopped.startsWith(QLatin1String("Lavoro fermato")) ? QString() : stopped.trimmed(), false); });
     });
 }
 
@@ -827,23 +820,17 @@ void Workspace::redoFollowing(const QString &lesson, const QString &block, bool 
     holdNext(following ? QStringList{lesson} : QStringList{});
     startJob(following ? QStringLiteral("Rimpagino il seguito") : QStringLiteral("Rifaccio le pagine in piccolo"),
              [this, lesson, block, following, retake, project = m_project, style = m_style](JobControl *control) {
-        control->progress(0.1, QFileInfo(lesson).fileName());
         layout::Result r;
-        try {
+        const QString stopped = eachOne(control, 1, [&](qsizetype) { return QFileInfo(lesson).fileName(); }, [&](qsizetype) {
             if (retake)                                // sistemata a mano: com'è venuta si vede dalla lezione com'è adesso
                 layout::retake(project, style, lesson, block, control);
             if (following)
                 r = layout::lesson(project, style, lesson, control);
-        } catch (const Stopped &) {
-            r.failure = QStringLiteral("Lavoro fermato.");
-        }
-        return std::function<void()>([this, r, following] {
-            if (following)
-                checkpoint(QStringLiteral("Impaginazione del seguito"));
-            refreshTree();
-            emit filesChanged();
-            if (following)
-                say(r.failure.isEmpty() ? QStringLiteral("Seguito rimpaginato: %1 mosse fatte, %2 da rivedere.").arg(r.done).arg(r.proposed) : r.failure);
+        });
+        return std::function<void()>([this, r, following, stopped] {
+            const QString text = !stopped.isEmpty() ? stopped.trimmed() : !r.failure.isEmpty() ? r.failure
+                                 : QStringLiteral("Seguito rimpaginato: %1 mosse fatte, %2 da rivedere.").arg(r.done).arg(r.proposed);
+            jobDone(following ? QStringLiteral("Impaginazione del seguito") : QString(), following || !stopped.isEmpty() ? text : QString());
             m_compiler.compileDocument();
         });
     });
