@@ -376,7 +376,7 @@ void Convert::assemble(Work &work) const
             figure.width = slotMatch.captured(1);
             figure.description = known.value("desc").toString(slotMatch.captured(2)).simplified();
             work.figures << figure;
-            tex.replace(RE("(% img )" + id + "(?!\\d)"), "\\1" + global);
+            tex = blocks::renameFigure(tex, id, global);
             tex.replace(RE("(\\\\imgslot(?:\\[[^\\]]*\\])?\\{)" + id + "\\}"), "\\1" + global + "}");
         }
         tex.remove(QChar(1));
@@ -770,7 +770,7 @@ Convert::Result Convert::run(const QStringList &sources, const QHash<QString, Wa
                 // errori e righe fuori misura della lezione appena scritta
                 progress(0.98, QStringLiteral("sistemo errori e righe"));
                 site(work, QStringLiteral("Errori e righe"), QStringLiteral("in_corso"));
-                const fix::Result fixed = fix::lesson(m_project, m_settings, m_style, model, work.file, m_control);
+                const fix::Result fixed = fix::lesson(m_project, m_settings, model, work.file, m_control);
                 work.lesson.errors = fixed.errorsAfter;
                 work.lesson.rows = fixed.rowsAfter;
                 site(work, QStringLiteral("Errori e righe"), QStringLiteral("fatta"), {{"errori", fixed.errorsAfter}, {"righe", fixed.rowsAfter}});

@@ -338,6 +338,15 @@ private slots:
         const QString agent = marked + "\n  % @L · notes · Serie.pdf p.2\n\\begin{definition}[Nuova]\n    y\n\\end{definition}\n";
         QCOMPARE(blocks::parse(agent, units).last().source, "notes · Serie.pdf p.2");
         QVERIFY2(blocks::mark(agent, 3, units).contains("\n  % @L3.12 · notes · Serie.pdf p.2\n\\begin{definition}[Nuova]"), qPrintable(blocks::mark(agent, 3, units)));
+        QVERIFY(blocks::hasMarkers(marked) && !blocks::hasMarkers("Un @Lemma, niente marcatori.\n"));
+        // i segni delle figure: per nome intero, letti in un modo solo; un testo che ne ha uno non si sostituisce
+        const QString signed_ = "\\begin{center} % img src1-1\nx\n\\end{center}\n\\begin{figure} % img src1-10\n\\end{figure}\n";
+        QCOMPARE(blocks::figuresIn(signed_), (QStringList{"src1-1", "src1-10"}));
+        QCOMPARE(blocks::figureOf("\\begin{center} % img src1-1"), "src1-1");
+        QCOMPARE(blocks::withoutFigureSign("\\begin{center} % img src1-1"), "\\begin{center}");
+        QCOMPARE(blocks::renameFigure(signed_, "src1-1", "arg2-03"), QString(signed_).replace("% img src1-1\n", "% img arg2-03\n"));
+        QVERIFY(blocks::carriesMarks("testo\n\\begin{figure} % img src1-10") && blocks::carriesMarks("% @L1.2\ntesto"));
+        QVERIFY(!blocks::carriesMarks("solo testo, con un 50% di sconto"));
     }
 
     // Converti con un finto modello: la lezione scritta, il documento, la fonte fra quelle usate, i dubbi, il costo;
@@ -560,7 +569,7 @@ private slots:
 
         JobControl control;
         Model model("veloce", root, &control);
-        const fix::Result r = fix::lesson(p, Settings(), Style::classic(), model, "src/src1.tex", &control);
+        const fix::Result r = fix::lesson(p, Settings(), model, "src/src1.tex", &control);
         qunsetenv("TEXFIX_CLAUDE");
         QCOMPARE(r.failure, QString());
         QCOMPARE(r.errorsBefore, 1);
@@ -869,7 +878,7 @@ private slots:
         JobControl control;
         qputenv("TEXFIX_CLAUDE", "/usr/bin/false");                                     // il modello non serve
         Model model("veloce", root, &control);
-        const fix::Result r = fix::lesson(p, Settings(), Style::classic(), model, "src/src1.tex", &control);
+        const fix::Result r = fix::lesson(p, Settings(), model, "src/src1.tex", &control);
         qunsetenv("TEXFIX_CLAUDE");
         QVERIFY(r.rowsBefore >= 1);
         QCOMPARE(r.rowsAfter, 0);

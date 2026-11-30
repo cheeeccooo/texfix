@@ -17,7 +17,7 @@ struct Result {
     bool changed() const { return errorsAfter != errorsBefore || rowsAfter != rowsBefore; }
 };
 
-Result lesson(const Project &project, const Settings &settings, const Style &style, Model &model, const QString &file, JobControl *control);
+Result lesson(const Project &project, const Settings &settings, Model &model, const QString &file, JobControl *control);
 
 // Una formula in display troppo larga, spezzata senza modello: il contenuto di un \[…\] (senza allineamenti suoi) diventa
 // un `align*` che va a capo a ogni segno di relazione (a = b = c), o un `multline*` spezzato a un + o a un − fuori dalle

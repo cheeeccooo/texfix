@@ -1,4 +1,5 @@
 #include "core/Figures.h"
+#include "core/Blocks.h"
 
 #include "core/Files.h"
 #include "core/Rules.h"
@@ -81,7 +82,7 @@ Figure fromJson(const QJsonObject &o)
     return f;
 }
 QString workDir(const Project &project, const QString &id) { return project.path("build/lavori/figure/" + id); }
-QString mark(const QString &id) { return "% img " + id; }
+QString mark(const QString &id) { return blocks::figureSign(id); }
 // Ciò che di una figura si tiene (costa, o è una scelta): l'ultimo disegno, il codice dell'autore.
 QString drawingFile(const Project &project, const QString &id) { return project.path("salvataggi/figure/" + id + ".tex"); }
 QString authorFile(const Project &project, const QString &id) { return project.path("salvataggi/figure/" + id + "-autore.tex"); }
@@ -93,11 +94,7 @@ bool span(const QStringList &lines, const QString &id, int *begin, int *end, QSt
     const QString text = mark(id);
     for (int i = 0; i < lines.size(); ++i) {
         // il segno, per nome intero («% img src1-1» non è «% img src1-10»): una ricerca semplice prima, la riga dopo
-        const qsizetype at = lines[i].indexOf(text);
-        if (at < 0)
-            continue;
-        const qsizetype after = at + text.size();
-        if (after < lines[i].size() && (lines[i][after].isLetterOrNumber() || lines[i][after] == '_' || lines[i][after] == '-'))
+        if (!lines[i].contains(text) || blocks::figureOf(lines[i]) != id)
             continue;
         const auto m = open.match(lines[i]);
         if (!m.hasMatch())
@@ -220,10 +217,8 @@ int pending(const Project &project, const QString &lesson)
 {
     // i segni della lezione, letti una volta (non una ricerca per ogni figura del registro), e per nome intero:
     // «% img src1-1» non è «% img src1-10»
-    static const QRegularExpression signs(R"(% img ([\w-]+))");
-    QSet<QString> here;
-    for (auto it = signs.globalMatch(files::read(project.path(lesson))); it.hasNext();)
-        here.insert(it.next().captured(1));
+    const QStringList signs = blocks::figuresIn(files::read(project.path(lesson)));
+    const QSet<QString> here(signs.begin(), signs.end());
     if (here.isEmpty())
         return 0;
     int n = 0;
@@ -523,7 +518,7 @@ Authored authored(const Project &project, const Settings &settings, const Style 
         QString wrapper, kind;
         for (int i = from; i < lines.size() && begin < 0; ++i) {
             for (const QString &w : wrappers) {
-                if (!lines[i].trimmed().startsWith("\\begin{" + w + "}") || lines[i].contains("% img "))
+                if (!lines[i].trimmed().startsWith("\\begin{" + w + "}") || !blocks::figureOf(lines[i]).isEmpty())
                     continue;
                 int e = i + 1;
                 while (e < lines.size() && !lines[e].trimmed().startsWith("\\end{" + w + "}"))
@@ -658,7 +653,7 @@ QList<int> unmarked(const QStringList &lines, const Style &style)
             bool inside = false;
             for (int k = i + 1; k < e && !inside; ++k)
                 inside = drawn.matchView(uncommented(lines[k])).hasMatch();
-            if (inside && !line.contains("% img "))
+            if (inside && blocks::figureOf(line).isEmpty())
                 out << i;
             if (inside)
                 i = e;                                 // una figura dentro un'altra (figure con tikzgraph) è la stessa
@@ -780,10 +775,9 @@ int adopt(const Project &project, const Style &style)
         for (const Figure &f : known)
             if (f.id.startsWith(stem + '-'))
                 next = qMax(next, f.id.section('-', -1).toInt());
-        static const RE used(R"(% img ([\w.]+)-(\d+))");
-        for (auto it = used.globalMatch(lines.join('\n')); it.hasNext();)
-            if (const auto m = it.next(); m.captured(1) == stem)
-                next = qMax(next, m.captured(2).toInt());
+        for (const QString &id : blocks::figuresIn(lines.join('\n')))
+            if (id.startsWith(stem + '-'))
+                next = qMax(next, id.section('-', -1).toInt());
         QList<Figure> fresh;
         for (const int at : found) {
             Figure f;

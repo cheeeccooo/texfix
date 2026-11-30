@@ -603,11 +603,11 @@ void Workspace::fixAll(const QString &only, bool errorsOnly)
         return say(QStringLiteral("Non c'è niente da sistemare."));
     checkpoint(QStringLiteral("Modifiche a mano"));
     holdNext(lessons);
-    startJob(QStringLiteral("Sistemo errori e righe"), [this, lessons, project = m_project, settings = m_settings, style = m_style](JobControl *control) {
+    startJob(QStringLiteral("Sistemo errori e righe"), [this, lessons, project = m_project, settings = m_settings](JobControl *control) {
         Model model(settings.quality, project.root(), control);
         int errors = 0, rows = 0, errorsLeft = 0, rowsLeft = 0;
         const QString failure = eachOne(control, lessons.size(), [&](qsizetype i) { return QFileInfo(lessons[i]).fileName(); }, [&](qsizetype i) {
-            const fix::Result r = fix::lesson(project, settings, style, model, lessons[i], control);
+            const fix::Result r = fix::lesson(project, settings, model, lessons[i], control);
             errors += r.errorsBefore - r.errorsAfter;
             rows += r.rowsBefore - r.rowsAfter;
             errorsLeft += r.errorsAfter;

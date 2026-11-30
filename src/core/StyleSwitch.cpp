@@ -1,4 +1,5 @@
 #include "core/StyleSwitch.h"
+#include "core/Blocks.h"
 
 #include "core/Files.h"
 #include "core/Settings.h"
@@ -129,7 +130,7 @@ Outcome apply(const Project &project, const QString &given, const QHash<QString,
             const QString begin = "\\begin{" + from.figureWrapper() + "}", end = "\\end{" + from.figureWrapper() + "}";
             bool inside = false;
             for (QString &line : lines) {
-                if (!inside && line.contains(begin) && line.contains("% img")) {
+                if (!inside && line.contains(begin) && !blocks::figureOf(line).isEmpty()) {
                     line.replace(begin, "\\begin{" + to.figureWrapper() + "}");
                     inside = true;
                 } else if (inside && line.trimmed() == end) {

@@ -203,7 +203,7 @@ Outcome plan(const Project &project, const Settings &settings, const QStringList
     concepts::Survey s;
     if (!survey.isEmpty()) {
         QString instructions = previous.isEmpty() ? QString() : previousPlan(previous);
-        const QHash<QString, QString> chosen = newlesson::chosenLessons(project);   // «Aggiungi materiale a questa lezione…»
+        const QHash<QString, QString> chosen = newlesson::chosenLessons(project);   // «Aggiungi materiale a questo argomento…»
         for (const QString &rel : std::as_const(survey))
             if (const QString target = chosen.value(rel); !target.isEmpty())
                 for (const Lesson &lesson : project.lessons())

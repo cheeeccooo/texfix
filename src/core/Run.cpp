@@ -475,7 +475,7 @@ Result execute(const Project &project, const Settings &settings, const Style &st
             text << "- " + line;
         for (const Convert::Lesson &l : std::as_const(out.converted.lessons))
             text << (l.file.isEmpty() ? QStringLiteral("- %1: non convertita (%2)").arg(l.source, l.failure)
-                                      : QStringLiteral("- Lezione %1 · %2 (`%3`): scritta").arg(l.number).arg(l.title, l.file));
+                                      : QStringLiteral("- %1 (`%2`): scritta").arg(l.title, l.file));   // il numero era provvisorio
         for (const QJsonValue &v : state.value("compiti").toArray()) {
             const QJsonObject t = v.toObject();
             text << QStringLiteral("- %1: %2").arg(t.value("titolo").toString(), t.value("stato").toString() == "fatta" ? "fatto" : "non riuscito");

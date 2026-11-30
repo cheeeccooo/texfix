@@ -1,4 +1,5 @@
 #include "core/Fix.h"
+#include "core/Blocks.h"
 
 #include "core/Compiler.h"
 #include "core/Files.h"
@@ -148,7 +149,7 @@ QString applyReplacements(QString text, const QJsonArray &list)
 {
     for (const QJsonValue &v : list) {
         const QString old = v.toObject().value("old").toString(), fresh = v.toObject().value("new").toString();
-        if (old.isEmpty() || old.contains("% @") || old.contains("% img") || text.count(old) != 1)
+        if (old.isEmpty() || blocks::carriesMarks(old) || text.count(old) != 1)
             continue;
         text.replace(old, fresh);
     }
@@ -197,9 +198,8 @@ std::pair<int, int> paragraph(const QStringList &allLines, int first, int last)
     return {a, b};
 }
 
-Result lesson(const Project &project, const Settings &settings, const Style &style, Model &model, const QString &file, JobControl *control)
+Result lesson(const Project &project, const Settings &settings, Model &model, const QString &file, JobControl *control)
 {
-    Q_UNUSED(style)
     Result result;
     const QString path = project.path(file);
     Measure current = measure(project, file, control, &result.failure);
@@ -342,7 +342,7 @@ Result lesson(const Project &project, const Settings &settings, const Style &sty
                 const QString old = p.toObject().value("old").toString();
                 for (const QJsonValue &variant : p.toObject().value("new").toArray()) {
                     const QString text = files::read(path);
-                    if (old.isEmpty() || old.contains("% @") || text.count(old) != 1)
+                    if (old.isEmpty() || blocks::carriesMarks(old) || text.count(old) != 1)   // anche un segno di figura
                         break;
                     if (attempt(project, file, QString(text).replace(old, variant.toString()), current, control,
                                 QStringLiteral("Provo una riscrittura del modello (riga %1)").arg(text.left(text.indexOf(old)).count('\n') + 1)))

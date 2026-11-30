@@ -423,7 +423,7 @@ Summary summarize(const Project &project, const Settings &settings, const QStrin
         ++out.declared;
         out.declaredOpen += d.state == "aperta";
     }
-    out.figures = int(text.count("% img "));
+    out.figures = int(blocks::figuresIn(text).size());
     out.figuresOpen = figures::pending(project, lesson);
     out.moves = int(layout::moves(project, lesson).size());
     out.movesOpen = layout::toReview(project, lesson);

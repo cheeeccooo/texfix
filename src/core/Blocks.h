@@ -40,6 +40,20 @@ std::optional<Marker> markerOf(const QString &line);
 QString sourceName(const QString &source);
 // I nomi delle fonti che i marcatori di un testo nominano, una volta ciascuna, in ordine.
 QStringList sourcesNamed(const QString &tex);
+// Ha almeno un marcatore (una ricerca veloce, poi la riga).
+bool hasMarkers(const QString &tex);
+
+// I segni delle figure di Texfix: «% img <nome>» in fondo alla riga del \begin di una figura (il nome è della lezione e un
+// numero, «src4-02»). L'unica lettura: il segno da scrivere, il nome del segno di una riga (vuoto se non ne ha), i nomi
+// di un testo in ordine, una riga senza il segno, un nome cambiato in un altro.
+QString figureSign(const QString &id);
+QString figureOf(const QString &line);
+QStringList figuresIn(const QString &tex);
+QString withoutFigureSign(const QString &line);
+QString renameFigure(const QString &tex, const QString &from, const QString &to);
+// Un testo con un marcatore dei blocchi o un segno di figura: chi sostituisce dei pezzi di una lezione (core/Fix) non lo
+// tocca, altrimenti il blocco o la figura perdono il loro posto.
+bool carriesMarks(const QString &text);
 QString markerLine(const QString &id, const QString &source);
 // Un marcatore a ogni blocco che non ce l'ha, con il numero dopo l'ultimo della lezione; un marcatore senza numero
 // («% @L · fonte p.2», come lo scrive l'agente) prende il suo e tiene la fonte. `source` dice da dove viene

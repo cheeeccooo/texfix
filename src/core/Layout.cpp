@@ -52,11 +52,10 @@ void saveRegistry(const Project &project, const QJsonObject &o) { files::writeOb
 // («% img src4-02» in fondo alla riga del suo \begin). Così dare il segno alle figure non cambia la lezione da impaginare.
 QStringList withoutSigns(const QStringList &lines)
 {
-    static const QRegularExpression figure(R"(\s*% img [\w.-]+\s*$)");
     QStringList out;
     for (const QString &line : lines)
         if (!line.trimmed().endsWith(QLatin1String("% impaginazione")))
-            out << QString(line).remove(figure);
+            out << blocks::withoutFigureSign(line);
     return out;
 }
 // L'impronta della lezione senza le mosse dell'impaginazione: cambia solo se cambia il contenuto.
@@ -291,7 +290,7 @@ QList<Placed> measure(const Project &project, const Style &style, const QString 
 bool needed(const Project &project, const QString &file)
 {
     const QString text = files::read(project.path(file));
-    if (!text.contains(QLatin1String("% @L")) && !text.trimmed().isEmpty())   // (una ricerca veloce: basta sapere se ce n'è uno)
+    if (!blocks::hasMarkers(text) && !text.trimmed().isEmpty())
         return true;                                   // nessun marcatore: non è mai stata misurata davvero
     const QJsonObject entry = registry(project).value(file).toObject();
     return entry.value("da_rifare").toBool() || entry.value("impronta").toString() != contentHash(text);

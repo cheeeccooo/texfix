@@ -193,7 +193,6 @@ public:
 
     Q_INVOKABLE QString read(const QString &file) const;                   // file relativo alla radice
     Q_INVOKABLE bool save(const QString &file, const QString &text);
-    Q_INVOKABLE bool isLesson(const QString &file) const;
     Q_INVOKABLE void watchFile(const QString &file);                       // un file aperto: se cambia su disco, filesChanged
     Q_INVOKABLE void openExternally(const QString &file) const;            // con l'app predefinita
 
@@ -598,6 +597,7 @@ private:
     QHash<QString, LessonCounts> m_lessonCounts;
     QVariantMap lessonRow(const tx::Lesson &lesson, const QString &text, const QVariantList &sources, LessonCounts &counts) const;
     void clearRunView();
+    bool isLesson(const QString &file) const;
     void jobDone(const QString &step, const QString &said);
     bool m_usageAsking = false;                        // la chiamata che legge l'utilizzo è in corso
     QTimer m_usageTick;                                // la barra dell'utilizzo: «di N minuti fa», il ritmo

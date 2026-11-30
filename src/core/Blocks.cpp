@@ -58,6 +58,16 @@ QString sourceName(const QString &source)
     return QString(source).remove(tail).trimmed();
 }
 
+bool hasMarkers(const QString &tex)
+{
+    for (qsizetype at = tex.indexOf(QLatin1String("@L")); at >= 0; at = tex.indexOf(QLatin1String("@L"), at + 2)) {
+        const qsizetype start = tex.lastIndexOf('\n', at) + 1, end = tex.indexOf('\n', at);
+        if (markerOf(tex.mid(start, end < 0 ? -1 : end - start)))
+            return true;
+    }
+    return false;
+}
+
 QStringList sourcesNamed(const QString &tex)
 {
     QStringList out;
@@ -67,6 +77,50 @@ QStringList sourcesNamed(const QString &tex)
                 if (const QString name = sourceName(m->source); !out.contains(name))
                     out << name;
     return out;
+}
+
+namespace {
+const RE &figureRe()
+{
+    static const RE re(R"(%\s*img\s+([\w.-]+))");
+    return re;
+}
+}
+
+QString figureSign(const QString &id) { return QStringLiteral("% img ") + id; }
+
+QString figureOf(const QString &line)
+{
+    if (!line.contains(QLatin1String("img")))
+        return {};
+    return figureRe().match(line).captured(1);
+}
+
+QStringList figuresIn(const QString &tex)
+{
+    QStringList out;
+    for (auto it = figureRe().globalMatch(tex); it.hasNext();)
+        out << it.next().captured(1);
+    return out;
+}
+
+QString withoutFigureSign(const QString &line)
+{
+    static const RE sign(R"(\s*%\s*img\s+[\w.-]+\s*$)");
+    return QString(line).remove(sign);
+}
+
+QString renameFigure(const QString &tex, const QString &from, const QString &to)
+{
+    return QString(tex).replace(RE(R"((%\s*img\s+))" + RE::escape(from) + R"((?![\w.-]))"), "\\1" + to);
+}
+
+bool carriesMarks(const QString &text)
+{
+    for (const QString &line : text.split('\n'))
+        if (markerOf(line) || !figureOf(line).isEmpty())
+            return true;
+    return false;
 }
 
 QList<int> Block::pages() const

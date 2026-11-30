@@ -37,7 +37,6 @@ Item {
                 chat.attach([path])
         })
     }
-    function save() { editor.saveAll() }
     // ▶ File: la lezione aperta da sola; un altro file, o nessuno, il documento.
     // Risolvere a mano un problema di impaginazione: la lezione al blocco, accanto alla sua prova compilata (la prima si
     // compila da sola; ⌘B le successive; ⌘-clic sulla pagina porta alla riga, ⌘J al punto del PDF). Progetto e chat si
