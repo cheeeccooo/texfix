@@ -463,7 +463,7 @@ più, si rimette a posto prima del passo 8, con le misure (`./build.sh misure`) 
   - le viste usate con mouse e tastiera veri, dall'utente: finora solo gesti e foto.
 - **Visto nella prova generale** (30/11/2026, `../prova-latexgne`, le 11 fonti del passo 0):
   - Smista: 4,64 $ (stimati 4–6), 8 minuti; la finestra di 5 ore dal 46 al 63%, la settimana dal 6 all'8%. Il piano:
-    271 concetti uniti, 18 argomenti nuovi, «Avvia» stimato 11,58 $ (7,06 dell'agente, 4,77 della conversione).
+    271 concetti uniti, 18 argomenti nuovi, «Avvia» stimato 11,58 $ (6,81 dell'agente, 4,77 della conversione).
   - Il grafo del piano con 271 concetti è alto quasi diecimila punti: fonti e scaletta stanno centrate in mezzo e
     dall'alto non si vedono (la colonna «Le fonti» sembra vuota). Da sistemare: fonti e scaletta che restano in vista
     mentre si scorre, o i concetti raccolti per argomento quando sono tanti.
