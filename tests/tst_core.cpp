@@ -1875,6 +1875,39 @@ private slots:
         QCOMPARE(fresh.lessons, (QStringList{"src/arg1.tex", "src/arg2.tex"}));                 // il pezzo fuso, e il registro
         QCOMPARE(note.lessons, QStringList{"src/arg1.tex"});
         QVERIFY(!sources::usedIn(p, "src/arg2.tex").contains("appunti · Funzioni.tex"));
+
+        // lo stesso risultato di uno smistamento fatto dall'inizio con la versione nuova: un progetto dove le stesse lezioni
+        // sono nate dai pezzi della nuova (con i nomi che avrebbero avuto) dice, per ogni lezione, le stesse fonti originali.
+        // I piani invece non si confrontano: quello di una versione nuova ha per forza le decisioni «uguale, si salta» e
+        // «cambiato, si corregge», che uno smistamento da zero non ha
+        auto originalsByLesson = [](const Project &q) {
+            QMap<QString, QStringList> out;
+            for (const sources::Original &o : sources::map(q).originals)
+                for (const QString &l : o.lessons)
+                    out[l] << o.name;
+            for (QStringList &names : out)
+                names.sort();
+            return out;
+        };
+        const QString rootB = dir.filePath("dall-inizio");
+        QCOMPARE(Project::create(rootB), QString());
+        const Project b(rootB);
+        files::write(b.path("main.tex"), files::read(p.path("main.tex")));
+        files::write(b.path("src/arg1.tex"), "\\section{Limiti}\n\\lezione{1}{01/10/2026}\n"
+                                              "% @L1.1 · appunti nuovi · Limiti.tex r. 1-2\nDefinizione.\n\n"
+                                              "% @L1.2 · insieme · Serie.tex\nSerie.\n\n"
+                                              "% @L1.3 · altro.pdf p. 1\nAltro.\n");
+        files::write(b.path("src/arg2.tex"), "\\section{Funzioni}\n\\lezione{2}{02/10/2026}\n% @L2.1 · appunti nuovi · Funzioni.tex\nFunzione.\n");
+        for (const char *f : {"fonti/usate/appunti nuovi.md", "fonti/usate/note.pdf", "fonti/usate/altro.pdf"})
+            files::write(b.path(f), QString(f) + "\n");
+        for (const char *f : {"fonti/usate/pezzi/appunti nuovi · Limiti.tex", "fonti/usate/pezzi/appunti nuovi · Funzioni.tex"}) {
+            files::write(b.path(f), "x\n");
+            sources::remember(b, f, {sources::Parent{"appunti nuovi.md", {}, {}, {}}}, "x");
+        }
+        files::write(b.path("fonti/usate/pezzi/insieme · Serie.tex"), "s\n");
+        sources::remember(b, "fonti/usate/pezzi/insieme · Serie.tex", {sources::Parent{"appunti nuovi.md", {}, {}, {}}, sources::Parent{"note.pdf", {}, "2", {}}}, "x");
+        QCOMPARE(originalsByLesson(p), originalsByLesson(b));
+        QCOMPARE(originalsByLesson(p).value("src/arg1.tex"), (QStringList{"altro.pdf", "appunti nuovi.md", "note.pdf"}));
     }
 
     // Una fonte in cui il modello non trova concetti (un PDF che esce bianco) resta in arrivo con il perché: le altre
