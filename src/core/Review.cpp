@@ -412,6 +412,36 @@ QString decide(const Project &project, const Settings &settings, Model &model, c
 }
 
 
+QList<Shown> shown(const Project &project, const Settings &settings, const QString &section, bool summary, const QString &only)
+{
+    QList<Shown> out;
+    for (const Lesson &lesson : project.lessons()) {
+        if (!only.isEmpty() && lesson.file != only)
+            continue;
+        Shown s;
+        s.lesson = lesson;
+        s.done = settings.isDone(lesson.file);
+        if (s.done && !summary)
+            continue;
+        s.pieces = course::pieces(files::read(project.path(lesson.file)));
+        if (section == "dubbi") {
+            for (const Doubt &d : doubts(project, lesson.file)) {
+                s.open += d.open;
+                if (d.open || summary)
+                    s.doubts << d;
+            }
+        } else {
+            for (const Declared &d : declared(project, lesson.file)) {
+                s.open += d.state == "aperta";
+                if (d.state == "aperta" || summary)
+                    s.declared << d;
+            }
+        }
+        out << s;                                      // anche senza niente: chi mostra aggiunge gli avvisi della compilazione
+    }
+    return out;
+}
+
 Summary summarize(const Project &project, const Settings &settings, const QString &lesson, const QString &text, const QString &compiled,
                   const QString &said)
 {

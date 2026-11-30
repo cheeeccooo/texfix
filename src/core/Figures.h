@@ -93,6 +93,14 @@ void decide(const Project &project, const QString &id, bool accepted);
 // Il prompt del disegnatore, in tre parti.
 QString prompt(const Settings &settings, const Style &style);
 
+// Le figure delle lezioni come le mostra Rivedi figure: nell'ordine dei loro segni, con la lezione, la riga (da 1), il
+// numero dentro la lezione e la lezione dell'argomento in cui cadono. Solo quelle del registro; only: una lezione sola.
+struct Placed {
+    Figure figure;
+    QString lesson, piece;
+    int line = 0, number = 0;
+};
+QList<Placed> placed(const Project &project, const QString &only = {});
 // Le righe del disegno dentro una figura (`inner`: le righe fra \begin e \end, indici da 0): un tikzpicture o un
 // circuitikz con i \resizebox e \scalebox che lo avvolgono, o un'immagine (\includegraphics, \imgslot) fino alla fine
 // delle sue graffe. L'unica regola: la usano il ridisegno e la misura di una figura nell'impaginazione.

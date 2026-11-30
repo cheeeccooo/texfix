@@ -718,6 +718,11 @@ private slots:
         QCOMPARE(figures::adopt(p, style), 2);
         QCOMPARE(figures::adopt(p, style), 0);                                         // una volta sola
         QVERIFY(files::read(p.path("src/src1.tex")).contains("\\begin{figure} % img src1-01\n"));
+        const QList<figures::Placed> shownFigures = figures::placed(p);               // come le mostra Rivedi figure: in ordine
+        QCOMPARE(shownFigures.size(), 2);
+        QCOMPARE(shownFigures[1].figure.id, "src1-02");
+        QCOMPARE(shownFigures[1].number, 2);
+        QVERIFY(shownFigures[0].line < shownFigures[1].line);
         QCOMPARE(figures::find(p, "src1-01").state, "scritta");
         QCOMPARE(figures::caption(p, style, "src1-01"), "Una retta, $y = x$.");
         QVERIFY(figures::code(p, "src1-01").startsWith("\\centering\n\\begin{tikzpicture}"));   // senza il rientro
@@ -3770,7 +3775,19 @@ private slots:
         QVERIFY(sum.paginate);                                                        // pulita e mai impaginata
         QCOMPARE(sum.status, "Compila senza problemi. Da rivedere: 1 dubbio.");
         QCOMPARE(review::summarize(p, s, "src/src1.tex", text, "bad", "2 errori").status, "Non compila: 2 errori. Da rivedere: 1 dubbio.");
+        // ciò che Rivedi dubbi mostra: l'aperto; deciso, solo nel riepilogo; una lezione fatta, solo nel riepilogo
+        QCOMPARE(review::shown(p, s, "dubbi", false).size(), 1);
+        QCOMPARE(review::shown(p, s, "dubbi", false).first().open, 1);
+        QCOMPARE(review::choose(p, "src/src1.tex", review::doubts(p, "src/src1.tex").first().id, 1), QString());
+        QVERIFY(review::shown(p, s, "dubbi", false).first().doubts.isEmpty());
+        QCOMPARE(review::shown(p, s, "dubbi", true).first().doubts.size(), 1);
+        QCOMPARE(review::reopen(p, "src/src1.tex", review::doubts(p, "src/src1.tex").first().id, true), QString());
+        QCOMPARE(course::pieceAt(course::pieces("\\section{S}\n\\lezione{1}{01/10/2026}\nUno.\n\\lezione{2}{08/10/2026}\nDue.\n"), 5),
+                 "Lezione 2 · 8 ottobre 2026");
+        QCOMPARE(course::pieceAt(course::pieces(text), 3), QString());                 // una lezione sola: niente da dire
         s.setDone("src/src1.tex", true);
+        QVERIFY(review::shown(p, s, "dubbi", false).isEmpty());
+        QCOMPARE(review::shown(p, s, "dubbi", true).size(), 1);
         sum = review::summarize(p, s, "src/src1.tex", text, "good", {});
         QCOMPARE(sum.toReview(), 0);
         QVERIFY(!sum.paginate);

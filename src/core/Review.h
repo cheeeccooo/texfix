@@ -1,4 +1,5 @@
 #pragma once
+#include "core/Course.h"
 #include "core/Project.h"
 #include "core/Model.h"
 #include "core/Settings.h"
@@ -69,6 +70,19 @@ struct Counts {
     int doubts = 0, declared = 0;          // quanti ne restano da decidere
 };
 Counts counts(const Project &project, const QString &lesson);
+
+// Ciò che Rivedi dubbi o Rivedi correzioni mostra di una lezione: una lezione fatta solo nel riepilogo, e ciò che è già
+// deciso solo nel riepilogo; quanti ne restano aperti, e i pezzi dell'argomento per dire in quale lezione cade ognuno.
+struct Shown {
+    Lesson lesson;
+    bool done = false;
+    int open = 0;
+    QList<Doubt> doubts;
+    QList<Declared> declared;
+    QList<course::Piece> pieces;
+};
+// section: «dubbi» o «correzioni»; only: una lezione sola (dopo una decisione). Le lezioni senza niente da mostrare no.
+QList<Shown> shown(const Project &project, const Settings &settings, const QString &section, bool summary, const QString &only = {});
 
 // Una lezione per chi guarda l'albero: quanto c'è e quanto resta di dubbi, aggiunte e correzioni, figure e mosse di
 // impaginazione, se è da impaginare, e lo stato a parole. `compiled` com'è andata l'ultima compilazione (good, warn, bad,

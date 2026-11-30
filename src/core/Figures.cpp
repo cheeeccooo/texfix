@@ -1,5 +1,6 @@
 #include "core/Figures.h"
 #include "core/Blocks.h"
+#include "core/Course.h"
 
 #include "core/Files.h"
 #include "core/Rules.h"
@@ -226,6 +227,29 @@ int pending(const Project &project, const QString &lesson)
     for (const Figure &f : all(project))
         n += (f.state == "da_inserire" || f.decision.isEmpty()) && here.contains(f.id);       // da inserire, o da rivedere
     return n;
+}
+
+QList<Placed> placed(const Project &project, const QString &only)
+{
+    QHash<QString, Figure> byId;
+    for (const Figure &f : all(project))
+        byId.insert(f.id, f);
+    QList<Placed> out;
+    for (const Lesson &lesson : project.lessons()) {
+        if (!only.isEmpty() && lesson.file != only)
+            continue;
+        const QString text = files::read(project.path(lesson.file));
+        const QList<course::Piece> pieces = course::pieces(text);
+        const QStringList lines = text.split('\n');
+        int n = 0;
+        for (int i = 0; i < lines.size(); ++i) {      // i segni nel loro ordine, letti una volta
+            const QString id = blocks::figureOf(lines[i]);
+            if (id.isEmpty() || !byId.contains(id))
+                continue;
+            out << Placed{byId.value(id), lesson.file, course::pieceAt(pieces, i + 1), i + 1, ++n};
+        }
+    }
+    return out;
 }
 
 // Le righe del disegno dentro una figura: un tikzpicture (con i \resizebox e \scalebox che lo avvolgono) o un'immagine

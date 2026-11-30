@@ -95,62 +95,38 @@ QVariantList Workspace::reviewItems(const QString &section, bool summary, const 
         const QString found = sources::find(m_project, name);
         return found.isEmpty() ? QString() : m_project.path(found);
     };
-    for (const Lesson &lesson : m_project.lessons()) {
-        if (!only.isEmpty() && lesson.file != only)        // una lezione sola: dopo una decisione
-            continue;
-        const bool done = m_settings.isDone(lesson.file);
-        if (done && !summary)
-            continue;
-        // la lezione dentro l'argomento in cui sta una riga (vuoto se l'argomento ne ha una sola)
-        const QList<course::Piece> inside = course::pieces(files::read(m_project.path(lesson.file)));
-        auto pieceAt = [&inside](int line) {
-            if (inside.size() < 2)
-                return QString();
-            for (const course::Piece &p : inside)
-                if (line - 1 >= p.first && line - 1 <= p.last)
-                    return course::nameOf(p);
-            return QString();
-        };
+    for (const review::Shown &lesson : review::shown(m_project, m_settings, section, summary, only)) {
         QVariantList rows;
-        int open = 0;
-        if (section == "dubbi") {
-            for (const review::Doubt &d : review::doubts(m_project, lesson.file)) {
-                open += d.open;
-                if (!d.open && !summary)
-                    continue;
-                QVariantList readings;
-                for (const review::Reading &r : d.readings)
-                    readings << QVariantMap{{"text", r.text}, {"latex", r.latex}};
-                rows << QVariantMap{{"type", "doubt"}, {"lesson", d.lesson}, {"id", d.id}, {"what", d.what}, {"latex", d.latex},
-                                    {"readings", readings}, {"open", d.open}, {"chosen", d.chosen}, {"how", d.how}, {"line", d.line},
-                                    {"pending", d.pending}, {"why", d.why},
-                                    {"before", d.pending && d.how == "corretta" ? review::change(m_project, d.lesson, d.id).before : QStringList()},
-                                    {"after", d.pending && d.how == "corretta" ? review::change(m_project, d.lesson, d.id).after : QStringList()},
-                                    {"page", d.page}, {"source", d.source}, {"piece", pieceAt(d.line)},
-                                    {"sourcePath", d.source.endsWith(".pdf", Qt::CaseInsensitive) ? sourcePath(d.source) : QString()}};
-            }
-        } else {
-            for (const review::Declared &d : review::declared(m_project, lesson.file)) {
-                open += d.state == "aperta";
-                if (d.state != "aperta" && !summary)
-                    continue;
-                rows << QVariantMap{{"type", "declared"}, {"lesson", d.lesson}, {"kind", d.kind}, {"text", d.text}, {"hash", d.hash},
-                                    {"state", d.state}, {"line", d.line}, {"piece", pieceAt(d.line)}};
-            }
-            // anche gli errori e le righe fuori misura dell'ultima compilazione: portano a «Sistema»
-            if (!done)
-                for (const QVariant &v : m_issues) {
-                    const QVariantMap issue = v.toMap();
-                    if (issue.value("file").toString() != lesson.file)
-                        continue;
-                    ++open;
-                    rows << QVariantMap{{"type", "issue"}, {"lesson", lesson.file}, {"kind", issue.value("kind")}, {"text", issue.value("text")},
-                                        {"detail", issue.value("detail")}, {"line", issue.value("line")}, {"piece", pieceAt(issue.value("line").toInt())}};
-                }
+        int open = lesson.open;
+        for (const review::Doubt &d : lesson.doubts) {
+            QVariantList readings;
+            for (const review::Reading &r : d.readings)
+                readings << QVariantMap{{"text", r.text}, {"latex", r.latex}};
+            const bool corrected = d.pending && d.how == "corretta";
+            const review::Change change = corrected ? review::change(m_project, d.lesson, d.id) : review::Change{};
+            rows << QVariantMap{{"type", "doubt"}, {"lesson", d.lesson}, {"id", d.id}, {"what", d.what}, {"latex", d.latex},
+                                {"readings", readings}, {"open", d.open}, {"chosen", d.chosen}, {"how", d.how}, {"line", d.line},
+                                {"pending", d.pending}, {"why", d.why}, {"before", change.before}, {"after", change.after},
+                                {"page", d.page}, {"source", d.source}, {"piece", course::pieceAt(lesson.pieces, d.line)},
+                                {"sourcePath", d.source.endsWith(".pdf", Qt::CaseInsensitive) ? sourcePath(d.source) : QString()}};
         }
+        for (const review::Declared &d : lesson.declared)
+            rows << QVariantMap{{"type", "declared"}, {"lesson", d.lesson}, {"kind", d.kind}, {"text", d.text}, {"hash", d.hash},
+                                {"state", d.state}, {"line", d.line}, {"piece", course::pieceAt(lesson.pieces, d.line)}};
+        // in Rivedi correzioni anche gli errori e le righe fuori misura dell'ultima compilazione: portano a «Sistema»
+        if (section != "dubbi" && !lesson.done)
+            for (const QVariant &v : m_issues) {
+                const QVariantMap issue = v.toMap();
+                if (issue.value("file").toString() != lesson.lesson.file)
+                    continue;
+                ++open;
+                rows << QVariantMap{{"type", "issue"}, {"lesson", lesson.lesson.file}, {"kind", issue.value("kind")}, {"text", issue.value("text")},
+                                    {"detail", issue.value("detail")}, {"line", issue.value("line")},
+                                    {"piece", course::pieceAt(lesson.pieces, issue.value("line").toInt())}};
+            }
         if (rows.isEmpty())
             continue;
-        out << QVariantMap{{"type", "lesson"}, {"lesson", lesson.file}, {"open", open}, {"done", done}, {"title", lesson.title}};
+        out << QVariantMap{{"type", "lesson"}, {"lesson", lesson.lesson.file}, {"open", open}, {"done", lesson.done}, {"title", lesson.lesson.title}};
         out += rows;
     }
     return out;
@@ -251,59 +227,33 @@ QVariantList Workspace::figureItems(const QString &only) const
     QVariantList out;
     if (!hasProject())
         return out;
-    const QList<figures::Figure> all = figures::all(m_project);
     QSet<QString> drawing;                             // in coda o a metà in «Ridisegno le figure»
     if (drawingFigures()) {
         QMutexLocker lock(&m_figureLock);
         drawing = m_figuresDrawing;
     }
-    QHash<QString, figures::Figure> byId;
-    for (const figures::Figure &f : all)
-        byId.insert(f.id, f);
-    static const QRegularExpression sign(R"(% img ([\w-]+))");
-    for (const Lesson &lesson : m_project.lessons()) {
-        if (!only.isEmpty() && lesson.file != only)        // una lezione sola: dopo una decisione
-            continue;
-        const QString text = files::read(m_project.path(lesson.file));
-        QVariantList rows;
-        int n = 0;
-        const QList<course::Piece> inside = course::pieces(text);   // la lezione dell'argomento in cui sta ogni figura
-        // i segni della lezione, letti una volta e nel loro ordine (non ogni figura del registro cercata in ogni lezione)
-        for (auto it = sign.globalMatch(text); it.hasNext();) {
-            const auto match = it.next();
-            const auto found = byId.constFind(match.captured(1));
-            if (found == byId.constEnd())
-                continue;
-            const figures::Figure &f = *found;
-            const qsizetype at = match.capturedStart();
-            // di che cosa si tratta: la didascalia, o ciò che ne ha detto la conversione
-            const QString caption = figures::caption(m_project, m_style, f.id, lesson.file);
-            const QString origin = figures::origin(m_project, f);
-            QVariantList box, erase;
-            for (const double v : f.box)
-                box << v;
-            for (const QList<double> &z : f.erase)
-                erase << QVariant(QVariantList{z[0], z[1], z[2], z[3]});
-            rows << QVariantMap{{"type", "figure"}, {"id", f.id}, {"lesson", lesson.file}, {"name", QStringLiteral("Figura %1").arg(++n)},
-                                {"description", caption.isEmpty() ? f.description : caption}, {"state", f.state}, {"note", f.note},
-                                {"source", f.source}, {"page", f.page}, {"decision", f.decision}, {"origin", origin},
-                                {"line", int(text.left(at).count('\n')) + 1}, {"render", figures::rendered(m_project, f.id, lesson.file)},
-                                {"piece", [&] {
-                                     const int line = int(text.left(at).count('\n'));
-                                     for (const course::Piece &p : inside)
-                                         if (inside.size() > 1 && line >= p.first && line <= p.last)
-                                             return course::nameOf(p);
-                                     return QString();
-                                 }()},
-                                {"original", figures::originalPath(m_project, f)}, {"pageImage", origin == "fonte" ? pageImageOf(m_project, f, false) : QString()},
-                                {"hasDrawing", f.state == "disegnata" || !figures::drawing(m_project, f.id).isEmpty()},
-                                {"box", box}, {"erase", erase}, {"drawing", drawing.contains(f.id)}};
+    QString current;
+    for (const figures::Placed &at : figures::placed(m_project, only)) {
+        const figures::Figure &f = at.figure;
+        if (at.lesson != current) {                    // una riga per la lezione, prima delle sue figure
+            current = at.lesson;
+            out << QVariantMap{{"type", "lesson"}, {"lesson", at.lesson}, {"title", Project::lessonOf(at.lesson, read(at.lesson)).title}};
         }
-        if (rows.isEmpty())
-            continue;
-        out << QVariantMap{{"type", "lesson"}, {"lesson", lesson.file},
-                           {"title", lesson.title}};
-        out += rows;
+        // di che cosa si tratta: la didascalia, o ciò che ne ha detto la conversione
+        const QString caption = figures::caption(m_project, m_style, f.id, at.lesson);
+        const QString origin = figures::origin(m_project, f);
+        QVariantList box, erase;
+        for (const double v : f.box)
+            box << v;
+        for (const QList<double> &z : f.erase)
+            erase << QVariant(QVariantList{z[0], z[1], z[2], z[3]});
+        out << QVariantMap{{"type", "figure"}, {"id", f.id}, {"lesson", at.lesson}, {"name", QStringLiteral("Figura %1").arg(at.number)},
+                           {"description", caption.isEmpty() ? f.description : caption}, {"state", f.state}, {"note", f.note},
+                           {"source", f.source}, {"page", f.page}, {"decision", f.decision}, {"origin", origin},
+                           {"line", at.line}, {"render", figures::rendered(m_project, f.id, at.lesson)}, {"piece", at.piece},
+                           {"original", figures::originalPath(m_project, f)}, {"pageImage", origin == "fonte" ? pageImageOf(m_project, f, false) : QString()},
+                           {"hasDrawing", f.state == "disegnata" || !figures::drawing(m_project, f.id).isEmpty()},
+                           {"box", box}, {"erase", erase}, {"drawing", drawing.contains(f.id)}};
     }
     return out;
 }

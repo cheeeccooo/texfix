@@ -23,6 +23,8 @@ QList<Piece> pieces(const QString &text);
 // La data di una lezione come dato, «05/10/2026»: letta (non valida se non è una data) e scritta. L'unico posto.
 QDate dateOf(const QString &text);
 QString dateText(const QDate &date);
+// Il nome del pezzo in cui cade una riga (da 1) di un argomento, per chi guarda; vuoto se l'argomento ha una lezione sola.
+QString pieceAt(const QList<Piece> &pieces, int line);
 // Il nome di un pezzo per chi guarda: «Lezione 3 · 5 ottobre 2026», o «Senza data».
 QString nameOf(const Piece &piece);
 

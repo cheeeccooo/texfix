@@ -114,6 +114,16 @@ QList<Piece> pieces(const QString &text)
 QDate dateOf(const QString &text) { return QDate::fromString(text.trimmed(), "dd/MM/yyyy"); }
 QString dateText(const QDate &date) { return date.toString("dd/MM/yyyy"); }
 
+QString pieceAt(const QList<Piece> &pieces, int line)
+{
+    if (pieces.size() < 2)
+        return {};
+    for (const Piece &p : pieces)
+        if (line - 1 >= p.first && line - 1 <= p.last)
+            return nameOf(p);
+    return {};
+}
+
 QString nameOf(const Piece &piece)
 {
     const QDate date = dateOf(piece.date);
