@@ -40,9 +40,9 @@ TxSheet {
     // lo stile che va con un profilo di Texfix
     function pickProfile(name) {
         profile = name
-        const paired = { "Neutro": "default", "Scientifico": "science_default", "Umanistico": "prose_default" }
-        if (paired[name] !== undefined)
-            style = paired[name]
+        const paired = Workspace.styleForProfile(name)
+        if (paired !== "")
+            style = paired
     }
     function label(value) { return value === "@agente" ? "con l'agente" : value.startsWith("@file:") ? value.split("/").pop() : value }
 

@@ -24,6 +24,8 @@ public:
     static void setPace(const QString &pace);
     static QString pace();
     static int parallelCalls();
+    // la velocità a parole, dai suoi numeri: «2 chiamate e un agente alla volta», «6 chiamate e due agenti insieme»
+    static QString paceWords(const QString &pace);
     static int parallelAgents();
 
     struct Call {                                      // una chiamata fatta: che cosa è costata

@@ -43,9 +43,9 @@ ColumnLayout {
         }
     }
     Hint {
-        text: Workspace.pace === "piano" ? "Piano: 2 chiamate e un agente alla volta. Il lavoro dura di più e consuma la finestra più lentamente; il totale è lo stesso."
-              : Workspace.pace === "normale" ? "Normale: 4 chiamate e un agente alla volta."
-              : "Veloce: 6 chiamate e due agenti insieme. Il lavoro finisce prima, ma consuma la finestra più in fretta."
+        text: (Workspace.pace === "piano" ? "Piano: " : Workspace.pace === "normale" ? "Normale: " : "Veloce: ") + Workspace.paceWords(Workspace.pace) + "."
+              + (Workspace.pace === "piano" ? " Il lavoro dura di più e consuma la finestra più lentamente; il totale è lo stesso."
+                 : Workspace.pace === "veloce" ? " Il lavoro finisce prima, ma consuma la finestra più in fretta." : "")
     }
 
     RowLayout {

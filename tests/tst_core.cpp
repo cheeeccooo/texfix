@@ -3663,6 +3663,47 @@ private slots:
         QCOMPARE(files::read(p.path("src/src1.tex")), "\\section{Limiti}\n\\lezione{1}{01/10/2026}\n\nIl limite.\n");   // niente scritto
     }
 
+    // Alla fine di «Avvia», se il progetto vuole l'impaginazione da sola, gli argomenti che il lavoro ha cambiato si impaginano
+    // (prima restavano da impaginare quelli scritti dall'agente); quelli che non ha toccato no.
+    void runPaginatesTouched()
+    {
+        if (!hasLatexmk())
+            QSKIP("serve latexmk");
+        QTemporaryDir dir;
+        const QString root = dir.filePath("prova");
+        QCOMPARE(Project::create(root), QString());
+        const Project p(root);
+        QString main = files::read(p.path("main.tex"));
+        files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/src1.tex}\n\\clearpage\n\\input{src/src2.tex}\n\\clearpage\n\\end{document}"));
+        files::write(p.path("src/src1.tex"), "\\section{Limiti}\n\\lezione{1}{01/10/2026}\n\nIl limite.\n");
+        files::write(p.path("src/src2.tex"), "\\section{Serie}\n\\lezione{2}{02/10/2026}\n\nLa serie.\n");
+        files::write(p.path("fonti/coda/B.md"), "Un esempio di limite.\n");
+        const QJsonObject plan{{"titolo", "Aggiungi materiale"}, {"stato", "piano"}, {"tipo", "materiale"}, {"formato", "concetti"},
+                               {"file", QJsonArray{"fonti/coda/B.md"}},
+                               {"fonti", QJsonArray{QJsonObject{{"key", "B"}, {"name", "B"}, {"source", "fonti/coda/B.md"}, {"file", "B"}, {"pagine", false}}}},
+                               {"corso", QJsonArray{QJsonObject{{"key", "L1"}, {"name", "Argomento 1 · Limiti"}, {"source", "src/src1.tex"}},
+                                                    QJsonObject{{"key", "L2"}, {"name", "Argomento 2 · Serie"}, {"source", "src/src2.tex"}}}},
+                               {"concetti", QJsonObject{{"B.1", QJsonObject{{"title", "Esempio"}, {"from", 1}, {"to", 1}}}}},
+                               {"destinazioni", QJsonArray{QJsonObject{{"into", "L1"}, {"concepts", QJsonArray{"B.1"}}, {"fare", true}, {"nota", ""}}}}};
+        QVERIFY(plans::save(p, "20261130-100000", plan));
+        auto line = [](const QJsonObject &o) { return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact)) + '\n'; };
+        files::write(dir.filePath("agente.json"), line({{"type", "system"}, {"subtype", "init"}, {"session_id", "s1"}})
+            + line({{"type", "result"}, {"result", "Aggiunto l'esempio in fondo."}, {"total_cost_usd", 0.1}, {"session_id", "s1"}}));
+        // l'agente finto scrive nella lezione 1 e risponde
+        files::write(dir.filePath("claude"), QString("#!/bin/sh\ncat > /dev/null\nprintf '\\n%% @L · B · Esempio.tex\\nUn esempio di limite.\\n' >> '%1/src/src1.tex'\n"
+                                                     "cat '%2/agente.json'\n").arg(root, dir.path()));
+        QFile(dir.filePath("claude")).setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        qputenv("TEXFIX_CLAUDE", dir.filePath("claude").toUtf8());
+        JobControl control;
+        const run::Result r = run::execute(p, Settings::load(p), Style::classic(), "20261130-100000", &control);
+        qunsetenv("TEXFIX_CLAUDE");
+        QVERIFY2(!r.stopped && r.failure.isEmpty(), qPrintable(r.failure));
+        QVERIFY(files::read(p.path("src/src1.tex")).contains("Un esempio di limite."));
+        QVERIFY(layout::known(p, "src/src1.tex"));                                   // impaginata alla fine
+        QVERIFY(!layout::needed(p, "src/src1.tex"));
+        QVERIFY(!layout::known(p, "src/src2.tex"));                                  // non toccata: resta com'era
+    }
+
     // «Ferma» a metà di un compito dell'agente è una pausa: il compito tiene la sua conversazione e la lezione com'è;
     // «Riprendi» la continua (prima la lezione tornava com'era e il compito si rifaceva da capo).
     void runPauseKeepsConversation()

@@ -163,6 +163,8 @@ public:
                                    const QString &style = {});   // style: uno della libreria (gli altri, «@…», li fa chi chiama)
     Q_INVOKABLE QStringList profiles() const;                              // i predefiniti, poi la libreria
     Q_INVOKABLE QStringList builtinProfiles() const;
+    Q_INVOKABLE QString styleForProfile(const QString &name) const;   // lo stile proposto con un profilo di Texfix
+    Q_INVOKABLE QString paceWords(const QString &pace) const;          // «2 chiamate e un agente alla volta»
     Q_INVOKABLE QStringList libraryProfiles() const;
     // La copia del profilo del progetto va nella libreria con quel nome (unico; replace per sostituirne uno dell'utente).
     Q_INVOKABLE QString saveProfile(const QString &name, bool replace = false);

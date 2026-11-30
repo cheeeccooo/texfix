@@ -13,6 +13,7 @@
 namespace tx::profiles {
 
 QStringList builtin();                     // i nomi dei predefiniti, in ordine
+QString styleOf(const QString &name);      // lo stile che va con un predefinito (Neutro → default); vuoto per gli altri
 QStringList library();                     // i nomi di quelli dell'utente
 bool exists(const QString &name);          // fra i predefiniti o nella libreria
 rules::Profile load(const QString &name, bool *ok = nullptr);

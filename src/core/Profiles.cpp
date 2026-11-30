@@ -12,6 +12,7 @@ namespace tx::profiles {
 namespace {
 QString home() { return files::dataDir() + "/profili"; }
 const char *const BUILTIN[] = {"neutro", "scientifico", "umanistico"};
+const char *const BUILTIN_STYLE[] = {"default", "science_default", "prose_default"};   // lo stile che va con ognuno
 constexpr const char *SUFFIX = ".profilo.md";
 
 // Il nome di un file della libreria: il nome del profilo senza ciò che un nome di file non può avere.
@@ -50,6 +51,15 @@ QStringList builtin()
     for (const char *id : BUILTIN)
         out << rules::Profile::parse(files::read(QStringLiteral(":/profili/%1%2").arg(QLatin1String(id), QLatin1String(SUFFIX)))).name;
     return out;
+}
+
+QString styleOf(const QString &name)
+{
+    for (size_t i = 0; i < std::size(BUILTIN); ++i)
+        if (rules::Profile::parse(files::read(QStringLiteral(":/profili/%1%2").arg(QLatin1String(BUILTIN[i]), QLatin1String(SUFFIX)))).name
+                .compare(name, Qt::CaseInsensitive) == 0)
+            return QString::fromLatin1(BUILTIN_STYLE[i]);
+    return {};
 }
 
 QStringList library()

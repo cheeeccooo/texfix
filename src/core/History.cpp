@@ -262,6 +262,16 @@ bool History::saveCopy(const QString &root, const QString &dir)
     return out.open(QIODevice::WriteOnly | QIODevice::Truncate) && out.write(QJsonDocument(files).toJson()) > 0;
 }
 
+QStringList History::changedSince(const QString &root, const QString &dir)
+{
+    const QJsonObject saved = files::readObject(dir + "/stato.json");
+    QStringList out;
+    for (const QString &file : trackedFiles(root))
+        if (saved.value(file).toString() != hashFile(root + '/' + file))
+            out << file;
+    return out;
+}
+
 QStringList History::restoreCopy(const QString &root, const QString &dir, const QStringList &only)
 {
     QFile in(dir + "/stato.json");

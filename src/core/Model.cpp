@@ -106,13 +106,28 @@ bool Model::checkUsage()
     return false;
 }
 
+namespace {
+// i numeri di una velocità: chiamate insieme, agenti insieme
+std::pair<int, int> limitsOf(const QString &pace)
+{
+    return pace == "piano" ? std::pair{2, 1} : pace == "normale" ? std::pair{4, 1} : std::pair{int(Model::PARALLEL), 2};
+}
+}
+
+QString Model::paceWords(const QString &pace)
+{
+    const auto [calls, agents] = limitsOf(pace);
+    return agents == 1 ? QStringLiteral("%1 chiamate e un agente alla volta").arg(calls)
+                       : QStringLiteral("%1 chiamate e %2 agenti insieme").arg(calls).arg(agents == 2 ? QStringLiteral("due") : QString::number(agents));
+}
+
 void Model::setPace(const QString &pace)
 {
     const QString chosen = pace == "piano" || pace == "normale" ? pace : QStringLiteral("veloce");
     QMutexLocker lock(&g_slotsMutex);
     g_pace = chosen;
-    g_calls.store(chosen == "piano" ? 2 : chosen == "normale" ? 4 : PARALLEL);
-    g_agents.store(chosen == "veloce" ? 2 : 1);
+    g_calls.store(limitsOf(chosen).first);
+    g_agents.store(limitsOf(chosen).second);
     g_slotsFree.wakeAll();                             // più posti: chi aspetta parte subito
 }
 

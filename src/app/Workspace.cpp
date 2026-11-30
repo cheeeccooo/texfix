@@ -220,6 +220,8 @@ QString Workspace::newProject(const QString &path, const QString &profile, const
 
 QStringList Workspace::profiles() const { return profiles::builtin() + profiles::library(); }
 QStringList Workspace::builtinProfiles() const { return profiles::builtin(); }
+QString Workspace::styleForProfile(const QString &name) const { return profiles::styleOf(name); }
+QString Workspace::paceWords(const QString &pace) const { return Model::paceWords(pace); }
 QStringList Workspace::libraryProfiles() const { return profiles::library(); }
 
 QString Workspace::useProfile(const QString &name)
@@ -2838,10 +2840,8 @@ void Workspace::setPace(const QString &pace)
     Model::setPace(pace);
     settings().setValue("lavori/velocita", Model::pace());
     emit usageChanged();
-    say(QStringLiteral("Velocità dei lavori: %1%2.").arg(pace == "piano" ? QStringLiteral("piano, 2 chiamate e un agente alla volta")
-                                                       : pace == "normale" ? QStringLiteral("normale, 4 chiamate e un agente alla volta")
-                                                       : QStringLiteral("veloce, 6 chiamate e due agenti insieme"),
-                                                       jobRunning() ? QStringLiteral(" (vale per ciò che parte da adesso)") : QString()));
+    say(QStringLiteral("Velocità dei lavori: %1, %2%3.").arg(Model::pace(), Model::paceWords(Model::pace()),
+                                                           jobRunning() ? QStringLiteral(" (vale per ciò che parte da adesso)") : QString()));
 }
 
 void Workspace::setCapOn(bool on)

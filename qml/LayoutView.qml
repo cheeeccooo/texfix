@@ -235,24 +235,6 @@ Rectangle {
             }
         }
     }
-    // un tasto con il suo colore
-    component Choice: Rectangle {
-        id: choice
-        property string text
-        property color tone: Theme.surface
-        property bool chosen: false
-        signal clicked()
-        Layout.fillWidth: true
-        implicitHeight: Theme.rowHeight + 8
-        radius: Theme.radius
-        opacity: enabled ? 1 : 0.35
-        color: Qt.rgba(tone.r, tone.g, tone.b, choiceArea.pressed ? 0.45 : choiceArea.containsMouse ? 0.34 : chosen ? 0.4 : 0.22)
-        border.width: chosen ? 2 : 1
-        border.color: tone
-        TxLabel { anchors.centerIn: parent; width: parent.width - 2 * Theme.gap; horizontalAlignment: Text.AlignHCenter; text: (choice.chosen ? "✓ " : "") + choice.text }
-        MouseArea { id: choiceArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: choice.clicked() }
-    }
-
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
@@ -590,33 +572,33 @@ Rectangle {
                     Layout.fillWidth: true
                     spacing: Theme.gap
                     enabled: root.card !== null && root.card.locked !== true && !root.held
-                    Choice {
+                    TxChoice {
                         visible: root.card !== null && root.card.state !== "a_mano" && root.card.state !== "agente"
                         text: root.card && root.card.state === "proposta" ? "Accetta: a pagina nuova  (A)" : "Accetta  (A)"
                         tone: Theme.good
                         chosen: root.card !== null && root.card.state === "accettata"
                         onClicked: root.act("accettata")
                     }
-                    Choice {
+                    TxChoice {
                         visible: root.card !== null && (root.card.state === "a_mano" || root.card.state === "agente")
                         text: "Risolta"
                         tone: Theme.good
                         onClicked: root.act("risolta")
                     }
-                    Choice {
+                    TxChoice {
                         visible: root.card !== null && root.isOpen(root.card)
                         text: "Manda all'agente  (S)"
                         tone: Theme.accent
                         chosen: root.card !== null && root.card.state === "agente"
                         onClicked: root.act("agente")
                     }
-                    Choice {
+                    TxChoice {
                         text: "Risolvo a mano, nell'editor  (M)"
                         tone: Theme.warn
                         chosen: root.card !== null && root.card.state === "a_mano"
                         onClicked: root.manual()
                     }
-                    Choice {
+                    TxChoice {
                         visible: root.card !== null && root.hasMove(root.card)      // se il programma non ha fatto niente non c'è niente da lasciare
                         text: "Lascia com'era  (L)"
                         tone: Theme.idle

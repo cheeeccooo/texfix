@@ -2,6 +2,7 @@
 
 #include "core/Files.h"
 #include "core/History.h"
+#include "core/Layout.h"
 #include "core/Course.h"
 #include "core/Model.h"
 #include "core/NewLesson.h"
@@ -448,6 +449,26 @@ Result execute(const Project &project, const Settings &settings, const Style &st
                 s["fatto"] = done;
                 s.remove("ordine");
             });
+        // l'impaginazione, se il progetto la vuole da sola: gli argomenti che il lavoro ha cambiato e che non sono più
+        // impaginati (scritti dall'agente, o con una lezione arrivata dopo quella della conversione), uno alla volta
+        if (settings.layout == "da_sola") {
+            const QStringList touched = History::changedSince(project.root(), copy);
+            for (const Lesson &lesson : project.lessons()) {
+                if (!touched.contains(lesson.file) || settings.isDone(lesson.file) || !layout::needed(project, lesson.file))
+                    continue;
+                if (control && (control->stopped() || control->pausedUntil().isValid()))
+                    break;
+                Site here(lesson.file);
+                Step paging(control, QStringLiteral("Impagino «%1»").arg(lesson.title), true);
+                try {
+                    const layout::Result paged = layout::lesson(project, style, lesson.file, control);
+                    paging.done(QStringLiteral("%1 mosse, %2 da rivedere").arg(paged.done).arg(paged.proposed));
+                } catch (const std::exception &e) {
+                    rethrowStops();
+                    paging.done(QString::fromUtf8(e.what()), false);
+                }
+            }
+        }
     }
 
     // l'esito

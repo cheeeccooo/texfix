@@ -51,6 +51,8 @@ public:
     // c'erano; restituisce i file scritti o tolti.
     static bool saveCopy(const QString &root, const QString &dir);
     static QStringList restoreCopy(const QString &root, const QString &dir, const QStringList &only = {});
+    // I file seguiti che non sono più come nella copia (cambiati o nuovi): ciò che un lavoro ha toccato.
+    static QStringList changedSince(const QString &root, const QString &dir);
 
 private:
     using State = QHash<QString, QString>;             // file → impronta del contenuto
