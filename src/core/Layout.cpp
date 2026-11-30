@@ -769,6 +769,21 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
     QStringList tried = left;
     for (const Move &m : std::as_const(kept))          // una mossa per blocco: chi ne ha già una (fatta e da rivedere, o
         tried << m.block;                              // decisa) non si riprova, o la sua riga finirebbe scritta due volte
+    {   // ciò che sta sopra l'ultima mossa decisa l'utente l'ha già visto e approvato: una mossa nuova lì verrebbe prima di
+        // una decisa (per esempio un paragrafo scritto nella modifica a mano sopra il blocco, che prende un marcatore suo)
+        QSet<QString> decided;
+        for (const Move &m : std::as_const(kept))
+            if (m.state != "fatta")
+                decided.insert(m.block);
+        const QList<blocks::Block> parsed = blocks::parse(files::read(path), style.units());
+        int last = -1;
+        for (int i = 0; i < parsed.size(); ++i)
+            if (decided.contains(parsed[i].id))
+                last = i;
+        for (int i = 0; i < last; ++i)
+            if (!parsed[i].id.isEmpty())
+                tried << parsed[i].id;
+    }
     QStringList settled;
     // Ogni mossa sposta ciò che segue: dopo i titoli e i vuoti si riguarda da capo se qualcosa è finito a cavallo, finché
     // un giro non cambia più niente.

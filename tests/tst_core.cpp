@@ -1207,6 +1207,37 @@ private slots:
             QVERIFY(!layout::needed(p, "src/src1.tex"));
         }
 
+        {   // una mossa decisa resta la prima: un riquadro scritto sopra di lei (nella modifica a mano) e finito a cavallo non
+            // prende una mossa sua, che verrebbe prima della decisa
+            layout::reset(p, "src/src1.tex");
+            write(near);
+            QCOMPARE(layout::lesson(p, style, "src/src1.tex").found, 1);
+            QCOMPARE(layout::decide(p, "src/src1.tex", "L1.2", "accettata"), QString());
+            const QString accepted = files::read(p.path("src/src1.tex"));
+            QString added;
+            for (int k = near; k >= 1 && added.isEmpty(); --k) {
+                QString box = "\\begin{remark}\n";
+                for (int i = 0; i < 6; ++i)
+                    box += QStringLiteral("    Riga %1 dell'osservazione.\n\n").arg(i + 1);
+                box += "\\end{remark}\n";
+                const QString text = QString(accepted).replace(QStringLiteral("Riga %1 di testo.\n").arg(k), QStringLiteral("Riga %1 di testo.\n").arg(k) + box);
+                files::write(p.path("src/src1.tex"), text);
+                for (const layout::Placed &placed : layout::measure(p, style, "src/src1.tex"))
+                    if (placed.kind == "remark" && placed.split())
+                        added = text;
+            }
+            if (added.isEmpty())
+                QSKIP("nessuna osservazione a cavallo trovata");
+            layout::dropAfter(p, "src/src1.tex", "L1.2", true);                         // come dopo «Applica alla lezione»
+            r = layout::lesson(p, style, "src/src1.tex");
+            QCOMPARE(r.failure, QString());
+            QCOMPARE(r.found, 0);
+            moves = layout::moves(p, "src/src1.tex");
+            QCOMPARE(moves.size(), 1);
+            QCOMPARE(moves[0].state, "accettata");
+            QCOMPARE(layout::toReview(p, "src/src1.tex"), 0);
+        }
+
         // molto vuoto: la mossa non si applica da sola, resta proposta
         write(near - 12);
         if (theorem().split()) {

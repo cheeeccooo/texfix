@@ -327,6 +327,8 @@ Trovato nel giro di controllo del 30/11/2026 (il censimento voce per voce, i doc
   della mossa, il paragrafo diventa un blocco nuovo con una sua mossa da rivedere, che viene prima di quella appena
   risolta; la risolta diventa «aspetta le mosse prima» e perde la × per tornare indietro. Una mossa decisa non dovrebbe
   finire dopo una nata dopo di lei: o il blocco nuovo resta parte di quello della mossa, o la sua mossa si fa dopo.
+  **Fatto:** ciò che sta sopra l'ultima mossa decisa l'utente l'ha visto e approvato, e non prende mosse nuove
+  (`layout::lesson`); la prova è in `layoutLesson`.
 
 **I quasi-doppioni** (decisione dell'utente del 30/11/2026: anche ciò che sembra diverso «per poco» si accorpa, con una
 funzione sola che prende ciò che cambia come parametro; una differenza che non ha un perché è una svista). Quelli trovati:
