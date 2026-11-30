@@ -268,11 +268,16 @@ con altre fonti (ricordando la vecchia, F4) e porta alla nuova le lezioni del re
 censimento). Prova `sortVersionFamily`: la mappa sa che cosa viene dalla vecchia anche attraverso un pezzo fuso e una
 lezione dell'agente senza fonti nei marcatori, e le famiglie dopo sono quelle di uno smistamento fatto con la nuova.
 
-## Passo 7 — Ottimizzazione e rifinitura · da fare
+## Passo 7 — Ottimizzazione e rifinitura · fatto
 
 - Le voci (A), (S) e (F) rimaste del censimento.
 - I tempi (`./build.sh misure`) contro `tests/misure.txt`.
 - Una rilettura di SPEC.md e CLAUDE.md contro il codice, perché dicano com'è.
+
+Fatto (30/11/2026): le voci, una per una, nel censimento («Passo 7: com'è andato»); le misure non sono peggiorate e
+c'è quella dell'albero intero; CLAUDE.md dice ciò che è in comune e dove; SPEC.md non nomina più ciò che non c'è (la
+sezione 2 resta il formato della vecchia app, come dichiara). Trovato e corretto: «Avvia» impagina alla fine gli argomenti
+che ha cambiato. Prove: 87.
 
 ## Passo 8 — latexgne new 2 · da fare
 

@@ -185,3 +185,46 @@ non ancora provate a mano (al passo 3 bis si fanno con un progetto di prova che 
 
 V1-V10, D1-D9 (ciò che si toglie; ciò che rinasce come data va al passo 3), M1-M8, S2 con A4, A5 e A20, F1, F6, F11, F14
 F17, R1 e R3. Il resto va ai passi indicati. Ogni gruppo è un commit a sé.
+
+## Passo 7: com'è andato (30/11/2026)
+
+| Voce | Esito |
+|---|---|
+| A1 | Fatto: i marcatori si leggono solo in Blocks (`markerOf`, `sourceName`, `sourcesNamed`). Restano due `contains("% @")` in Fix, che non leggono un marcatore: impediscono di sostituire un testo che ne contiene. |
+| A2 | Fatto: `Project::inputIn`, `inputAt`, `dropInput`. |
+| A3 | Tenuto: le quattro espressioni fanno quattro cose (il titolo, il conteggio dei numerati, le lezioni dei `.tex` d'autore, l'inizio del file). |
+| A8 | Fatto: `files::dataDir` per tutto; le prove cambiano `TEXFIX_DATI` (`DataDir`). |
+| A9 | Fatto per le tre che cercano la graffa che chiude (`closingBrace`); `drawingSpan` e `definitionOf` contano quanto resta aperto, un'altra cosa. |
+| A10 | Fatto: `snippets::unicodeMath`; `pretty` in JavaScript resta per i titoli. |
+| A11 | Fatto in parte, di proposito: in comune programma, messaggio e attesa (`Model::program`, `userLine`, `await`). Le tre strade restano: una risposta intera, un flusso con gli strumenti, una chat asincrona. |
+| A12 | Fatto: `agent::permission`, provata. |
+| A13 | Fatto: `files::readObject`, `writeObject` (86 posti). |
+| A14 | Fatto: `usage::resetIn`. |
+| A15 | Fatto: `Pages::onPaper`. |
+| A16 | Fatto: `Style::units()`. |
+| A17 | Fatto: `dropAux` e `Compiler::said` in comune. |
+| A18 | Fatto: `keep` e `putBack`; `files::sha1File`. |
+| A19 | Fatto: `snippets::displayEnvironments`. |
+| A21 | Fatto: un `git init` (`git::init`); le due regole restano, ognuna con il suo perché (un repository suo solo fuori da uno di sopra; il version control solo con il proprio). |
+| A22 | Fatto dove la forma è quella: `eachOne` e `jobDone` per errori e righe, impaginazione, dubbi decisi dal modello. |
+| A23 | Fatto: `live`; una chiamata che aspettava la connessione diventa interrotta come le altre. |
+| A24 | Era già fatto: `styleswitch::current` nei due posti. |
+| A25 | Fatto: `Pages::images`, `documents`, con heif. |
+| A26 | Fatto: `clearRunView`; `convertFinished` non c'era più. |
+| A27 | Fatto: `profiles::styleOf`, `Model::paceWords`, TxChoice in LayoutView. |
+| A28 | Fatto: i namespace uniti, gli include di NewLesson in ordine. |
+| S1 | Fatto: nel motore le modifiche ai piani, le proposte dell'agente, il riassunto di una lezione per l'albero, tutte provate (`planEdits`, `agentProposals`, `lessonSummary`); Workspace in tre file (2 070, 1 067, 610 righe) con la stessa interfaccia per QML: una classe a sé per la finestra del lavoro avrebbe cambiato tutte le viste. Le revisioni (`reviewItems`, `figureItems`) e la coda delle figure restano nel programma. |
+| S3 | Fatto il punto principale: le sette prove passano da `attempt`, e le prove dell'impaginazione sono identiche. Il resto (il Where costruito più volte, `measure` che rifà `geometryOf`) resta. |
+| S5 | Fatto: `setTask`. |
+| S9 | Fatto: Job.cpp. |
+| S10 | Fatto: le fasi e il loro nome per chi guarda in Model, con quelle che arrivavano in inglese. |
+| S11 | Fatto: `rethrowStops()`. |
+| S13 | Tenuto: lo stile scelto si importa con la sua procedura; passarlo a `Project::create` farebbe dipendere il progetto dalla libreria degli stili. |
+| S14 | Era già fatto al passo 3 bis (R11). |
+| F5 | Misurato: 44 ms per l'albero di 30 lezioni, che dopo il passo 3 bis si rifà solo a vista ferma; tenuto, con la misura in `tests/misure.txt`. |
+| F10 | Era già fatto al passo 3 bis (`held`). |
+| F13 | Fatto: una lista degli ambienti delle figure, con `center`. |
+
+Trovato strada facendo: «Avvia» non impaginava gli argomenti scritti dall'agente (ora sì, alla fine, se il progetto vuole
+l'impaginazione da sola: `runPaginatesTouched`).
+

@@ -1,12 +1,13 @@
-1.50	lezioni del documento (numero, data, titolo)
+1.48	lezioni del documento (numero, data, titolo)
 0.18	blocchi di una lezione
-17.48	dubbi e aggiunte di tutte le lezioni
-8.05	figure da inserire di tutte le lezioni
-22.81	Rivedi figure: didascalia, resa e originale di ogni figura
-4.84	mosse di impaginazione di tutte le lezioni
-2.22	una decisione su un dubbio
-7.37	una decisione, dalla scelta alle righe della sua lezione
-4.95	avvisi di un log di 1200 righe fuori misura
+17.70	dubbi e aggiunte di tutte le lezioni
+8.27	figure da inserire di tutte le lezioni
+23.86	Rivedi figure: didascalia, resa e originale di ogni figura
+4.99	mosse di impaginazione di tutte le lezioni
+2.12	una decisione su un dubbio
+6.40	una decisione, dalla scelta alle righe della sua lezione
+44.48	l'albero intero: riassunto di ogni lezione e mappa delle fonti
+4.73	avvisi di un log di 1200 righe fuori misura
 0.13	paragrafo di una riga
 0.01	prosa di una domanda per la resa
-2.35	un passo della cronologia dopo una modifica
+2.33	un passo della cronologia dopo una modifica

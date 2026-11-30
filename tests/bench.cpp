@@ -12,6 +12,9 @@
 #include "core/Layout.h"
 #include "core/Project.h"
 #include "core/Review.h"
+#include "core/Settings.h"
+#include "core/Sources.h"
+#include "core/Course.h"
 #include "core/Snippets.h"
 #include "core/Style.h"
 #include "core/TexLog.h"
@@ -150,6 +153,19 @@ int main(int argc, char **argv)
             review::reopen(p, "src/src7.tex", "src7-d6", true);
         });
     }
+    // l'albero intero (Workspace::refreshTree, la parte del motore): di ogni lezione i pezzi e il riassunto (dubbi, aggiunte,
+    // figure, mosse, lo stato a parole), e la mappa delle fonti con i testi già letti
+    measure("l'albero intero: riassunto di ogni lezione e mappa delle fonti", [&] {
+        const Settings settings = Settings::load(p);
+        QHash<QString, QString> texts;
+        for (const Lesson &l : p.lessons()) {
+            const QString text = files::read(p.path(l.file));
+            texts.insert(l.file, text);
+            course::pieces(text);
+            review::summarize(p, settings, l.file, text, "good", {});
+        }
+        sources::map(p, texts);
+    });
     measure("avvisi di un log di 1200 righe fuori misura", [&] { texlog::parse(log); });
     measure("paragrafo di una riga", [&] { fix::paragraph(oneLines, 200, 200); });
     measure("prosa di una domanda per la resa", [&] { snippets::prose("Vale ω0 o V_CB al 50%? Con $x_1$ e tanto altro testo dopo."); });
