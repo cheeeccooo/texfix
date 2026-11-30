@@ -57,6 +57,34 @@ QString plural(int n, const char *one, const char *many)
 {
     return QStringLiteral("%1 %2").arg(n).arg(QString::fromUtf8(n == 1 ? one : many));
 }
+
+// Il giro di un lavoro sui suoi elementi, con l'avanzamento: «Ferma» lo interrompe, un errore lo chiude. Il perché, da
+// mettere davanti all'esito («Lavoro fermato. »), o vuoto se è andato fino in fondo.
+QString eachOne(JobControl *control, qsizetype count, const std::function<QString(qsizetype)> &label, const std::function<void(qsizetype)> &each)
+{
+    try {
+        for (qsizetype i = 0; i < count; ++i) {
+            control->progress(double(i) / double(count), label(i));
+            each(i);
+        }
+    } catch (const Stopped &) {
+        return QStringLiteral("Lavoro fermato. ");
+    } catch (const std::exception &e) {
+        return QString::fromUtf8(e.what()) + ' ';
+    }
+    return {};
+}
+}
+
+// La fine comune dei lavori che cambiano le lezioni: un passo della cronologia, l'albero e gli editor riletti, l'esito.
+void Workspace::jobDone(const QString &step, const QString &said)
+{
+    if (!step.isEmpty())
+        checkpoint(step);
+    refreshTree();
+    emit filesChanged();
+    if (!said.isEmpty())
+        say(said);
 }
 QVariantList Workspace::reviewItems(const QString &section, bool summary, const QString &only) const
 {
@@ -578,31 +606,20 @@ void Workspace::fixAll(const QString &only, bool errorsOnly)
     startJob(QStringLiteral("Sistemo errori e righe"), [this, lessons, project = m_project, settings = m_settings, style = m_style](JobControl *control) {
         Model model(settings.quality, project.root(), control);
         int errors = 0, rows = 0, errorsLeft = 0, rowsLeft = 0;
-        QString failure;
-        try {
-            for (int i = 0; i < lessons.size(); ++i) {
-                control->progress(double(i) / lessons.size(), QFileInfo(lessons[i]).fileName());
-                const fix::Result r = fix::lesson(project, settings, style, model, lessons[i], control);
-                errors += r.errorsBefore - r.errorsAfter;
-                rows += r.rowsBefore - r.rowsAfter;
-                errorsLeft += r.errorsAfter;
-                rowsLeft += r.rowsAfter;
-            }
-        } catch (const Stopped &) {
-            failure = QStringLiteral("Lavoro fermato.");
-        } catch (const std::exception &e) {
-            failure = QString::fromUtf8(e.what());
-        }
+        const QString failure = eachOne(control, lessons.size(), [&](qsizetype i) { return QFileInfo(lessons[i]).fileName(); }, [&](qsizetype i) {
+            const fix::Result r = fix::lesson(project, settings, style, model, lessons[i], control);
+            errors += r.errorsBefore - r.errorsAfter;
+            rows += r.rowsBefore - r.rowsAfter;
+            errorsLeft += r.errorsAfter;
+            rowsLeft += r.rowsAfter;
+        });
         const double cost = model.cost();
         return std::function<void()>([=, this] {
-            checkpoint(QStringLiteral("Errori e righe sistemati"));
-            refreshTree();
-            emit filesChanged();
             QString text = QStringLiteral("Sistemati %1 e %2").arg(plural(errors, "errore", "errori"), plural(rows, "riga fuori misura", "righe fuori misura"));
             if (errorsLeft + rowsLeft > 0)
                 text += QStringLiteral("; restano %1 e %2").arg(plural(errorsLeft, "errore", "errori"), plural(rowsLeft, "riga", "righe"));
             text += QStringLiteral(". Costo: %1 $.").arg(QLocale(QLocale::Italian).toString(cost, 'f', 2));
-            say(failure.isEmpty() ? text : failure + ' ' + text);
+            jobDone(QStringLiteral("Errori e righe sistemati"), failure + text);
             m_compiler.compileDocument();
         });
     });
@@ -692,29 +709,18 @@ void Workspace::paginateLessons(const QStringList &lessons, const QString &title
     startJob(title, [this, lessons, project = m_project, style = m_style](JobControl *control) {
         int done = 0, proposed = 0;
         QStringList failed;
-        QString stopped;
-        try {
-            for (int i = 0; i < lessons.size(); ++i) {
-                control->progress(double(i) / lessons.size(), QFileInfo(lessons[i]).fileName());
-                const layout::Result r = layout::lesson(project, style, lessons[i], control);
-                done += r.done;
-                proposed += r.proposed;
-                if (!r.failure.isEmpty())
-                    failed << QFileInfo(lessons[i]).fileName();
-            }
-        } catch (const Stopped &) {
-            stopped = QStringLiteral("Lavoro fermato. ");
-        } catch (const std::exception &e) {
-            stopped = QString::fromUtf8(e.what()) + ' ';
-        }
+        const QString stopped = eachOne(control, lessons.size(), [&](qsizetype i) { return QFileInfo(lessons[i]).fileName(); }, [&](qsizetype i) {
+            const layout::Result r = layout::lesson(project, style, lessons[i], control);
+            done += r.done;
+            proposed += r.proposed;
+            if (!r.failure.isEmpty())
+                failed << QFileInfo(lessons[i]).fileName();
+        });
         return std::function<void()>([=, this] {
-            checkpoint(QStringLiteral("Impaginazione"));
-            refreshTree();
-            emit filesChanged();
             QString text = stopped + QStringLiteral("Impaginazione: %1, %2 da rivedere.").arg(plural(done, "mossa fatta", "mosse fatte")).arg(proposed);
             if (!failed.isEmpty())
                 text += QStringLiteral(" Non impaginate perché hanno errori: %1.").arg(failed.join(", "));
-            say(text);
+            jobDone(QStringLiteral("Impaginazione"), text);
             if (done > 0)
                 m_compiler.compileDocument();
         });
@@ -968,31 +974,22 @@ void Workspace::decideDoubts(const QString &lesson, const QStringList &ids)
         Model model(settings.quality, project.root(), control);
         int done = 0;
         QStringList failed;
-        QString stopped;
-        try {
-            for (int i = 0; i < todo.size(); ++i) {
-                control->progress(double(i) / todo.size(), QStringLiteral("dubbio %1 di %2").arg(i + 1).arg(todo.size()));
-                try {
-                    const QString error = review::decide(project, settings, model, lesson, todo[i]);   // una chiamata per dubbio
-                    error.isEmpty() ? void(++done) : void(failed << error);
-                } catch (const std::exception &e) {
-                    rethrowStops();
-                    failed << QString::fromUtf8(e.what());
-                }
+        const QString stopped = eachOne(control, todo.size(), [&](qsizetype i) { return QStringLiteral("dubbio %1 di %2").arg(i + 1).arg(todo.size()); },
+                                        [&](qsizetype i) {
+            try {
+                const QString error = review::decide(project, settings, model, lesson, todo[i]);   // una chiamata per dubbio
+                error.isEmpty() ? void(++done) : void(failed << error);
+            } catch (const std::exception &e) {
+                rethrowStops();
+                failed << QString::fromUtf8(e.what());
             }
-        } catch (const Stopped &) {
-            stopped = QStringLiteral("Lavoro fermato. ");
-        } catch (const std::exception &e) {
-            stopped = QString::fromUtf8(e.what()) + ' ';
-        }
+        });
         const double cost = model.cost();
         return std::function<void()>([=, this] {
-            checkpoint(QStringLiteral("Dubbi decisi dal modello"));
-            refreshTree();
-            emit filesChanged();
-            say(stopped + QStringLiteral("Il modello ha deciso %1: aspettano la tua conferma. Costo: %2 $.%3")
-                              .arg(plural(done, "dubbio", "dubbi"), QLocale(QLocale::Italian).toString(cost, 'f', 2),
-                                   failed.isEmpty() ? QString() : QStringLiteral(" Non decisi: %1.").arg(failed.size())));
+            jobDone(QStringLiteral("Dubbi decisi dal modello"),
+                    stopped + QStringLiteral("Il modello ha deciso %1: aspettano la tua conferma. Costo: %2 $.%3")
+                                  .arg(plural(done, "dubbio", "dubbi"), QLocale(QLocale::Italian).toString(cost, 'f', 2),
+                                       failed.isEmpty() ? QString() : QStringLiteral(" Non decisi: %1.").arg(failed.size())));
         });
     });
 }
