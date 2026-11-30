@@ -20,12 +20,14 @@
 namespace tx {
 
 namespace {
-const QStringList IMAGES{"png", "jpg", "jpeg", "heic", "heif", "tif", "tiff"};
+const QStringList INCLUDABLE{"png", "jpg", "jpeg"};    // LaTeX le include e il modello le legge così come sono
+const QStringList IMAGES = INCLUDABLE + QStringList{"heic", "heif", "tif", "tiff", "gif", "bmp", "webp"};   // le altre diventano PNG
 const QStringList DOCUMENTS{"docx", "doc", "rtf", "odt"};
 const QStringList TEXTS{"md", "txt", "markdown"};
 }
 
 const QStringList &Pages::images() { return IMAGES; }
+const QStringList &Pages::includable() { return INCLUDABLE; }
 const QStringList &Pages::documents() { return DOCUMENTS; }
 
 namespace {
@@ -143,14 +145,14 @@ Pages Pages::read(const QString &source, const QString &dir, const QString &root
         pages.text = media.isEmpty() ? QString() : tools::documentMarkdown(source, root, media);
         if (!pages.text.trimmed().isEmpty()) {
             // le immagini: quelle che LaTeX e il modello leggono restano; le altre diventano PNG; emf e wmf no
-            static const QStringList kept{"png", "jpg", "jpeg", "pdf"}, convertible{"gif", "bmp", "tif", "tiff", "webp", "heic", "heif"};
+
             static const QRegularExpression image(R"(!\[[^\]]*\]\(([^)\s]+)[^)]*\))");
             QStringList unread;
             for (auto it = image.globalMatch(pages.text); it.hasNext();) {
                 const QString path = it.next().captured(1), kind = QFileInfo(path).suffix().toLower();
-                if (kept.contains(kind)) {
+                if (INCLUDABLE.contains(kind) || kind == "pdf") {
                     pages.figures << path;
-                } else if (convertible.contains(kind)) {
+                } else if (IMAGES.contains(kind)) {
                     const QString png = path.left(path.size() - kind.size()) + "png";
                     if (tools::imageToPng(root + '/' + path, root + '/' + png, 2000)) {
                         pages.text.replace(path, png);

@@ -42,13 +42,8 @@ Rectangle {
     function showShots() { if (deck.groups.length > 0) deck.open(deck.groups[0].row.lesson) }   // per le prove: la prima lezione
 
     readonly property bool doubts: section === "dubbi"
-    function isOpen(row) {
-        if (row.type === "doubt")
-            return row.open === true
-        if (row.type === "declared")
-            return row.state === "aperta"
-        return true                                    // un errore o una riga fuori misura è da sistemare
-    }
+    // da decidere lo dice il motore; un errore o una riga fuori misura (senza «open») è sempre da sistemare
+    function isOpen(row) { return row.open !== false }
     function badgeOf(row) {
         if (row.type === "doubt") {
             if (row.pending)

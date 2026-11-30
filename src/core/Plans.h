@@ -14,6 +14,10 @@
 // diversa dalla «proposta».
 namespace tx::plans {
 
+constexpr const char *FOLDER = "salvataggi/lavori";    // un lavoro con un piano: <FOLDER>/<nome>/piano.json
+constexpr const char *OUTCOMES = "salvataggi/esiti";   // i lavori chiusi, un file ciascuno
+inline bool isOutcome(const QString &rel) { return rel.startsWith(QString::fromLatin1(OUTCOMES) + '/'); }
+
 struct Info {
     QString id, title, state;
 };

@@ -58,7 +58,7 @@ int lastFile(const Project &project)
 QStringList toQueue(const Project &project, const QStringList &paths, const QString &lesson, int *skipped)
 {
     QStringList out;
-    const QString queue = project.path("fonti/coda");
+    const QString queue = project.path(Project::QUEUE);
     QDir().mkpath(queue);
     // le cartelle: tutto ciò che c'è sotto, in ordine, senza i nascosti; un file scelto da solo entra comunque. Il nome
     // in arrivo dice da quale sottocartella viene («cap1 - sotto - n1.txt»): file con lo stesso nome restano distinguibili
@@ -169,9 +169,9 @@ QStringList settle(const Project &project, const Style &style, const QString &le
     QStringList used;                                  // i nomi delle fonti, come stanno fra le usate: per il registro
     for (const QString &source : sources) {
         const QString file = texsource::parseSpec(source).path, from = project.path(file), name = QFileInfo(file).fileName();
-        if (file.startsWith("fonti/usate/"))
+        if (Project::isUsed(file))
             used << name;
-        if (!file.startsWith("fonti/coda/") || !QFileInfo::exists(from))
+        if (!Project::isQueued(file) || !QFileInfo::exists(from))
             continue;
         if (Pages::kindOf(file) == "tex") {            // un .tex con più lezioni resta finché il corso non le ha tutte
             const QList<TexLecture> lectures = texLectures(project, file);         // con la lezione appena aggiunta
@@ -273,7 +273,7 @@ QString readable(const Project &project, const QString &file)
     const QStringList &documents = Pages::documents();
     static const QStringList images = [] {
         QStringList out = Pages::images();
-        out.removeIf([](const QString &e) { return e == "png" || e == "jpg" || e == "jpeg"; });
+        out.removeIf([](const QString &e) { return Pages::includable().contains(e); });
         return out;
     }();
     const QFileInfo source(project.path(file));

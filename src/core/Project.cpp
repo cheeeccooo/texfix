@@ -261,7 +261,7 @@ QList<std::pair<QString, QString>> Project::loose(const QString &dir)
     }
     std::sort(found.begin(), found.end(), [](const QString &a, const QString &b) { return a.compare(b, Qt::CaseInsensitive) < 0; });
     for (const QString &rel : std::as_const(found))
-        out.append({rel, rel.startsWith("docs/") ? QStringLiteral("docs") : rel.startsWith("fonti/coda/") ? QStringLiteral("coda")
+        out.append({rel, rel.startsWith("docs/") ? QStringLiteral("docs") : Project::isQueued(rel) ? QStringLiteral("coda")
                          : QFileInfo(QDir(dir).filePath(rel)).size() == 0 ? QStringLiteral("lascia")   // vuoto: non è materiale
                          : Pages::kindOf(rel) == "altro" ? QStringLiteral("docs") : QStringLiteral("coda")});
     return out;
@@ -278,9 +278,9 @@ QString Project::create(const QString &dir, const QHash<QString, QString> &place
     QStringList left;
     for (const auto &[rel, proposed] : loose(dir)) {
         const QString where = placement.value(rel, QStringLiteral("lascia"));
-        if ((where == "docs" && rel.startsWith("docs/")) || (where == "coda" && rel.startsWith("fonti/coda/")) || where == "lascia")
+        if ((where == "docs" && rel.startsWith("docs/")) || (where == "coda" && Project::isQueued(rel)) || where == "lascia")
             continue;                                  // è già dove va
-        const QString to = where == "coda" ? files::freeName(d.filePath("fonti/coda/" + rel.split('/').join(QStringLiteral(" - "))))   // il nome dice da quale cartella viene
+        const QString to = where == "coda" ? files::freeName(d.filePath(Project::queued(rel.split('/').join(QStringLiteral(" - ")))))   // il nome dice da quale cartella viene
                                            : files::freeName(d.filePath("docs/" + rel));
         QDir().mkpath(QFileInfo(to).absolutePath());
         if (!QDir().rename(d.filePath(rel), to)) {
@@ -318,7 +318,7 @@ QString Project::create(const QString &dir, const QHash<QString, QString> &place
 QStringList Project::complete() const
 {
     QStringList added;
-    for (const char *dir : {"src", "imgs", "fonti/coda", "fonti/usate", "docs", "salvataggi"})
+    for (const char *dir : {"src", "imgs", Project::QUEUE, Project::USED, "docs", "salvataggi"})
         if (!QFileInfo(path(dir)).isDir() && QDir().mkpath(path(dir)))
             added << QString::fromUtf8(dir) + '/';
 

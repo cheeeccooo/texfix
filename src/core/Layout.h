@@ -30,6 +30,8 @@ struct Move {
     QString until;                         // per una mossa che avvolge (la misura di una figura): la riga dopo cui chiude
     QString origin;                        // lo stato che le ha dato il programma (fatta | proposta | segnalata): «annulla la scelta» torna lì
     bool same = false;                     // la mossa non cambia ciò che si vede: le pagine del prima e del dopo sono uguali
+    // da rivedere: fatta dal programma e non ancora vista, proposta, segnalata, o mentre la si sistema (a mano, all'agente)
+    bool pending() const { return state == "fatta" || state == "proposta" || state == "segnalata" || state == "a_mano" || state == "agente"; }
 };
 struct Result {
     int found = 0, done = 0, proposed = 0;

@@ -369,7 +369,7 @@ QString checkAction(const Project &project, const QString &name, const QJsonObje
         if (action == "compila") {
             what = QStringLiteral("Compilo il documento");
         } else if (action == "smista") {
-            const QDir queue(project.path("fonti/coda"));
+            const QDir queue(project.path(Project::QUEUE));
             if (queue.entryList(QDir::Files | QDir::NoDotAndDotDot).isEmpty())
                 why = QStringLiteral("Non c'è niente in arrivo: il materiale nuovo si aggiunge prima con aggiungi_materiale.");
             what = QStringLiteral("Smista il materiale in arrivo");

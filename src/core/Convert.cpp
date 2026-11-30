@@ -94,21 +94,21 @@ QString Convert::doubtsFile(const QString &lessonFile)
 QList<Convert::Source> Convert::queue(const Project &project)
 {
     QList<Source> out;
-    const QDir dir(project.path("fonti/coda"));
+    const QDir dir(project.path(Project::QUEUE));
     for (const QString &name : dir.entryList(QDir::Files, QDir::Name | QDir::IgnoreCase)) {
         if (name.startsWith('.'))
             continue;
         const QString kind = Pages::kindOf(name);
         if (kind == "tex") {                           // una riga per lezione, in ordine di calendario; quelle che il corso ha già
-            const QList<newlesson::TexLecture> lectures = newlesson::texLectures(project, "fonti/coda/" + name);   // o del giorno, no
+            const QList<newlesson::TexLecture> lectures = newlesson::texLectures(project, Project::queued(name));   // o del giorno, no
             for (const newlesson::TexLecture &t : lectures)
                 if (t.in.isEmpty() && t.sameDate.isEmpty())
                     out << Source{t.spec, kind, t.lesson.lines};
             if (lectures.isEmpty())
-                out << Source{"fonti/coda/" + name, kind, Pages::size(dir.filePath(name))};
+                out << Source{Project::queued(name), kind, Pages::size(dir.filePath(name))};
             continue;
         }
-        out << Source{"fonti/coda/" + name, kind, kind == "altro" ? 0 : Pages::size(dir.filePath(name))};
+        out << Source{Project::queued(name), kind, kind == "altro" ? 0 : Pages::size(dir.filePath(name))};
     }
     return out;
 }

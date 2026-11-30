@@ -11,13 +11,13 @@
 namespace tx::plans {
 
 namespace {
-QString dir(const Project &project, const QString &id) { return project.path("salvataggi/lavori/" + id); }
+QString dir(const Project &project, const QString &id) { return project.path(QString::fromLatin1(FOLDER) + '/' + id); }
 }
 
 QList<Info> open(const Project &project)
 {
     QList<Info> out;
-    for (const QString &id : QDir(project.path("salvataggi/lavori")).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
+    for (const QString &id : QDir(project.path(FOLDER)).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
         const QJsonObject plan = load(project, id);
         if (!plan.isEmpty())
             out << Info{id, plan.value("titolo").toString(), plan.value("stato").toString()};
@@ -141,7 +141,7 @@ QString archive(const Project &project, const QString &id)
         return {};
     QString title = plan.value("titolo").toString();
     title.replace('/', '-').remove(':');
-    const QString file = files::freeName(project.path(QStringLiteral("salvataggi/esiti/%1 — %2.md").arg(QDateTime::currentDateTime().toString("yyyy-MM-dd HH.mm"), title)));
+    const QString file = files::freeName(project.path(QStringLiteral("%1/%2 — %3.md").arg(QString::fromLatin1(OUTCOMES)).arg(QDateTime::currentDateTime().toString("yyyy-MM-dd HH.mm"), title)));
     files::write(file, QStringLiteral("# %1\n\n%2\n\n---\n\nIl piano seguito:\n\n%3").arg(plan.value("titolo").toString(), plan.value("esito").toString().trimmed(), markdown(plan)));
     discard(project, id);
     return file;

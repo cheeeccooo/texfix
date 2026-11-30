@@ -52,8 +52,6 @@
 using namespace tx;
 
 namespace {
-const char *const STATES = "build/stato-lezioni.json"; // lo stato dell'ultima compilazione di ogni lezione: si rifà
-const char *const UNRECOGNIZED = "build/lavori/smistamento/non-riconosciuti.json";   // in arrivo, non riconosciuti: il perché
 
 using words::plural;
 
@@ -113,7 +111,7 @@ QVariantList Workspace::reviewItems(const QString &section, bool summary, const 
         }
         for (const review::Declared &d : lesson.declared)
             rows << QVariantMap{{"type", "declared"}, {"lesson", d.lesson}, {"kind", d.kind}, {"text", d.text}, {"hash", d.hash},
-                                {"state", d.state}, {"line", d.line}, {"piece", course::pieceAt(lesson.pieces, d.line)}};
+                                {"state", d.state}, {"open", d.state == "aperta"}, {"line", d.line}, {"piece", course::pieceAt(lesson.pieces, d.line)}};
         // in Rivedi correzioni anche gli errori e le righe fuori misura dell'ultima compilazione: portano a «Sistema»
         if (section != "dubbi" && !lesson.done)
             for (const QVariant &v : m_issues) {
@@ -642,14 +640,14 @@ QVariantList Workspace::layoutItems(const QString &only) const
             const bool locked = role != "attuale";
             // «annulla la scelta»: sull'ultima mossa decisa, quella subito prima dell'attuale (o l'ultima se sono tutte decise)
             const QString undo = index == now - 1 ? m.block : QString();
-            out << QVariantMap{{"type", "move"}, {"lesson", m.lesson}, {"block", m.block}, {"name", nameOfBlock.value(m.block)}, {"what", m.what}, {"state", m.state}, {"locked", locked}, {"role", role}, {"undo", undo}, {"origin", m.origin}, {"same", m.same},
+            out << QVariantMap{{"type", "move"}, {"lesson", m.lesson}, {"block", m.block}, {"name", nameOfBlock.value(m.block)}, {"what", m.what}, {"state", m.state}, {"open", m.pending()}, {"locked", locked}, {"role", role}, {"undo", undo}, {"origin", m.origin}, {"same", m.same},
                                {"byHand", QFileInfo::exists(manualFile(m_project, m.lesson, m.block))},
                                {"hole", qRound(m.hole * 100)}, {"line", m.line},
                                {"before", shotList(m_project, m, "prima")}, {"after", oldShots.contains(m.block) ? QVariantList() : shotList(m_project, m, "dopo")},
                                {"oldShots", oldShots.contains(m.block)}};
         }
         for (const layout::Move &m : std::as_const(staleMoves))
-            out << QVariantMap{{"type", "move"}, {"lesson", m.lesson}, {"block", m.block}, {"name", nameOfBlock.value(m.block)}, {"what", m.what}, {"state", m.state}, {"locked", true}, {"role", "rifare"}, {"undo", QString()}, {"origin", m.origin}, {"same", false},
+            out << QVariantMap{{"type", "move"}, {"lesson", m.lesson}, {"block", m.block}, {"name", nameOfBlock.value(m.block)}, {"what", m.what}, {"state", m.state}, {"open", m.pending()}, {"locked", true}, {"role", "rifare"}, {"undo", QString()}, {"origin", m.origin}, {"same", false},
                                {"byHand", false}, {"hole", qRound(m.hole * 100)}, {"line", m.line}, {"before", QVariantList()}, {"after", QVariantList()}};
     }
     return out;

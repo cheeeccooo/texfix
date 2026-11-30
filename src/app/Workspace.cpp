@@ -385,7 +385,7 @@ void Workspace::closeProject()
 
 void Workspace::watch()
 {
-    QStringList paths{m_project.root(), m_project.path(Project::MAIN), m_project.path("src"), m_project.path("fonti/coda"),
+    QStringList paths{m_project.root(), m_project.path(Project::MAIN), m_project.path("src"), m_project.path(Project::QUEUE),
                       m_project.path("docs"), m_project.path("imgs"), m_project.path("salvataggi"), m_project.path(agent::PROPOSALS)};
     for (const QVariant &lesson : std::as_const(m_lessons))
         paths << m_project.path(lesson.toMap().value("file").toString());
@@ -582,9 +582,9 @@ void Workspace::refreshTree()
         jobs << QVariantMap{{"id", info.id}, {"title", info.title}, {"state", info.state}, {"kind", plans::load(m_project, info.id).value("tipo").toString()},
                             {"run", !run::load(m_project, info.id).isEmpty()}};   // avviato: si apre la finestra del lavoro
     QVariantList outcomes;                             // «AAAA-MM-GG HH.MM — titolo.md»: il titolo a sinistra, quando a destra
-    for (const QString &name : QDir(m_project.path("salvataggi/esiti")).entryList({"*.md"}, QDir::Files, QDir::Name | QDir::Reversed)) {
+    for (const QString &name : QDir(m_project.path(plans::OUTCOMES)).entryList({"*.md"}, QDir::Files, QDir::Name | QDir::Reversed)) {
         const QString stem = QFileInfo(name).completeBaseName();
-        outcomes << QVariantMap{{"file", "salvataggi/esiti/" + name}, {"name", stem.section(" — ", 1)}, {"detail", stem.section(" — ", 0, 0)}};
+        outcomes << QVariantMap{{"file", QString::fromLatin1(plans::OUTCOMES) + '/' + name}, {"name", stem.section(" — ", 1)}, {"detail", stem.section(" — ", 0, 0)}};
     }
     QVariantList originals;                            // le fonti originali: a destra le lezioni che le usano
     QHash<QString, QString> shortName;                 // argomento → il suo titolo
@@ -620,7 +620,7 @@ void Workspace::refreshTree()
             for (const QJsonValue &v : t.toObject().value("fonti").toArray())
                 runFiles.insert(v.toString());
     }
-    QVariantList queue = listing("fonti/coda");
+    QVariantList queue = listing(Project::QUEUE);
     for (QVariant &v : queue) {
         QVariantMap entry = v.toMap();
         const QString file = entry.value("file").toString();
@@ -1467,8 +1467,8 @@ void Workspace::newVersion(const QString &used, const QString &path)
         return;
     // arriva con il nome della fonte usata: il piano la riconosce come sua versione nuova
     checkpoint(QStringLiteral("Modifiche a mano"));
-    QDir().mkpath(m_project.path("fonti/coda"));
-    const QString target = files::freeName(m_project.path("fonti/coda/" + QFileInfo(used).completeBaseName() + '.' + QFileInfo(path).suffix()));
+    QDir().mkpath(m_project.path(Project::QUEUE));
+    const QString target = files::freeName(m_project.path(Project::queued(QFileInfo(used).completeBaseName()) + '.' + QFileInfo(path).suffix()));
     if (!QFile::copy(path, target))
         return say(QStringLiteral("Non riesco a copiare il file nel progetto."));
     sources::chooseVersion(m_project, m_project.relative(target), used);   // vale anche con un'altra estensione

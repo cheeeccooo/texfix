@@ -9,6 +9,7 @@
 #include "core/Settings.h"
 #include "core/Style.h"
 #include "core/Project.h"
+#include "core/Plans.h"
 
 #include <QFileSystemWatcher>
 #include <QHash>
@@ -288,6 +289,9 @@ public:
     Q_INVOKABLE void keepManual(const QString &lesson, const QString &block, const QString &text, const QString &entry);
     Q_INVOKABLE QVariantMap moveSpot(const QString &lesson, const QString &block) const;
     Q_INVOKABLE bool showsLesson(const QString &file) const;
+    // Dove sta un file del progetto, con le regole del motore: in arrivo (fonti/coda), un esito (salvataggi/esiti).
+    Q_INVOKABLE bool isQueued(const QString &file) const { return tx::Project::isQueued(file); }
+    Q_INVOKABLE bool isOutcome(const QString &file) const { return tx::plans::isOutcome(file); }
 
     // I lavori con un piano. jobs: quelli aperti (id, title, state). plan: il piano com'è. Ogni modifica dell'utente è una
     // chiamata sua, salvata subito: la spunta o l'istruzione di una voce (key: fare, nota), la scelta di una sezione (il

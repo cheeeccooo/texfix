@@ -23,6 +23,7 @@ struct Pages {
     static QImage onPaper(QPdfDocument &document, int page, const QSize &size);
     // le estensioni (in minuscolo) delle immagini e dei documenti che Texfix legge: l'unica lista
     static const QStringList &images();
+    static const QStringList &includable();   // fra le immagini, quelle che LaTeX e il modello leggono così come sono
     static const QStringList &documents();
     // Rende la fonte nella cartella `dir` (ciò che c'è già e non è più vecchio della fonte si riusa). Lancia
     // std::runtime_error se non riesce. Con `root` (la cartella del progetto) un documento si legge con pandoc, con

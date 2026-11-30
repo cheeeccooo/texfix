@@ -1,5 +1,6 @@
 #include "core/History.h"
 #include "core/Files.h"
+#include "core/Plans.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -54,7 +55,7 @@ QStringList trackedFiles(const QString &root)
             const QString file = dir.relativeFilePath(it.next());
             if (it.fileName().startsWith('.') || it.fileInfo().size() > MAX_FILE)
                 continue;
-            if (file.startsWith("salvataggi/chat/") || file.startsWith("salvataggi/lavori/") || file.startsWith("salvataggi/esiti/"))
+            if (file.startsWith("salvataggi/chat/") || file.startsWith(QString::fromLatin1(plans::FOLDER) + '/') || plans::isOutcome(file))
                 continue;
             out << file;
         }

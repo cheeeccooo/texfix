@@ -1,52 +1,13 @@
 // La finestra del lavoro di «Avvia»: avviarlo, riprenderlo, annullarlo, e ciò che chi guarda vede (cantieri, chiamate,
 // passi), da runEvent; si legge di nuovo alla riapertura (loadRun, vista.json).
 #include "Workspace.h"
-#include <QJsonObject>
-
-#include "core/Concepts.h"
-#include "core/Figures.h"
-#include "core/Files.h"
-#include "core/Fix.h"
-#include "core/Git.h"
-#include "core/Layout.h"
-#include "core/Model.h"
-#include "core/NewLesson.h"
-#include "core/Pages.h"
 #include "core/Plans.h"
-#include "core/AgentTools.h"
-#include "core/Profiles.h"
-#include "core/Provenance.h"
-#include "core/Blocks.h"
-#include "core/Course.h"
-#include "core/Review.h"
 #include "core/Run.h"
-#include "core/Rules.h"
 #include "core/Sort.h"
-#include "core/Sources.h"
-#include "core/TexSource.h"
-#include "core/StyleSwitch.h"
-#include "core/SyncTex.h"
-#include "core/Usage.h"
-#include "core/Worker.h"
 #include "core/Words.h"
 
-#include <QCoreApplication>
-#include <QClipboard>
-#include <QDesktopServices>
-#include <QGuiApplication>
-#include <QProcess>
-#include <QThreadPool>
-
-#include <QDir>
-#include <cmath>
-#include <QDirIterator>
-#include <QFileInfo>
-#include <QJsonDocument>
-#include <QDate>
 #include <QJsonArray>
-#include <QRegularExpression>
-#include <QTime>
-#include <QUrl>
+#include <QJsonObject>
 
 using namespace tx;
 

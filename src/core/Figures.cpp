@@ -712,8 +712,8 @@ QString keyOf(const Project &project, const QString &id, const QString &lessonFi
     // le immagini incluse e gli stili: se cambiano, cambia la resa
     for (auto it = included().globalMatch(c); it.hasNext();) {
         const QString name = it.next().captured(2).trimmed();
-        for (const QString &ext : {QString(), QStringLiteral(".png"), QStringLiteral(".pdf"), QStringLiteral(".jpg")})
-            if (const QFileInfo f(project.path(name + ext)); f.exists())
+        for (const QString &ext : QStringList{QString(), QStringLiteral("pdf")} + Pages::includable())   // come le cerca LaTeX
+            if (const QFileInfo f(project.path(ext.isEmpty() ? name : name + '.' + ext)); f.exists())
                 h += f.lastModified().toString(Qt::ISODateWithMs).toUtf8();
     }
     // degli stili conta il testo, non l'ora: texfix.sty si riscrive anche quando non cambia niente per le figure, e un

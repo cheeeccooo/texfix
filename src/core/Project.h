@@ -32,6 +32,13 @@ public:
     // Il profilo del progetto, la sua copia (core/Profiles). Un progetto nuovo parte dal Neutro.
     static constexpr const char *PROFILE = "salvataggi/profilo.md";
     static constexpr const char *STATE = "salvataggi/progetto.json";
+    // Le fonti: in arrivo (da smistare) e usate, gli originali; i pezzi che Texfix ne ha fatto, sotto le usate.
+    static constexpr const char *QUEUE = "fonti/coda";
+    static constexpr const char *USED = "fonti/usate";
+    static constexpr const char *PIECES = "fonti/usate/pezzi";
+    static QString queued(const QString &name) { return QString::fromLatin1(QUEUE) + '/' + name; }   // «fonti/coda/<nome>»
+    static bool isQueued(const QString &rel) { return rel.startsWith(QString::fromLatin1(QUEUE) + '/'); }
+    static bool isUsed(const QString &rel) { return rel.startsWith(QString::fromLatin1(USED) + '/'); }
     // Il formato dei progetti di questa Texfix: gli argomenti con le lezioni dentro. Un progetto di un altro formato (quelli
     // di prima) non si apre: niente si converte da sé.
     static constexpr int FORMAT = 2;

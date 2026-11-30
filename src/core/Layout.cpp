@@ -375,7 +375,7 @@ int toReview(const Project &project, const QString &file)
 {
     int n = 0;
     for (const Move &m : moves(project, file))
-        n += m.state == "proposta" || m.state == "fatta" || m.state == "segnalata" || m.state == "a_mano" || m.state == "agente";
+        n += m.pending();
     return n;
 }
 
@@ -778,7 +778,7 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
         // una decisa (per esempio un paragrafo scritto nella modifica a mano sopra il blocco, che prende un marcatore suo)
         QSet<QString> decided;
         for (const Move &m : std::as_const(kept))
-            if (m.state != "fatta")
+            if (!m.pending())
                 decided.insert(m.block);
         const QList<blocks::Block> parsed = blocks::parse(files::read(path), style.units());
         int last = -1;

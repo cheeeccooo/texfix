@@ -371,6 +371,14 @@ funzione sola che prende ciò che cambia come parametro; una differenza che non 
   il nome di un file di lezione ×2 → `newlesson::stemIn`; il nome di un argomento scritto e poi riletto con
   un'espressione (con un ramo «Lezione» che non poteva più capitare) → la sua sigla; il rientro di una riga ×4 →
   `indentOf`. Prove in `texSources`, `styleLibrary`.
+- **Le liste di nomi e le costanti** (30/11/2026): i formati delle immagini (tre liste: gif, bmp e webp si
+  convertivano nei documenti ma non si potevano aggiungere come fonte; una figura inclusa come `.jpeg` non contava
+  nell'impronta della resa) → `Pages::images`, `includable`; le cartelle delle fonti (21 volte «fonti/coda», 8
+  «fonti/usate», anche in QML) → `Project::QUEUE`, `USED`, `PIECES`, `queued`, `isQueued`, `isUsed`; i lavori e gli
+  esiti → `plans::FOLDER`, `OUTCOMES`, `isOutcome` (anche per QML); gli stati di una mossa da rivedere (C++ e QML) →
+  `layout::Move::pending`, e le righe delle revisioni dicono `open`; due costanti rimaste copiate in
+  `WorkspaceReview.cpp` dopo la divisione, e gli include di `WorkspaceRun.cpp` copiati da `Workspace.cpp`. Provate con
+  le foto di Rivedi correzioni e Rivedi impaginazione.
 - E un giro apposta per trovarne altri: le espressioni regolari sulla stessa sintassi (`\begin`, `\lezione`,
   `\approfondimento`, `\input`, i marcatori, i segni), le funzioni di un file copiate in un altro, le liste di nomi
   (ambienti, estensioni, stati), le costanti scritte due volte, in C++ e in QML.

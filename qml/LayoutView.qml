@@ -138,8 +138,7 @@ Rectangle {
     function showLesson(lesson) { currentKey = "" }    // dall'albero: la panoramica
     function showShots() { if (moves.length > 0) currentKey = keyOf(moves[0]) }   // per le prove: la prima scheda
 
-    readonly property var openStates: ["fatta", "proposta", "segnalata", "a_mano", "agente"]
-    function isOpen(row) { return row.role !== "rifare" && openStates.includes(row.state) }
+    function isOpen(row) { return row.role !== "rifare" && row.open === true }   // da rivedere: lo dice il motore (Move::pending)
     // il programma ha fatto o proposto una mossa (c'è qualcosa da lasciare com'era); altrimenti ha solo segnalato
     function hasMove(row) { return row.origin === "fatta" || row.origin === "proposta" }
     // la pagina su cui sta il blocco (la prima può essere quella prima, se il blocco comincia in cima)

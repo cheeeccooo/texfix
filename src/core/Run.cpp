@@ -33,7 +33,7 @@ namespace {
 // minuti; dopo, riprenderla costa come rileggerla tutta
 constexpr qint64 FRESH_SECONDS = 5 * 60;
 
-QString stateFile(const Project &project, const QString &id) { return project.path("salvataggi/lavori/" + id + "/esecuzione.json"); }
+QString stateFile(const Project &project, const QString &id) { return project.path(QString::fromLatin1(plans::FOLDER) + '/' + id + "/esecuzione.json"); }
 
 // il nome di un pezzo per chi guarda: «insieme · Amplificatori operazionali ideali.tex» → «Amplificatori operazionali ideali»
 QString pieceTitle(const QString &source)

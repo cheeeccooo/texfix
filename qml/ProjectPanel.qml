@@ -172,7 +172,7 @@ Rectangle {
             onTriggered: root.newVersionAsked(target)
         }
         MenuItem { text: "Aggiungi materiale a questo argomento…"; visible: fileMenu.lesson; height: visible ? implicitHeight : 0; onTriggered: root.sourcesAsked(fileMenu.file) }
-        MenuItem { text: "Riconosci di nuovo"; visible: fileMenu.file.startsWith("fonti/coda/"); height: visible ? implicitHeight : 0; onTriggered: Workspace.sortMaterial([fileMenu.file]) }
+        MenuItem { text: "Riconosci di nuovo"; visible: Workspace.isQueued(fileMenu.file); height: visible ? implicitHeight : 0; onTriggered: Workspace.sortMaterial([fileMenu.file]) }
         MenuItem { text: "Impagina di nuovo, tutta da capo"; visible: fileMenu.lesson && !fileMenu.done; height: visible ? implicitHeight : 0; enabled: !Workspace.busy; onTriggered: root.repaginateAsked(fileMenu.file) }
         MenuItem { text: "Fai decidere al modello tutti i dubbi"; visible: fileMenu.lesson; height: visible ? implicitHeight : 0; onTriggered: Workspace.decideDoubts(fileMenu.file, []) }
         MenuItem { text: fileMenu.done ? "Non è più fatto" : "Segna come fatto"; visible: fileMenu.lesson; height: visible ? implicitHeight : 0; onTriggered: Workspace.setDone(fileMenu.file, !fileMenu.done) }

@@ -76,12 +76,12 @@ Version versionOf(const Project &project, const QString &file)
     Version out;
     const QString path = QFileInfo(file).isAbsolute() ? file : project.path(file);
     const QFileInfo info(path);
-    if (!info.isFile() || info.absoluteFilePath().startsWith(project.path("fonti/usate/")))
+    if (!info.isFile() || info.absoluteFilePath().startsWith(project.path(Project::USED) + '/'))
         return out;
     if (const QString used = chosenVersions(project).value(project.relative(path)); !used.isEmpty())
         return Version{used, sameBytes(path, project.path(used))};
     const QString bare = files::bare(info.fileName()), suffix = info.suffix().toLower();
-    for (QDirIterator it(project.path("fonti/usate"), QDir::Files); it.hasNext();) {     // gli originali: un pezzo non ha versioni
+    for (QDirIterator it(project.path(Project::USED), QDir::Files); it.hasNext();) {     // gli originali: un pezzo non ha versioni
         const QString used = it.next();
         if (files::bare(it.fileName()) != bare || QFileInfo(used).suffix().toLower() != suffix)
             continue;
@@ -174,7 +174,7 @@ QString pageRanges(QList<int> pages)
 QString freshName(const Project &project, const QString &name)
 {
     QSet<QString> taken;
-    for (const char *dir : {"fonti/coda", "fonti/usate"})
+    for (const char *dir : {Project::QUEUE, Project::USED})
         for (QDirIterator it(project.path(dir), QDir::Files, QDirIterator::Subdirectories); it.hasNext();) {
             it.next();
             taken.insert(it.fileName());
@@ -183,7 +183,7 @@ QString freshName(const Project &project, const QString &name)
     QString out = name;
     for (int n = 2; taken.contains(out); ++n)
         out = QStringLiteral("%1 (%2).%3").arg(info.completeBaseName()).arg(n).arg(info.suffix());
-    return QStringLiteral("fonti/coda/") + out;
+    return Project::queued(out);
 }
 
 void remember(const Project &project, const QString &child, const QList<Parent> &parents, const QString &purpose,
@@ -229,8 +229,8 @@ Map map(const Project &project, const QHash<QString, QString> &texts)
                 found << Found{project.relative(path), it.fileName(), arriving};
         }
     };
-    collect("fonti/usate", false);
-    collect("fonti/coda", true);
+    collect(Project::USED, false);
+    collect(Project::QUEUE, true);
     std::sort(found.begin(), found.end(), [](const Found &a, const Found &b) { return a.name.localeAwareCompare(b.name) < 0; });
 
     // chi è figlio: chi ha il registro; gli altri usati sono originali
@@ -302,7 +302,7 @@ QString archive(const Project &project, const QString &file)
     QJsonObject all = files::readObject(project.path(REGISTRY));
     QJsonObject children = all.value("figlie").toObject();
     const bool piece = children.contains(name);
-    const QString dir = project.path(piece ? "fonti/usate/pezzi" : "fonti/usate");
+    const QString dir = project.path(piece ? Project::PIECES : Project::USED);
     QDir().mkpath(dir);
     QString to = dir + '/' + name;
     if (QFileInfo::exists(to)) {
@@ -320,7 +320,7 @@ QString archive(const Project &project, const QString &file)
             children.insert(now, children.take(name));
         } else {                                       // solo le figlie ancora in arrivo sono sue: le usate sono del file di prima
             for (auto it = children.begin(); it != children.end(); ++it) {
-                if (!QFileInfo::exists(project.path("fonti/coda/" + it.key())))
+                if (!QFileInfo::exists(project.path(Project::queued(it.key()))))
                     continue;
                 QJsonObject entry = it->toObject();
                 QJsonArray parents = entry.value("genitori").toArray();
@@ -343,8 +343,8 @@ QString find(const Project &project, const QString &name)
 {
     if (name.isEmpty() || name.contains('/'))
         return {};
-    for (const char *dir : {"fonti/usate/", "fonti/usate/pezzi/", "fonti/coda/"})
-        if (const QString rel = QString::fromUtf8(dir) + name; QFileInfo::exists(project.path(rel)))
+    for (const char *dir : {Project::USED, Project::PIECES, Project::QUEUE})
+        if (const QString rel = QString::fromUtf8(dir) + '/' + name; QFileInfo::exists(project.path(rel)))
             return rel;
     return {};
 }
