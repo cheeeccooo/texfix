@@ -29,6 +29,12 @@ void discard(const Project &project, const QString &id);
 QString archive(const Project &project, const QString &id);
 
 bool hasInstructions(const QJsonObject &plan);         // una nota, un commento, una risposta cambiata: «Rivedi piano»
+// Le modifiche dell'utente a un piano, una per una sul file (la vista non tocca il piano annidato: gli elenchi che riceve
+// sono copie). Vero se il piano è cambiato; un valore che non vale per quel campo non cambia niente.
+bool setEntry(const Project &project, const QString &id, int section, int entry, const QString &key, const QJsonValue &value);   // fare, nota
+bool setAnswer(const Project &project, const QString &id, int question, const QString &answer);   // una delle sue opzioni
+bool setOrder(const Project &project, const QString &id, bool keep);
+bool setText(const Project &project, const QString &id, const QString &key, const QString &text);   // commento, nota_scaletta
 QString markdown(const QJsonObject &plan);             // il piano da leggere
 // Il compito di una sezione con voci da fare, per l'agente di un lavoro (core/Run, core/Worker): «Avvia» la esegue lì.
 QString taskMessage(const QJsonObject &plan, int section);

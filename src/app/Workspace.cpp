@@ -2338,100 +2338,42 @@ void Workspace::agentAction(const QJsonObject &arguments)
 
 QVariantMap Workspace::plan(const QString &id) const { return plans::load(m_project, id).toVariantMap(); }
 
-// Le modifiche al piano, una per una sul file: QML non tocca il piano annidato (gli elenchi che riceve sono copie).
+// Le modifiche al piano, una per una sul file (plans::, sort::setField); la vista si rilegge, tranne mentre si scrive
+// un'istruzione (rileggere il piano a ogni tasto toglierebbe il cursore)
 void Workspace::setPlanEntry(const QString &id, int section, int entry, const QString &key, const QVariant &value)
 {
-    QJsonObject plan = plans::load(m_project, id);
-    QJsonArray sections = plan.value("sezioni").toArray();
-    QJsonObject s = sections.at(section).toObject();
-    QJsonArray entries = s.value("voci").toArray();
-    if (!hasProject() || (key != "fare" && key != "nota") || entry < 0 || entry >= entries.size())
-        return;
-    QJsonObject e = entries.at(entry).toObject();
-    e[key] = QJsonValue::fromVariant(value);
-    entries[entry] = e;
-    s["voci"] = entries;
-    sections[section] = s;
-    plan["sezioni"] = sections;
-    plans::save(m_project, id, plan);
-    if (key == "fare")                                 // un'istruzione si scrive: rileggere il piano a ogni tasto toglierebbe il cursore
+    if (hasProject() && plans::setEntry(m_project, id, section, entry, key, QJsonValue::fromVariant(value)) && key == "fare")
         emit planEdited(id);
 }
 
 void Workspace::setPlanAnswer(const QString &id, int question, const QString &answer)
 {
-    QJsonObject plan = plans::load(m_project, id);
-    QJsonArray questions = plan.value("domande").toArray();
-    QJsonObject q = questions.at(question).toObject();
-    if (!hasProject() || !q.value("opzioni").toArray().contains(answer))
-        return;
-    q["risposta"] = answer;
-    questions[question] = q;
-    plan["domande"] = questions;
-    plans::save(m_project, id, plan);
-    emit planEdited(id);
+    if (hasProject() && plans::setAnswer(m_project, id, question, answer))
+        emit planEdited(id);
 }
 
 void Workspace::setPlanField(const QString &id, const QString &list, int index, const QString &key, const QVariant &value)
 {
-    static const QHash<QString, QStringList> values{{"comuni", {"one", "both", "skip", "update"}}, {"versioni", {"porta", "nuovo", "salta"}},
-                                                    {"tolti", {"chiedi", "tieni"}}, {"uniti", {"one", "both", "skip"}}};
-    QJsonObject plan = plans::load(m_project, id);
-    QJsonArray items = plan.value(list).toArray();
-    if (!hasProject() || index < 0 || index >= items.size() || !QStringList{"comuni", "destinazioni", "versioni", "salta", "tolti", "uniti"}.contains(list))
-        return;
-    // le parti da saltare che l'utente tiene: solo concetti di quella voce
-    const auto keeps = [&] {
-        const QJsonArray concepts = items.at(index).toObject().value("concepts").toArray();
-        const QStringList ids = value.toStringList();
-        return std::all_of(ids.begin(), ids.end(), [&](const QString &c) { return concepts.contains(c); });
-    };
-    const bool allowed = (key == "valore" && values.value(list).contains(value.toString())) || (list == "destinazioni" && (key == "fare" || key == "nota"))
-                         || (list == "salta" && key == "tieni" && keeps());
-    if (!allowed)
-        return;
-    QJsonObject item = items.at(index).toObject();
-    item[key] = QJsonValue::fromVariant(value);
-    items[index] = item;
-    plan[list] = items;
-    if (key != "nota") {                               // ciò che «Avvia» farà è cambiato: la stima lo segue
-        const sort::Estimate guess = sort::estimate(m_project, plan, m_settings.quality);
-        plan["stima"] = guess.total();
-        plan["stima_parti"] = QJsonObject{{"lezioni", guess.lessons}, {"agente", guess.agent}};
-    }
-    plans::save(m_project, id, plan);
-    if (key != "nota")                                 // un'istruzione si scrive: rileggere a ogni tasto toglierebbe il cursore
+    if (hasProject() && sort::setField(m_project, m_settings.quality, id, list, index, key, QJsonValue::fromVariant(value)) && key != "nota")
         emit planEdited(id);
 }
 
 void Workspace::setPlanOrder(const QString &id, bool keep)
 {
-    QJsonObject plan = plans::load(m_project, id);
-    if (!hasProject() || !plan.contains("ordine"))
-        return;
-    QJsonObject order = plan.value("ordine").toObject();
-    order["valore"] = keep;
-    plan["ordine"] = order;
-    plans::save(m_project, id, plan);
-    emit planEdited(id);
+    if (hasProject() && plans::setOrder(m_project, id, keep))
+        emit planEdited(id);
 }
 
 void Workspace::setPlanComment(const QString &id, const QString &text)
 {
-    QJsonObject plan = plans::load(m_project, id);
-    if (!hasProject() || plan.isEmpty())
-        return;
-    plan["commento"] = text;
-    plans::save(m_project, id, plan);
+    if (hasProject())
+        plans::setText(m_project, id, "commento", text);
 }
 
 void Workspace::setOutlineNote(const QString &id, const QString &text)
 {
-    QJsonObject plan = plans::load(m_project, id);
-    if (!hasProject() || plan.isEmpty())
-        return;
-    plan["nota_scaletta"] = text;
-    plans::save(m_project, id, plan);
+    if (hasProject())
+        plans::setText(m_project, id, "nota_scaletta", text);
 }
 
 // Ci sono istruzioni per rifare il piano: quelle scritte, o (nel piano dei concetti) un programma del corso diverso da

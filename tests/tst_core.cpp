@@ -3663,6 +3663,52 @@ private slots:
         QCOMPARE(files::read(p.path("src/src1.tex")), "\\section{Limiti}\n\\lezione{1}{01/10/2026}\n\nIl limite.\n");   // niente scritto
     }
 
+    // Le modifiche dell'utente ai piani, nel motore: solo i campi e i valori che valgono; una scelta che cambia ciò che
+    // «Avvia» farà rifà la stima, una nota no.
+    void planEdits()
+    {
+        QTemporaryDir dir;
+        const QString root = dir.filePath("prova");
+        QCOMPARE(Project::create(root), QString());
+        const Project p(root);
+        QJsonObject plan{{"formato", "concetti"}, {"stato", "piano"},
+                         {"fonti", QJsonArray{QJsonObject{{"key", "A"}, {"source", "fonti/coda/A.md"}, {"pagine", false}}}},
+                         {"concetti", QJsonObject{{"A.1", QJsonObject{{"from", 1}, {"to", 100}}}, {"A.2", QJsonObject{{"from", 101}, {"to", 200}}}}},
+                         {"destinazioni", QJsonArray{QJsonObject{{"into", "new"}, {"concepts", QJsonArray{"A.1", "A.2"}}, {"fare", true}}}},
+                         {"salta", QJsonArray{QJsonObject{{"concepts", QJsonArray{"A.2"}}}}},
+                         {"uniti", QJsonArray{QJsonObject{{"id", "U1"}, {"items", QJsonArray{"A.1"}}, {"valore", "one"}}}},
+                         {"sezioni", QJsonArray{QJsonObject{{"voci", QJsonArray{QJsonObject{{"fare", true}}}}}}},
+                         {"domande", QJsonArray{QJsonObject{{"opzioni", QJsonArray{"sì", "no"}}, {"risposta", "sì"}}}},
+                         {"ordine", QJsonObject{{"valore", false}}}};
+        QVERIFY(plans::save(p, "x", plan));
+        QVERIFY(sort::setField(p, "normale", "x", "destinazioni", 0, "fare", false));
+        QCOMPARE(plans::load(p, "x").value("stima").toDouble(), 0.0);                  // niente da fare: niente da spendere
+        QVERIFY(sort::setField(p, "normale", "x", "destinazioni", 0, "fare", true));
+        const double guess = plans::load(p, "x").value("stima").toDouble();
+        QVERIFY(guess > 0);
+        QVERIFY(sort::setField(p, "normale", "x", "destinazioni", 0, "nota", "una sezione sola"));
+        QCOMPARE(plans::load(p, "x").value("stima").toDouble(), guess);                // una nota non tocca la stima
+        QVERIFY(!sort::setField(p, "normale", "x", "uniti", 0, "valore", "forse"));    // non è fra i valori
+        QVERIFY(sort::setField(p, "normale", "x", "uniti", 0, "valore", "skip"));
+        QVERIFY(!sort::setField(p, "normale", "x", "salta", 0, "tieni", QJsonArray{"A.1"}));   // non è un concetto di quella voce
+        QVERIFY(sort::setField(p, "normale", "x", "salta", 0, "tieni", QJsonArray{"A.2"}));
+        QVERIFY(!sort::setField(p, "normale", "x", "comuni", 0, "valore", "one"));     // non c'è
+        QVERIFY(!plans::setEntry(p, "x", 0, 0, "testo", "y"));                         // solo fare e nota
+        QVERIFY(plans::setEntry(p, "x", 0, 0, "fare", false));
+        QVERIFY(!plans::setAnswer(p, "x", 0, "boh"));
+        QVERIFY(plans::setAnswer(p, "x", 0, "no"));
+        QVERIFY(plans::setOrder(p, "x", true));
+        QVERIFY(!plans::setText(p, "x", "titolo", "y"));
+        QVERIFY(plans::setText(p, "x", "commento", "più corto"));
+        const QJsonObject after = plans::load(p, "x");
+        QCOMPARE(after.value("uniti").toArray()[0].toObject().value("valore").toString(), "skip");
+        QCOMPARE(after.value("sezioni").toArray()[0].toObject().value("voci").toArray()[0].toObject().value("fare").toBool(), false);
+        QCOMPARE(after.value("domande").toArray()[0].toObject().value("risposta").toString(), "no");
+        QVERIFY(after.value("ordine").toObject().value("valore").toBool());
+        QCOMPARE(after.value("commento").toString(), "più corto");
+        QVERIFY(plans::hasInstructions(after));
+    }
+
     // Alla fine di «Avvia», se il progetto vuole l'impaginazione da sola, gli argomenti che il lavoro ha cambiato si impaginano
     // (prima restavano da impaginare quelli scritti dall'agente); quelli che non ha toccato no.
     void runPaginatesTouched()

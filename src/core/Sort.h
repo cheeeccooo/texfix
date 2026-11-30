@@ -67,6 +67,11 @@ struct Estimate {
     double total() const { return lessons + agent; }
 };
 Estimate estimate(const Project &project, const QJsonObject &planDocument, const QString &quality);
+// Una scelta dell'utente nel piano dei concetti: in `list` (comuni, destinazioni, versioni, salta, tolti, uniti), alla voce
+// `index`, il campo `key` (valore fra quelli che valgono per la lista; fare e nota di una destinazione; tieni di una parte
+// da saltare, solo concetti suoi). Se cambia ciò che «Avvia» farà, la stima lo segue. Vero se il piano è cambiato.
+bool setField(const Project &project, const QString &quality, const QString &id, const QString &list, int index, const QString &key,
+              const QJsonValue &value);
 // Alla fine di un lavoro: quanto era stimato e quanto è costato davvero, per parte; le stime dopo si correggono.
 void learn(const QString &quality, const Estimate &estimated, const Estimate &spent);
 

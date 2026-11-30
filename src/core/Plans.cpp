@@ -170,4 +170,55 @@ QString archive(const Project &project, const QString &id)
     return file;
 }
 
+
+bool setEntry(const Project &project, const QString &id, int section, int entry, const QString &key, const QJsonValue &value)
+{
+    QJsonObject plan = load(project, id);
+    QJsonArray sections = plan.value("sezioni").toArray();
+    QJsonObject s = sections.at(section).toObject();
+    QJsonArray entries = s.value("voci").toArray();
+    if ((key != "fare" && key != "nota") || entry < 0 || entry >= entries.size())
+        return false;
+    QJsonObject e = entries.at(entry).toObject();
+    e[key] = value;
+    entries[entry] = e;
+    s["voci"] = entries;
+    sections[section] = s;
+    plan["sezioni"] = sections;
+    return save(project, id, plan);
+}
+
+bool setAnswer(const Project &project, const QString &id, int question, const QString &answer)
+{
+    QJsonObject plan = load(project, id);
+    QJsonArray questions = plan.value("domande").toArray();
+    QJsonObject q = questions.at(question).toObject();
+    if (!q.value("opzioni").toArray().contains(answer))
+        return false;
+    q["risposta"] = answer;
+    questions[question] = q;
+    plan["domande"] = questions;
+    return save(project, id, plan);
+}
+
+bool setOrder(const Project &project, const QString &id, bool keep)
+{
+    QJsonObject plan = load(project, id);
+    if (!plan.contains("ordine"))
+        return false;
+    QJsonObject order = plan.value("ordine").toObject();
+    order["valore"] = keep;
+    plan["ordine"] = order;
+    return save(project, id, plan);
+}
+
+bool setText(const Project &project, const QString &id, const QString &key, const QString &text)
+{
+    QJsonObject plan = load(project, id);
+    if (plan.isEmpty() || (key != "commento" && key != "nota_scaletta"))
+        return false;
+    plan[key] = text;
+    return save(project, id, plan);
+}
+
 }

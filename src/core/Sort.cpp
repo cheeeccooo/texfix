@@ -926,6 +926,37 @@ QJsonObject learned()
 }
 }
 
+bool setField(const Project &project, const QString &quality, const QString &id, const QString &list, int index, const QString &key,
+              const QJsonValue &value)
+{
+    static const QHash<QString, QStringList> values{{"comuni", {"one", "both", "skip", "update"}}, {"versioni", {"porta", "nuovo", "salta"}},
+                                                    {"tolti", {"chiedi", "tieni"}}, {"uniti", {"one", "both", "skip"}}};
+    QJsonObject plan = plans::load(project, id);
+    QJsonArray items = plan.value(list).toArray();
+    if (index < 0 || index >= items.size() || !QStringList{"comuni", "destinazioni", "versioni", "salta", "tolti", "uniti"}.contains(list))
+        return false;
+    // le parti da saltare che l'utente tiene: solo concetti di quella voce
+    const auto keeps = [&] {
+        const QJsonArray concepts = items.at(index).toObject().value("concepts").toArray();
+        const QJsonArray ids = value.toArray();
+        return std::all_of(ids.begin(), ids.end(), [&](const QJsonValue &c) { return concepts.contains(c); });
+    };
+    const bool allowed = (key == "valore" && values.value(list).contains(value.toString())) || (list == "destinazioni" && (key == "fare" || key == "nota"))
+                         || (list == "salta" && key == "tieni" && keeps());
+    if (!allowed)
+        return false;
+    QJsonObject item = items.at(index).toObject();
+    item[key] = value;
+    items[index] = item;
+    plan[list] = items;
+    if (key != "nota") {                               // ciò che «Avvia» farà è cambiato: la stima lo segue
+        const Estimate guess = estimate(project, plan, quality);
+        plan["stima"] = guess.total();
+        plan["stima_parti"] = QJsonObject{{"lezioni", guess.lessons}, {"agente", guess.agent}};
+    }
+    return plans::save(project, id, plan);
+}
+
 Estimate estimate(const Project &project, const QJsonObject &twoSteps, const QString &quality)
 {
     const QJsonObject plan = flatten(twoSteps);
