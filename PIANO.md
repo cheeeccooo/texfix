@@ -317,6 +317,11 @@ Trovato nel giro di controllo del 30/11/2026 (il censimento voce per voce, i doc
 - **Due commenti** dicono ancora «Aggiungi materiale a questa lezione…» (`Sort.cpp`, `NewLesson.h`): l'interfaccia dice
   «a questo argomento» (F3).
 
+- **Trovato provando la modifica a mano (30/11/2026):** se nella modifica a mano si aggiunge un paragrafo sopra il blocco
+  della mossa, il paragrafo diventa un blocco nuovo con una sua mossa da rivedere, che viene prima di quella appena
+  risolta; la risolta diventa «aspetta le mosse prima» e perde la × per tornare indietro. Una mossa decisa non dovrebbe
+  finire dopo una nata dopo di lei: o il blocco nuovo resta parte di quello della mossa, o la sua mossa si fa dopo.
+
 **I quasi-doppioni** (decisione dell'utente del 30/11/2026: anche ciò che sembra diverso «per poco» si accorpa, con una
 funzione sola che prende ciò che cambia come parametro; una differenza che non ha un perché è una svista). Quelli trovati:
 - **I segni delle figure `% img …`**: almeno quattro espressioni diverse (`Figures` ×2, `Layout`, `Convert`, e

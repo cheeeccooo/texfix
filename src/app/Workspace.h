@@ -166,6 +166,7 @@ public:
     Q_INVOKABLE QStringList builtinProfiles() const;
     Q_INVOKABLE QString styleForProfile(const QString &name) const;   // lo stile proposto con un profilo di Texfix
     Q_INVOKABLE QString paceWords(const QString &pace) const;          // «2 chiamate e un agente alla volta»
+    Q_INVOKABLE QString layoutEntry(const QString &lesson) const;     // le mosse di una lezione come stanno (la modifica a mano)
     Q_INVOKABLE QString dayWords(const QString &date) const;           // «05/10/2026» → «5 ottobre»
     Q_INVOKABLE QString dollars(double amount) const { return tx::words::dollars(amount); }   // «1,23»
     Q_INVOKABLE QStringList libraryProfiles() const;
@@ -281,8 +282,8 @@ public:
     // «Accetta le restanti»: tutte le mosse fatte da sole di una lezione, in un colpo.
     Q_INVOKABLE void acceptRest(const QString &lesson);
     // «Chiudi senza applicare» nella modifica a mano: la lezione e il registro tornano com'erano all'inizio.
-    Q_INVOKABLE void restoreManual(const QString &lesson, const QString &text, const QString &registry);
-    Q_INVOKABLE void keepManual(const QString &lesson, const QString &block, const QString &text, const QString &registry);
+    Q_INVOKABLE void restoreManual(const QString &lesson, const QString &text, const QString &entry);
+    Q_INVOKABLE void keepManual(const QString &lesson, const QString &block, const QString &text, const QString &entry);
     Q_INVOKABLE QVariantMap moveSpot(const QString &lesson, const QString &block) const;
     Q_INVOKABLE bool showsLesson(const QString &file) const;
 

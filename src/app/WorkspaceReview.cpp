@@ -748,11 +748,10 @@ QString manualFile(const Project &project, const QString &lesson, const QString 
 }
 }
 
-void Workspace::keepManual(const QString &lesson, const QString &block, const QString &text, const QString &registry)
+void Workspace::keepManual(const QString &lesson, const QString &block, const QString &text, const QString &entry)
 {
     if (!hasProject())
         return;
-    const QJsonValue entry = QJsonDocument::fromJson(registry.toUtf8()).object().value(lesson);
     files::writeObject(manualFile(m_project, lesson, block), QJsonObject{{"testo", text}, {"mosse", entry}, {"applicata", layout::written(files::read(m_project.path(lesson)))}});
 }
 
@@ -865,11 +864,8 @@ void Workspace::reopenMove(const QString &lesson, const QString &block)
     if (saved.contains("testo") && saved.value("applicata").toString() != layout::written(textBefore)) {
         say(QStringLiteral("La lezione è cambiata dopo la modifica a mano: annullo la scelta, il testo resta com'è."));
     } else if (saved.contains("testo")) {
-        const QString registryPath = m_project.path("salvataggi/impaginazione.json");
-        QJsonObject all = files::readObject(registryPath);
-        all[lesson] = saved.value("mosse");
         files::write(m_project.path(lesson), saved.value("testo").toString());
-        files::writeObject(registryPath, all);
+        layout::setEntry(m_project, lesson, saved.value("mosse").toString());
         decided(lesson, QStringLiteral("Modifica a mano annullata"), {});
         say(QStringLiteral("Modifica a mano annullata: la lezione è tornata com'era."));
         if (!jobRunning())
@@ -1051,12 +1047,14 @@ void Workspace::acceptRest(const QString &lesson)
     say(n == 1 ? QStringLiteral("Una mossa accettata.") : QStringLiteral("%1 mosse accettate.").arg(n));
 }
 
-void Workspace::restoreManual(const QString &lesson, const QString &text, const QString &registry)
+QString Workspace::layoutEntry(const QString &lesson) const { return hasProject() ? layout::entryOf(m_project, lesson) : QString(); }
+
+void Workspace::restoreManual(const QString &lesson, const QString &text, const QString &entry)
 {
     if (!hasProject())
         return;
     files::write(m_project.path(lesson), text);
-    files::write(m_project.path("salvataggi/impaginazione.json"), registry);
+    layout::setEntry(m_project, lesson, entry);
     refreshTree();
     emit filesChanged();
 }

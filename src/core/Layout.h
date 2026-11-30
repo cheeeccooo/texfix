@@ -93,4 +93,9 @@ bool retake(const Project &project, const Style &style, const QString &file, con
 // «cambiata», che non ne hanno.
 QStringList oldShots(const Project &project, const QString &file);
 
+// Le mosse di una lezione nel registro come stanno (un JSON), e rimesse così: per la modifica a mano, che la lezione e le
+// sue mosse le riporta com'erano. Al registro si arriva solo da qui.
+QString entryOf(const Project &project, const QString &file);
+void setEntry(const Project &project, const QString &file, const QString &entry);
+
 }

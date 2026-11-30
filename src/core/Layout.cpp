@@ -1546,4 +1546,21 @@ QString reopen(const Project &project, const QString &file, const QString &block
         return error;
     return decide(project, file, block, origin == "fatta" ? QStringLiteral("fatta") : origin == "proposta" ? QStringLiteral("proposta") : QStringLiteral("segnalata"));
 }
+
+QString entryOf(const Project &project, const QString &file)
+{
+    return QString::fromUtf8(QJsonDocument(registry(project).value(file).toObject()).toJson(QJsonDocument::Compact));
+}
+
+void setEntry(const Project &project, const QString &file, const QString &entry)
+{
+    QJsonObject all = registry(project);
+    const QJsonObject value = QJsonDocument::fromJson(entry.toUtf8()).object();
+    if (value.isEmpty())
+        all.remove(file);
+    else
+        all[file] = value;
+    saveRegistry(project, all);
+}
+
 }

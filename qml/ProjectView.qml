@@ -49,7 +49,7 @@ Item {
         editor.saveAll()
         // com'erano la lezione e il registro: «Chiudi senza applicare» li rimette
         manual = { lesson: lesson, block: block, what: what, leftOpen: base.leftOpen, chatOpen: base.chatOpen,
-                   original: Workspace.read(lesson), registry: Workspace.read("salvataggi/impaginazione.json") }
+                   original: Workspace.read(lesson), registry: Workspace.layoutEntry(lesson) }
         Workspace.decideMove(lesson, block, "a_mano", false)
         refreshManual()
         leftOpen = false
