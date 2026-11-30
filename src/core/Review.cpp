@@ -30,7 +30,7 @@ const char *const DECLARED = "salvataggi/correzioni.json";
 
 QString hashOf(const QString &text)
 {
-    return QString::fromLatin1(files::sha1(text.simplified().toUtf8()).left(12));
+    return files::footprint(text.simplified().toUtf8());
 }
 
 // La riga (da 1) in cui `excerpt` compare, se compare una volta sola; altrimenti 0.

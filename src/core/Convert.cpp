@@ -35,7 +35,7 @@ const char *const RUNNING = "build/lavori/converti/in-corso.json";
 
 QString hash(const QByteArray &data)
 {
-    return QString::fromLatin1(files::sha1(data).left(12));
+    return files::footprint(data);
 }
 QString dump(const QJsonValue &value)
 {

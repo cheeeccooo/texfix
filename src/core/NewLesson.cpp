@@ -305,7 +305,7 @@ QStringList pagesForAgent(const Project &project, const QString &file)
 {
     // una cartella dal nome semplice: poppler su Windows non scrive dove il percorso ha lettere come «·»
     const QString dir = project.path(QStringLiteral("build/lavori/leggibili/pagine-%1")
-                                         .arg(QString::fromLatin1(files::sha1(file.toUtf8()).left(10))));
+                                         .arg(files::footprint(file.toUtf8(), 10)));
     try {
         QStringList out;
         for (const QString &page : Pages::read(project.path(file), dir).full)

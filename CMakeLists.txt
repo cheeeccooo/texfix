@@ -131,6 +131,7 @@ qt_add_qml_module(texfix
         qml/TxTextArea.qml
         qml/TxRendered.qml
         qml/TxChoice.qml
+        qml/TxReloader.qml
         qml/ReviewDeck.qml
         qml/SettingsSheet.qml
         qml/PreferencesSheet.qml

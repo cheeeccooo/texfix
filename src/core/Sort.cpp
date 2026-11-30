@@ -24,12 +24,6 @@ namespace tx::sort {
 
 namespace {
 
-// Due file con gli stessi byte.
-bool sameBytes(const QString &a, const QString &b)
-{
-    QFile x(a), y(b);
-    return x.size() == y.size() && x.open(QIODevice::ReadOnly) && y.open(QIODevice::ReadOnly) && x.readAll() == y.readAll();
-}
 
 QString settingsLine(const Settings &settings)
 {

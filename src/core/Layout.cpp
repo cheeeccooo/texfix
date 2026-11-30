@@ -63,7 +63,7 @@ QStringList withoutSigns(const QStringList &lines)
 // L'impronta della lezione senza le mosse dell'impaginazione: cambia solo se cambia il contenuto.
 QString contentHash(const QString &text)
 {
-    return QString::fromLatin1(files::sha1(withoutSigns(text.split('\n')).join('\n').toUtf8()).left(16));
+    return files::footprint(withoutSigns(text.split('\n')).join('\n').toUtf8(), 16);
 }
 
 // La lezione com'era quando è stata misurata (senza le mosse), con la sua impronta nel nome: quando cambia dice da dove.
@@ -90,7 +90,7 @@ void stamp(const Project &project, const QString &file, QJsonObject *entry, cons
 // L'impronta della lezione così com'è, mosse comprese: le pagine in piccolo del «dopo» si fanno da questo testo.
 QString textHash(const QString &text)
 {
-    return QString::fromLatin1(files::sha1(text.toUtf8()).left(16));
+    return files::footprint(text.toUtf8(), 16);
 }
 
 

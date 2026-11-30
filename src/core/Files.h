@@ -24,6 +24,11 @@ bool writeObject(const QString &path, const QJsonObject &object);
 // L'impronta SHA-1 in esadecimale. Un oggetto per thread: QCryptographicHash::hash, con OpenSSL, ricarica il fornitore a
 // ogni chiamata e costa cento volte di più (SPEC §3.7 [C]).
 QByteArray sha1(const QByteArray &data);
+// L'impronta corta che Texfix scrive nei nomi e nei registri: le prime `length` cifre esadecimali dello sha1. La lunghezza
+// è di chi la scrive (un'impronta già su disco non cambia lunghezza: le memorie fatte si perderebbero).
+QString footprint(const QByteArray &data, int length = 12);
+// Due file con gli stessi byte.
+bool sameBytes(const QString &a, const QString &b);
 // La stessa impronta di un file, letto a pezzi (non tutto in memoria); vuota se non si apre.
 QString sha1File(const QString &path);
 

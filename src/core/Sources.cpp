@@ -28,11 +28,6 @@ struct Found {
     bool arriving = false;
 };
 
-bool sameBytes(const QString &a, const QString &b)
-{
-    QFile x(a), y(b);
-    return x.size() == y.size() && x.open(QIODevice::ReadOnly) && y.open(QIODevice::ReadOnly) && x.readAll() == y.readAll();
-}
 }
 
 void usedBy(const Project &project, const QStringList &names, const QString &lesson)
@@ -79,14 +74,14 @@ Version versionOf(const Project &project, const QString &file)
     if (!info.isFile() || info.absoluteFilePath().startsWith(project.path(Project::USED) + '/'))
         return out;
     if (const QString used = chosenVersions(project).value(project.relative(path)); !used.isEmpty())
-        return Version{used, sameBytes(path, project.path(used))};
+        return Version{used, files::sameBytes(path, project.path(used))};
     const QString bare = files::bare(info.fileName()), suffix = info.suffix().toLower();
     for (QDirIterator it(project.path(Project::USED), QDir::Files); it.hasNext();) {     // gli originali: un pezzo non ha versioni
         const QString used = it.next();
         if (files::bare(it.fileName()) != bare || QFileInfo(used).suffix().toLower() != suffix)
             continue;
         out.used = project.relative(used);
-        out.identical = sameBytes(path, used);
+        out.identical = files::sameBytes(path, used);
         if (out.identical)
             break;                                     // una identica vince: non si aggiunge due volte
     }
@@ -306,7 +301,7 @@ QString archive(const Project &project, const QString &file)
     QDir().mkpath(dir);
     QString to = dir + '/' + name;
     if (QFileInfo::exists(to)) {
-        if (sameBytes(from, to)) {                     // lo stesso file: non si tiene due volte
+        if (files::sameBytes(from, to)) {                     // lo stesso file: non si tiene due volte
             QFile::remove(from);
             return project.relative(to);
         }

@@ -99,6 +99,9 @@ QString indentOf(const QString &line);      // gli spazi all'inizio della riga, 
 // Dove si chiude il gruppo {…} che si apre in `open` (le graffe dentro bilanciate, \{ e \} non contano); -1 se non si
 // apre lì o non si chiude.
 qsizetype closingBrace(QStringView text, qsizetype open);
+// Il contenuto del gruppo {…} che si apre in `open`, con le graffe dentro bilanciate; in *next dove finisce (-1 se non si
+// chiude).
+QString braced(QStringView text, qsizetype open, qsizetype *next = nullptr);
 // Quanto resta aperto in un pezzo di LaTeX, fuori dai commenti: le graffe ({ meno }, \{ e \} non contano) e gli ambienti
 // (\begin meno \end; solo quelli nominati, o tutti). Negativo se ne chiude di più. L'unico modo di contarli.
 int braceBalance(QStringView text);

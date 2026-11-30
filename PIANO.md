@@ -379,9 +379,13 @@ funzione sola che prende ciò che cambia come parametro; una differenza che non 
   `layout::Move::pending`, e le righe delle revisioni dicono `open`; due costanti rimaste copiate in
   `WorkspaceReview.cpp` dopo la divisione, e gli include di `WorkspaceRun.cpp` copiati da `Workspace.cpp`. Provate con
   le foto di Rivedi correzioni e Rivedi impaginazione.
+- **Le funzioni copiate** (30/11/2026): `sameBytes` (Sort e Sources) → `files::sameBytes`; l'impronta corta scritta nove
+  volte a mano → `files::footprint` (le lunghezze restano quelle già su disco); `braced` (Project e Figures) → una sola;
+  in QML la rilettura delle tre revisioni (la coda, i quattro segnali, la visibilità; due su tre si rileggevano anche a
+  fine lavoro, una no) → `TxReloader`. Provate con le foto delle revisioni dopo una decisione.
 - E un giro apposta per trovarne altri: le espressioni regolari sulla stessa sintassi (`\begin`, `\lezione`,
   `\approfondimento`, `\input`, i marcatori, i segni), le funzioni di un file copiate in un altro, le liste di nomi
-  (ambienti, estensioni, stati), le costanti scritte due volte, in C++ e in QML.
+  (ambienti, estensioni, stati), le costanti scritte due volte, in C++ e in QML. **Fatto:** le quattro voci sopra.
 
 **Decisioni dell'utente del 30/11/2026** sulle domande del giro di controllo:
 - una versione nuova con « (2)» nel nome resta com'è: si riconosce dal nome solo se è lo stesso (`files::bare`), se no

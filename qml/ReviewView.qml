@@ -14,28 +14,13 @@ Rectangle {
 
     // Si rilegge, ma una riga uguale a prima resta la stessa: la sua scheda non si rifà. Dopo una decisione una lezione
     // sola, una volta (più segnali vicini, una rilettura); dopo ⌘Z si porta in vista ciò che è cambiato.
-    property string pending: "-"                       // «-» niente; «» tutto; un file: quella lezione
-    property bool revealChange: false
-    function later(scope) {
-        pending = pending === "-" ? scope : pending === scope ? scope : ""
-        Qt.callLater(flush)
+    TxReloader {
+        active: root.visible
+        onReread: (scope, reveal) => {
+            const next = scope !== "" ? deck.merged(root.items, Workspace.reviewItems(root.section, true, scope), scope, reveal) : null
+            root.items = next !== null ? next : deck.merged(root.items, Workspace.reviewItems(root.section, true), "", reveal)
+        }
     }
-    function flush() {
-        if (pending === "-" || !root.visible)
-            return
-        const scope = pending, reveal = revealChange
-        pending = "-"
-        revealChange = false
-        const next = scope !== "" ? deck.merged(items, Workspace.reviewItems(section, true, scope), scope, reveal) : null
-        items = next !== null ? next : deck.merged(items, Workspace.reviewItems(section, true), "", reveal)
-    }
-    function reload() { later("") }
-    Component.onCompleted: reload()
-    onVisibleChanged: if (visible) reload()
-    Connections { target: Workspace; function onFilesChanged() { root.later("") } }
-    Connections { target: Workspace; function onTreeChanged() { root.later("") } }
-    Connections { target: Workspace; function onLessonTouched(file) { root.later(file) } }
-    Connections { target: Workspace; function onStepped() { root.revealChange = true; root.later("") } }
 
     // Dall'albero: la lezione, se ha qualcosa da mostrare.
     function showLesson(lesson) { deck.open(lesson) }

@@ -71,6 +71,17 @@ QByteArray sha1(const QByteArray &data)
     return hash.result().toHex();
 }
 
+QString footprint(const QByteArray &data, int length)
+{
+    return QString::fromLatin1(sha1(data).left(length));
+}
+
+bool sameBytes(const QString &a, const QString &b)
+{
+    QFile x(a), y(b);
+    return x.size() == y.size() && x.open(QIODevice::ReadOnly) && y.open(QIODevice::ReadOnly) && x.readAll() == y.readAll();
+}
+
 QString sha1File(const QString &path)
 {
     QFile file(path);

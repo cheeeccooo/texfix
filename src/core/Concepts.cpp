@@ -24,7 +24,7 @@
 namespace tx::concepts {
 
 namespace {
-QString hashOf(const QByteArray &bytes) { return QString::fromLatin1(files::sha1(bytes).left(16)); }
+QString hashOf(const QByteArray &bytes) { return files::footprint(bytes, 16); }
 
 
 // La risposta del modello, con gli id dati da Texfix in ordine.

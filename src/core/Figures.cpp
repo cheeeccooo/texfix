@@ -389,7 +389,7 @@ QString draw(const Project &project, const Settings &settings, const Style &styl
     }
     // un disegno già fatto e pagato per questa stessa richiesta si riusa (un lavoro ripreso)
     const QString cache = workDir(project, figure.id) + "/disegno-"
-                          + QString::fromLatin1(files::sha1((system + parts.join(QChar(0))).toUtf8()).left(12)) + ".tex";
+                          + files::footprint((system + parts.join(QChar(0))).toUtf8()) + ".tex";
     QString code = files::read(cache), error, png;
     try {
         const bool reused = !code.isEmpty() && compile(project, figure.id, code, &png).isEmpty();
@@ -670,13 +670,6 @@ QList<int> unmarked(const QStringList &lines, const Style &style)
     }
     return out;
 }
-// Il testo fra le graffe che cominciano a `from` (bilanciate); -1 in *next se non ci sono.
-QString braced(const QString &text, qsizetype from, qsizetype *next)
-{
-    const qsizetype close = closingBrace(text, from);
-    *next = close < 0 ? -1 : close + 1;
-    return close < 0 ? QString() : text.mid(from + 1, close - from - 1);
-}
 // L'impronta di un .sty per la resa delle figure: il suo testo, senza i pacchetti che i disegni hanno chiesto (le righe
 // \RequirePackage della parte «% Le figure» di texfix.sty dopo quelle fisse). Tenuta per file finché il file non cambia:
 // la si chiede per ogni figura.
@@ -721,7 +714,7 @@ QString keyOf(const Project &project, const QString &id, const QString &lessonFi
     // faceva rifare tutte
     for (const QFileInfo &f : QDir(project.root()).entryInfoList({"*.sty"}, QDir::Files))
         h += f.fileName().toUtf8() + styleStamp(f);
-    return QString::fromLatin1(files::sha1(h).left(12));
+    return files::footprint(h);
 }
 }
 

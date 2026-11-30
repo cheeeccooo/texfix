@@ -140,7 +140,7 @@ Pages Pages::read(const QString &source, const QString &dir, const QString &root
     if (DOCUMENTS.contains(ext) && !root.isEmpty()) {
         QFile f(source);
         const QString media = f.open(QIODevice::ReadOnly)
-            ? QStringLiteral("build/lavori/documenti/") + QString::fromLatin1(files::sha1(f.readAll()).left(12))
+            ? QStringLiteral("build/lavori/documenti/") + files::footprint(f.readAll())
             : QString();
         pages.text = media.isEmpty() ? QString() : tools::documentMarkdown(source, root, media);
         if (!pages.text.trimmed().isEmpty()) {

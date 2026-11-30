@@ -88,12 +88,6 @@ $ENV{'half_error_line'} = 238;
 
 const char *const GITIGNORE = "build/\nsalvataggi/chat/\nsalvataggi/cronologia/\n.DS_Store\n";
 
-// Il contenuto di un gruppo {…} che si apre in `open`, con le graffe dentro bilanciate.
-QString braced(QStringView text, qsizetype open)
-{
-    const qsizetype close = closingBrace(text, open);
-    return close < 0 ? QString() : text.mid(open + 1, close - open - 1).toString();
-}
 
 // Il testo senza i commenti, riga per riga (le righe restano le stesse).
 QString withoutComments(const QString &text)
@@ -204,6 +198,14 @@ QString indentOf(const QString &line)
     while (n < line.size() && line[n].isSpace())
         ++n;
     return line.left(n);
+}
+
+QString braced(QStringView text, qsizetype open, qsizetype *next)
+{
+    const qsizetype close = closingBrace(text, open);
+    if (next)
+        *next = close < 0 ? -1 : close + 1;
+    return close < 0 ? QString() : text.mid(open + 1, close - open - 1).toString();
 }
 
 bool isHeading(QStringView line)

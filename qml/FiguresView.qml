@@ -26,39 +26,24 @@ Rectangle {
     }
     // Si rilegge, ma una riga uguale a prima resta la stessa; dopo una decisione la sua lezione sola, a vista ferma (se no
     // lo scorrimento verso la prossima scatta); dopo ⌘Z si porta in vista ciò che è cambiato.
-    property string pending: "-"                       // «-» niente; «» tutto; un file: quella lezione
-    property bool revealChange: false
-    function later(scope) {
-        pending = pending === "-" ? scope : pending === scope ? scope : ""
-        Qt.callLater(flush)
+    TxReloader {
+        id: reloader
+        active: root.visible
+        onReread: (scope, reveal) => {
+            if (deck.sliding)                          // a vista ferma
+                return deck.whenStill(() => reloader.later(scope, reveal))
+            const next = scope !== "" ? deck.merged(root.items, Workspace.figureItems(scope), scope, reveal) : null
+            root.items = next !== null ? next : deck.merged(root.items, Workspace.figureItems(), "", reveal)
+            if (Workspace.busy)
+                return
+            if (Workspace.unadoptedFigures() > 0)
+                Qt.callLater(root.adoptAsked)
+            else if (root.items.some(i => i.type === "figure" && (i.render === "" || (i.origin !== "" && i.original === ""))))
+                Qt.callLater(Workspace.renderFigures)  // la resa e l'originale che mancano: si fanno in un lavoro
+        }
     }
-    function flush() {
-        if (pending === "-" || !root.visible)
-            return
-        if (deck.sliding)
-            return deck.whenStill(flush)
-        const scope = pending, reveal = revealChange
-        pending = "-"
-        revealChange = false
-        const next = scope !== "" ? deck.merged(items, Workspace.figureItems(scope), scope, reveal) : null
-        items = next !== null ? next : deck.merged(items, Workspace.figureItems(), "", reveal)
-        if (Workspace.busy)
-            return
-        if (Workspace.unadoptedFigures() > 0)
-            Qt.callLater(root.adoptAsked)
-        else if (items.some(i => i.type === "figure" && (i.render === "" || (i.origin !== "" && i.original === ""))))
-            Qt.callLater(Workspace.renderFigures)      // la resa e l'originale che mancano: si fanno in un lavoro
-    }
-    function reload() { later("") }
-    Component.onCompleted: reload()
-    onVisibleChanged: if (visible) reload()
     // le righe si rileggono quando i file cambiano o un lavoro finisce; un'immagine si ricarica solo se il suo file è
     // cambiato (`file`: l'impronta del file nell'indirizzo), e intanto resta quella di prima
-    Connections { target: Workspace; function onFilesChanged() { root.later("") } }
-    Connections { target: Workspace; function onTreeChanged() { root.later("") } }
-    Connections { target: Workspace; function onLessonTouched(file) { root.later(file) } }
-    Connections { target: Workspace; function onStepped() { root.revealChange = true; root.later("") } }
-    Connections { target: Workspace; function onBusyChanged() { if (!Workspace.busy) root.later("") } }
 
     // Dall'albero: la lezione, se ha figure.
     function showLesson(lesson) { deck.open(lesson) }

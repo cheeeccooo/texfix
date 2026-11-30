@@ -82,17 +82,8 @@ Rectangle {
             before[keyOf(r)] = r
         return fresh.map(r => { const o = before[keyOf(r)]; return o && JSON.stringify(o) === JSON.stringify(r) ? o : r })
     }
-    property string pending: "-"                       // «-» niente; «» tutto; un file: quella lezione
-    property bool revealChange: false
-    function later(scope) {
-        pending = pending === "-" ? scope : pending === scope ? scope : ""
-        Qt.callLater(flush)
-    }
-    function flush() {
-        if (pending === "-" || !root.visible)
-            return
-        const scope = pending
-        pending = "-"
+    TxReloader { id: reloader; active: root.visible; onReread: (scope, reveal) => root.reread(scope, reveal) }
+    function reread(scope, revealChange) {
         let fresh = null
         if (scope !== "") {
             const start = items.findIndex(i => i.type === "lesson" && i.lesson === scope)
@@ -107,7 +98,6 @@ Rectangle {
             fresh = Workspace.layoutItems()
         const next = merged(fresh)
         if (revealChange) {                            // la prima mossa che è cambiata
-            revealChange = false
             const before = {}
             for (const r of items)
                 before[keyOf(r)] = r
@@ -126,14 +116,6 @@ Rectangle {
         if (items.some(i => i.oldShots) && !Workspace.busy)
             Qt.callLater(Workspace.refreshShots)
     }
-    function reload() { later("") }
-    Component.onCompleted: reload()
-    onVisibleChanged: if (visible) reload()
-    Connections { target: Workspace; function onFilesChanged() { root.later("") } }
-    Connections { target: Workspace; function onTreeChanged() { root.later("") } }
-    Connections { target: Workspace; function onLessonTouched(file) { root.later(file) } }
-    Connections { target: Workspace; function onStepped() { root.revealChange = true; root.later("") } }
-    Connections { target: Workspace; function onBusyChanged() { if (!Workspace.busy) root.later("") } }
 
     function showLesson(lesson) { currentKey = "" }    // dall'albero: la panoramica
     function showShots() { if (moves.length > 0) currentKey = keyOf(moves[0]) }   // per le prove: la prima scheda
