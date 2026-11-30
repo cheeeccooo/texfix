@@ -16,9 +16,7 @@ namespace tx::styleswitch {
 namespace {
 QString libraryHome();
 }
-}
 
-namespace tx::styleswitch {
 
 Style current(const Project &project)
 {

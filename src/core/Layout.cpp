@@ -1402,9 +1402,7 @@ QList<Shot> shots(const Project &project, const QString &file, const QString &bl
     }
     return out;
 }
-}
 
-namespace tx::layout {
 QString blockName(const Style &style, const QString &kind, const QString &title)
 {
     QString role = kind == "figura" ? QStringLiteral("La figura") : kind == "testo" ? QStringLiteral("Il paragrafo") : QStringLiteral("Il riquadro");
@@ -1414,9 +1412,7 @@ QString blockName(const Style &style, const QString &kind, const QString &title)
                 role = r.label;
     return title.isEmpty() ? role : QStringLiteral("%1 «%2»").arg(role, title);
 }
-}
 
-namespace tx::layout {
 void retake(const Project &project, const Style &style, const QString &file, const QString &block, JobControl *control)
 {
     retake(project, style, file, QStringList{block}, control);
@@ -1534,9 +1530,7 @@ int dropChanged(const Project &project, const QString &file)
         drop(project, file, gone);
     return int(gone.size());
 }
-}
 
-namespace tx::layout {
 int reset(const Project &project, const QString &file)
 {
     const QString path = project.path(file);
@@ -1559,9 +1553,7 @@ int reset(const Project &project, const QString &file)
     QDir(project.path("build/impaginazione/" + QFileInfo(file).completeBaseName())).removeRecursively();
     return qMax(removed, moves);
 }
-}
 
-namespace tx::layout {
 QString written(const QString &text)
 {
     QStringList out;
@@ -1570,9 +1562,7 @@ QString written(const QString &text)
             out << line;
     return out.join('\n');
 }
-}
 
-namespace tx::layout {
 QString reopen(const Project &project, const QString &file, const QString &block)
 {
     QString origin;

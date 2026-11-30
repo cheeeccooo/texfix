@@ -62,9 +62,7 @@ QString bare(const QString &name)
             out += c;
     return out;
 }
-}
 
-namespace tx::files {
 QByteArray sha1(const QByteArray &data)
 {
     thread_local QCryptographicHash hash(QCryptographicHash::Sha1);

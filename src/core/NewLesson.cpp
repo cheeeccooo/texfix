@@ -1,25 +1,26 @@
 #include "core/NewLesson.h"
 
 #include "core/Blocks.h"
+#include "core/Course.h"
 #include "core/Figures.h"
 #include "core/Files.h"
 #include "core/Pages.h"
-#include "core/Course.h"
-#include "core/Sources.h"
 #include "core/Settings.h"
+#include "core/Sources.h"
 #include "core/TexSource.h"
 #include "core/Tools.h"
-#include <algorithm>
-#include <QDirIterator>
-#include <QFile>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 
 #include <QDate>
 #include <QDir>
+#include <QDirIterator>
+#include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QRegularExpression>
+
+#include <algorithm>
 
 using RE = QRegularExpression;
 
