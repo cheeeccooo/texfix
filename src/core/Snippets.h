@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QList>
+#include <QHash>
 #include <QString>
 
 // I piccoli pezzi dei pannelli Rivedi (una domanda, una lettura, un'aggiunta, una didascalia), pronti per essere
@@ -20,6 +21,9 @@ QString prose(const QString &text);
 QString unitLatex(const QString &unit);
 // Gli ambienti delle formule in display (senza l'asterisco): l'unica lista, per i pezzi disegnati e per core/Fix.
 const QStringList &displayEnvironments();
+// I simboli Unicode che il modello scrive, in LaTeX da formula («α» → «\alpha »): l'unica tabella, per la prosa
+// (prose) e per le formule disegnate (app/Formulas).
+const QHash<QChar, QString> &unicodeMath();
 
 // Un pezzo di testo: una parola (con grassetto e corsivo), uno spazio, una formula in linea o a sé, un a capo, un
 // capoverso, uno stacco, una voce d'elenco con la sua etichetta, l'inizio e la fine di un elenco.

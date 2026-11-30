@@ -673,23 +673,9 @@ QList<int> unmarked(const QStringList &lines, const Style &style)
 // Il testo fra le graffe che cominciano a `from` (bilanciate); -1 in *next se non ci sono.
 QString braced(const QString &text, qsizetype from, qsizetype *next)
 {
-    *next = -1;
-    if (from >= text.size() || text[from] != '{')
-        return {};
-    int depth = 0;
-    for (qsizetype k = from; k < text.size(); ++k) {
-        if (text[k] == '\\') {
-            ++k;
-            continue;
-        }
-        if (text[k] == '{')
-            ++depth;
-        else if (text[k] == '}' && --depth == 0) {
-            *next = k + 1;
-            return text.mid(from + 1, k - from - 1);
-        }
-    }
-    return {};
+    const qsizetype close = closingBrace(text, from);
+    *next = close < 0 ? -1 : close + 1;
+    return close < 0 ? QString() : text.mid(from + 1, close - from - 1);
 }
 // L'impronta di un .sty per la resa delle figure: il suo testo, senza i pacchetti che i disegni hanno chiesto (le righe
 // \RequirePackage della parte «% Le figure» di texfix.sty dopo quelle fisse). Tenuta per file finché il file non cambia:

@@ -1,10 +1,26 @@
 #include "core/Snippets.h"
+#include "core/Project.h"
 
 #include <QHash>
 #include <QRegularExpression>
 #include <QSet>
 
 namespace tx::snippets {
+
+const QHash<QChar, QString> &unicodeMath()
+{
+    static const QHash<QChar, QString> map{
+        {u'α', "\\alpha "}, {u'β', "\\beta "}, {u'γ', "\\gamma "}, {u'δ', "\\delta "}, {u'ε', "\\varepsilon "}, {u'ζ', "\\zeta "},
+        {u'η', "\\eta "}, {u'θ', "\\theta "}, {u'λ', "\\lambda "}, {u'μ', "\\mu "}, {u'ν', "\\nu "}, {u'ξ', "\\xi "}, {u'π', "\\pi "},
+        {u'ρ', "\\rho "}, {u'σ', "\\sigma "}, {u'τ', "\\tau "}, {u'φ', "\\varphi "}, {u'χ', "\\chi "}, {u'ψ', "\\psi "}, {u'ω', "\\omega "},
+        {u'Γ', "\\Gamma "}, {u'Δ', "\\Delta "}, {u'Θ', "\\Theta "}, {u'Λ', "\\Lambda "}, {u'Π', "\\Pi "}, {u'Σ', "\\Sigma "},
+        {u'Φ', "\\Phi "}, {u'Ψ', "\\Psi "}, {u'Ω', "\\Omega "}, {u'∞', "\\infty "}, {u'→', "\\to "}, {u'≤', "\\le "}, {u'≥', "\\ge "},
+        {u'≠', "\\ne "}, {u'±', "\\pm "}, {u'·', "\\cdot "}, {u'×', "\\times "}, {u'∈', "\\in "}, {u'≈', "\\approx "},
+        {u'≃', "\\simeq "}, {u'∼', "\\sim "}, {u'≫', "\\gg "}, {u'≪', "\\ll "}, {u'−', "-"}, {u'∂', "\\partial "}, {u'∇', "\\nabla "},
+        {u'∥', "\\parallel "}, {u'⇒', "\\Rightarrow "}, {u'⇔', "\\Leftrightarrow "}, {u'∑', "\\sum "}, {u'∫', "\\int "},
+        {u'√', "\\surd "}, {u'′', "'"}, {u'ℏ', "\\hbar "}, {u'ℓ', "\\ell "}, {u'∝', "\\propto "}, {u'≡', "\\equiv "}, {u'µ', "\\mu "}};
+    return map;
+}
 
 const QStringList &displayEnvironments()
 {
@@ -15,14 +31,16 @@ const QStringList &displayEnvironments()
 namespace {
 using RE = QRegularExpression;
 
+// le lettere e i simboli della tabella che sono un comando, per nome («α» → «alpha»)
 const QHash<QChar, QString> &greek()
 {
-    static const QHash<QChar, QString> map{
-        {u'α', "alpha"}, {u'β', "beta"}, {u'γ', "gamma"}, {u'δ', "delta"}, {u'ε', "varepsilon"}, {u'ζ', "zeta"}, {u'η', "eta"}, {u'θ', "theta"},
-        {u'λ', "lambda"}, {u'μ', "mu"}, {u'ν', "nu"}, {u'ξ', "xi"}, {u'π', "pi"}, {u'ρ', "rho"}, {u'σ', "sigma"}, {u'τ', "tau"}, {u'φ', "varphi"},
-        {u'χ', "chi"}, {u'ψ', "psi"}, {u'ω', "omega"}, {u'Γ', "Gamma"}, {u'Δ', "Delta"}, {u'Θ', "Theta"}, {u'Λ', "Lambda"}, {u'Π', "Pi"},
-        {u'Σ', "Sigma"}, {u'Φ', "Phi"}, {u'Ψ', "Psi"}, {u'Ω', "Omega"}, {u'∞', "infty"}, {u'→', "to"}, {u'≤', "le"}, {u'≥', "ge"}, {u'≠', "ne"},
-        {u'±', "pm"}, {u'·', "cdot"}, {u'×', "times"}, {u'∈', "in"}, {u'∑', "sum"}, {u'∫', "int"}, {u'√', "surd"}, {u'∂', "partial"}};
+    static const QHash<QChar, QString> map = [] {
+        QHash<QChar, QString> out;
+        for (auto it = unicodeMath().begin(); it != unicodeMath().end(); ++it)
+            if (it.value().startsWith('\\'))
+                out.insert(it.key(), it.value().mid(1).trimmed());
+        return out;
+    }();
     return map;
 }
 
@@ -53,8 +71,8 @@ QString plain(const QString &text)
                     o += "\\textbackslash{}";
                 }
             } else if (greek().contains(c)) {
-                QString sub;                           // «ω0»: il numero che segue è un pedice
-                while (i + 1 < s.size() && s[i + 1].isDigit())
+                QString sub;                           // «ω0»: il numero che segue una lettera è un pedice
+                while (c.isLetter() && i + 1 < s.size() && s[i + 1].isDigit())
                     sub += s[++i];
                 o += "$\\" + greek().value(c) + (sub.isEmpty() ? QStringLiteral(" ") : "_{" + sub + "}") + "$";
             } else if (QStringLiteral("%&#_").contains(c)) {
@@ -209,19 +227,13 @@ struct Tokenizer {
     {
         if (i >= s.size() || s[i] != u'{')
             return {};
-        int depth = 0;
-        const qsizetype from = i + 1;
-        for (; i < s.size(); ++i) {
-            if (s[i] == u'\\') {
-                ++i;
-                continue;
-            }
-            if (s[i] == u'{')
-                ++depth;
-            else if (s[i] == u'}' && --depth == 0)
-                return s.mid(from, i++ - from);
+        const qsizetype from = i + 1, close = closingBrace(s, i);
+        if (close < 0) {                               // non si chiude: tutto il resto
+            i = s.size();
+            return s.mid(from);
         }
-        return s.mid(from);
+        i = close + 1;
+        return s.mid(from, close - from);
     }
     // un argomento: un gruppo, un comando, un carattere
     QString arg()

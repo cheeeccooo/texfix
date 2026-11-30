@@ -241,16 +241,7 @@ bool ready()
 // \lim, \max… come in TeX
 QString expand(const QString &in, bool display)
 {
-    static const QHash<QChar, QString> unicode{
-        {u'α', "\\alpha "}, {u'β', "\\beta "}, {u'γ', "\\gamma "}, {u'δ', "\\delta "}, {u'ε', "\\varepsilon "}, {u'ζ', "\\zeta "},
-        {u'η', "\\eta "}, {u'θ', "\\theta "}, {u'λ', "\\lambda "}, {u'μ', "\\mu "}, {u'ν', "\\nu "}, {u'ξ', "\\xi "}, {u'π', "\\pi "},
-        {u'ρ', "\\rho "}, {u'σ', "\\sigma "}, {u'τ', "\\tau "}, {u'φ', "\\varphi "}, {u'χ', "\\chi "}, {u'ψ', "\\psi "}, {u'ω', "\\omega "},
-        {u'Γ', "\\Gamma "}, {u'Δ', "\\Delta "}, {u'Θ', "\\Theta "}, {u'Λ', "\\Lambda "}, {u'Π', "\\Pi "}, {u'Σ', "\\Sigma "},
-        {u'Φ', "\\Phi "}, {u'Ψ', "\\Psi "}, {u'Ω', "\\Omega "}, {u'∞', "\\infty "}, {u'→', "\\to "}, {u'≤', "\\le "}, {u'≥', "\\ge "},
-        {u'≠', "\\ne "}, {u'±', "\\pm "}, {u'·', "\\cdot "}, {u'×', "\\times "}, {u'∈', "\\in "}, {u'≈', "\\approx "},
-        {u'≃', "\\simeq "}, {u'∼', "\\sim "}, {u'≫', "\\gg "}, {u'≪', "\\ll "}, {u'−', "-"}, {u'∂', "\\partial "}, {u'∇', "\\nabla "},
-        {u'∥', "\\parallel "}, {u'⇒', "\\Rightarrow "}, {u'⇔', "\\Leftrightarrow "}, {u'∑', "\\sum "}, {u'∫', "\\int "},
-        {u'√', "\\surd "}, {u'′', "'"}, {u'ℏ', "\\hbar "}, {u'ℓ', "\\ell "}, {u'∝', "\\propto "}, {u'≡', "\\equiv "}, {u'µ', "\\mu "}};
+    const QHash<QChar, QString> &unicode = tx::snippets::unicodeMath();
     auto group = [&](qsizetype &i) {                   // l'argomento in in[i]: {gruppo} o un carattere
         while (i < in.size() && in[i] == u' ')
             ++i;

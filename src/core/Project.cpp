@@ -89,18 +89,8 @@ const char *const GITIGNORE = "build/\nsalvataggi/chat/\nsalvataggi/cronologia/\
 // Il contenuto di un gruppo {…} che si apre in `open`, con le graffe dentro bilanciate.
 QString braced(QStringView text, qsizetype open)
 {
-    int depth = 0;
-    for (qsizetype i = open; i < text.size(); ++i) {
-        const QChar c = text[i];
-        if (c == '\\') {
-            ++i;
-        } else if (c == '{') {
-            ++depth;
-        } else if (c == '}' && --depth == 0) {
-            return text.mid(open + 1, i - open - 1).toString();
-        }
-    }
-    return {};
+    const qsizetype close = closingBrace(text, open);
+    return close < 0 ? QString() : text.mid(open + 1, close - open - 1).toString();
 }
 
 // Il testo senza i commenti, riga per riga (le righe restano le stesse).
@@ -126,6 +116,22 @@ QStringView uncommented(QStringView line)
             return line.left(i);
     }
     return line;
+}
+
+qsizetype closingBrace(QStringView text, qsizetype open)
+{
+    if (open < 0 || open >= text.size() || text[open] != '{')
+        return -1;
+    int depth = 0;
+    for (qsizetype i = open; i < text.size(); ++i) {
+        if (text[i] == '\\')
+            ++i;
+        else if (text[i] == '{')
+            ++depth;
+        else if (text[i] == '}' && --depth == 0)
+            return i;
+    }
+    return -1;
 }
 
 Project::Project(const QString &root) : m_root(QDir::cleanPath(QDir(root).absolutePath())) {}
