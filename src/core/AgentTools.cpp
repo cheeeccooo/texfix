@@ -156,13 +156,10 @@ QString call(const Project &project, const Style &style, const QString &name, co
         return fail(QStringLiteral("«%1» non è una lezione del documento. Le lezioni si vedono con stato_progetto.").arg(lesson));
 
     if (name == "stato_progetto") {
-        const Settings settings = Settings::load(project);
         QStringList lines{QStringLiteral("Progetto «%1». Stile: %2.").arg(project.name(), style.name.isEmpty() ? QStringLiteral("nessuno (article con amsthm)") : style.name)};
         for (const Lesson &l : project.lessons()) {
             const review::Counts open = review::counts(project, l.file);
             QStringList notes;
-            if (settings.isDone(l.file))
-                notes << QStringLiteral("FATTO: non toccarlo senza che l'utente lo confermi");
             if (open.doubts)
                 notes << QStringLiteral("%1 dubbi aperti").arg(open.doubts);
             if (open.declared)

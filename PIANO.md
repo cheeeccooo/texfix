@@ -310,10 +310,10 @@ del passo 8, con le prove e le foto.
   tre colonne). Restano due domande per l'utente, sotto.
 
 **Domande per l'utente dalla rilettura di SPEC (30/11/2026):**
-- **Le lezioni fatte.** SPEC dice che un lavoro del modello su una lezione fatta chiede conferma; il codice invece la
-  salta («Risolvi errori», l'impaginazione) o rifiuta con «La lezione è segnata come fatta: non la tocco», e il piano dei
-  concetti non dice che un argomento di destinazione è fatto (approvarlo vale come conferma, ma l'utente non lo vede).
-  Va bene così, o si chiede conferma? E nel piano si scrive «fatto» accanto alla destinazione?
+- **Le lezioni fatte.** SPEC diceva che un lavoro su una lezione fatta chiede conferma; il codice la saltava o
+  rifiutava. **Deciso dall'utente (30/11/2026): «fatta» non c'è più.** Tolta da impostazioni, albero (il ✓), menu, Rivedi,
+  lavori (errori e righe, impaginazione, «Elimina le impaginazioni», «Avvia»), strumenti e prompt dell'agente, gesti,
+  prove, SPEC. Un `progetto.json` con «fatte» si apre lo stesso: la chiave si ignora e alla prima scrittura sparisce.
 - **L'impaginazione** (§3.9) non ha ancora: una figura lontana da dove se ne parla (spostarla verso il richiamo), una
   frase spezzata al cambio di pagina in un punto brutto, lo spazio verticale e la misura esatta come mosse. Le righe
   sole in cima o in fondo le evita `texfix.sty`. Servono prima del passo 8, o dopo, viste sul documento vero?
@@ -415,6 +415,23 @@ funzione sola che prende ciò che cambia come parametro; una differenza che non 
   e i suoi concetti soli prendono quella data (nel piano si vede e si cambia). Nella prova del passo 4 la ricostruzione
   dell'onda quadra delle note del 29/09 sarebbe andata nella lezione del 29/09; **fatto:** `concepts::inferDates`;
 - F3: «Aggiungi materiale a questo argomento…» basta così, la lezione la dicono le date.
+
+## Passo 7 ter — Riottimizzare ciò che si è rallentato · da fare
+
+Chiesto dall'utente il 30/11/2026: ciò che una modifica ha rallentato, o che si è visto essere ottimizzabile ancora di
+più, si rimette a posto prima del passo 8, con le misure (`./build.sh misure`) e i tempi delle prove.
+- **I giri nuovi dell'impaginazione** (figure lontane, capoversi a cavallo): le prove dell'impaginazione che c'erano sono
+  passate da 183 a 195 secondi. Il costo è `Pass::paragraphs`, che a ogni giro rifà `measure` (una compilazione e una
+  domanda a SyncTeX per blocco) solo per sapere quali blocchi di testo sono a cavallo: `holes`, subito dopo, compila e
+  misura di nuovo. Una misura sola per giro, passata ai giri che la usano, o i blocchi a cavallo ricavati da quella di
+  `units`. Anche `farFigures`, quando c'è un'etichetta citata, compila e chiede a SyncTeX ogni citazione a ogni giro.
+- **`layoutSpacing`** prova fino a sei combinazioni di spazio per caso, ognuna una compilazione: si può stimare dalla
+  misura quanti millimetri servono e provare solo quella (e la successiva).
+- **«Blocchi di una lezione»** nelle misure: da 0,18 a 0,22 ms dopo che `blocks::opens` ha preso il posto dei
+  `startsWith` (le espressioni di `headingIn`, `lessonIn`, `deepeningIn`). Una lettura in un passo solo della riga.
+- **Le prove intere** sono passate da 265 a 420 secondi, per le tre prove nuove dell'impaginazione (che cercano il caso
+  giusto compilando molte varianti): cercare la variante con una stima, o tenere fisse quelle trovate.
+- Ogni altra lentezza trovata strada facendo si aggiunge qui.
 
 ## Passo 8 — latexgne new 2 · da fare
 

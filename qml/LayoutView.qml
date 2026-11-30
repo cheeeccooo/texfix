@@ -33,7 +33,7 @@ Rectangle {
         const out = []
         for (const item of items) {
             if (item.type === "lesson")
-                out.push({ lesson: item.lesson, title: item.title, done: item.done === true, todo: false, fresh: false, cards: [] })
+                out.push({ lesson: item.lesson, title: item.title, todo: false, fresh: false, cards: [] })
             else if (item.type === "todo") {
                 out[out.length - 1].todo = true
                 out[out.length - 1].fresh = item.fresh
@@ -270,7 +270,7 @@ Rectangle {
                     Column {
                         id: lessonGroup
                         required property string key
-                        readonly property var modelData: root.groupOf[key] || ({ lesson: key, title: "", cards: [], todo: false, fresh: false, done: false })
+                        readonly property var modelData: root.groupOf[key] || ({ lesson: key, title: "", cards: [], todo: false, fresh: false })
                         readonly property int pending: modelData.cards.filter(c => root.isOpen(c)).length
                         readonly property bool canRest: modelData.cards.some(c => c.state === "fatta" && c.role !== "rifare")
                         ListModel { id: tileModel }
@@ -292,7 +292,7 @@ Rectangle {
                             // una porta sola per rimpaginare: dal punto cambiato (se la lezione è cambiata) o tutta da capo
                             TxButton {
                                 id: againButton
-                                visible: !lessonGroup.modelData.fresh && !lessonGroup.modelData.done
+                                visible: !lessonGroup.modelData.fresh
                                 text: "Impagina di nuovo…"
                                 hint: "Rimpagina questa lezione: dal punto cambiato in giù, o tutta da capo"
                                 enabled: !Workspace.busy

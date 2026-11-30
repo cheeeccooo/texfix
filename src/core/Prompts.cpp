@@ -323,7 +323,6 @@ Che cosa usare:
 - una domanda sul corso, su una lezione, su come funziona Texfix: rispondi leggendo i file.
 
 Regole che valgono sempre:
-- un argomento FATTO (stato_progetto lo dice) si tocca solo se l'utente lo chiede: dillo nel piano;
 - le righe `% @L3.7 · fonte p.2` sono i marcatori dei blocchi e `% img src3-01` i segni delle figure: servono a indicare i blocchi nei piani;
 - alla fine di' sempre in una riga dove deve guardare l'utente e che cosa deve premere (per esempio: «Il piano è aperto: guardalo e premi Avvia»).
 )") + "\nREGOLE EDITORIALI\n\n" + rules::forPrompt(rules::allIds(), settings.profile) + "\n\nSTILE DEL DOCUMENTO\n\n" + style.forPrompt();

@@ -215,7 +215,7 @@ public:
     Q_INVOKABLE void stop();
 
     // Rivedi dubbi e Rivedi correzioni. Le righe da mostrare, lezione per lezione: type (lesson | doubt | declared) e i
-    // loro dati; con summary anche ciò che è già deciso e le lezioni fatte. Ogni decisione è un passo della cronologia.
+    // loro dati; con summary anche ciò che è già deciso. Ogni decisione è un passo della cronologia.
     Q_INVOKABLE QVariantList reviewItems(const QString &section, bool summary, const QString &only = {}) const;
     Q_INVOKABLE void chooseReading(const QString &lesson, const QString &id, int reading);
     Q_INVOKABLE void reopenDoubt(const QString &lesson, const QString &id, bool revert);
@@ -434,7 +434,6 @@ public:
     Q_INVOKABLE QVariantList settingChoices(const QString &key) const;     // value, label
     Q_INVOKABLE QString setting(const QString &key) const;
     Q_INVOKABLE void setSetting(const QString &key, const QString &value);
-    Q_INVOKABLE void setDone(const QString &lesson, bool done);            // «Fatta»
 
     // Lo stile del progetto. importStyle copia un .sty nel progetto e lo descrive: error, name, environments (name,
     // role, color) da confermare se non era già descritto (described). applyStyle passa a quello stile (vuoto:

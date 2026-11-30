@@ -385,7 +385,6 @@ Rectangle {
                             }
                             TxLabel {
                                 text: (lessonRow.pending > 0 ? lessonRow.pending + " da rivedere su " + lessonRow.modelData.cards.length : "tutto deciso, " + lessonRow.modelData.cards.length)
-                                      + (lessonRow.modelData.row.done === true ? " · argomento fatto" : "")
                                 color: lessonRow.pending > 0 ? Theme.warn : Theme.textFaint
                                 font.pixelSize: Theme.smallSize
                             }

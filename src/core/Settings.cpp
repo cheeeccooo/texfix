@@ -66,14 +66,6 @@ bool Settings::setValue(const QString &key, const QString &value)
     return false;
 }
 
-void Settings::setDone(const QString &lesson, bool on)
-{
-    if (on)
-        done.insert(lesson, QDateTime::currentDateTime().toString(Qt::ISODate));
-    else
-        done.remove(lesson);
-}
-
 Settings Settings::load(const Project &project)
 {
     Settings s;
@@ -88,20 +80,15 @@ Settings Settings::load(const Project &project)
         s.packages << name.toString();
     for (const QJsonValue &line : root.value("macro_portate").toArray())
         s.carried << line.toString();
-    const QJsonObject done = root.value("fatte").toObject();
-    for (auto it = done.begin(); it != done.end(); ++it)
-        s.done.insert(it.key(), it.value().toString());
     return s;
 }
 
 bool Settings::save(const Project &project) const
 {
-    QJsonObject choices, doneObject;
+    QJsonObject choices;
     for (const char *key : KEYS)
         choices.insert(QLatin1String(key), value(key));
-    for (auto it = done.begin(); it != done.end(); ++it)
-        doneObject.insert(it.key(), it.value());
-    QJsonObject root{{"formato", Project::FORMAT}, {"impostazioni", choices}, {"fatte", doneObject}};
+    QJsonObject root{{"formato", Project::FORMAT}, {"impostazioni", choices}};
     if (!style.isEmpty())
         root.insert("stile", style);
     if (!program.isEmpty())

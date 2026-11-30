@@ -279,8 +279,6 @@ Item {
                 Workspace.checkpoint(argument)
             } else if (name === "scrivi") {
                 Workspace.save(argument.split(" ")[0], argument.substring(argument.indexOf(" ") + 1))
-            } else if (name === "fatta") {
-                Workspace.setDone(argument, true)
             } else if (name === "scegli") {
                 const a = argument.split(" ")
                 Workspace.chooseReading(a[0], a[1], parseInt(a[2]))

@@ -30,7 +30,6 @@ Rectangle {
         property string detail
         property color dot: "transparent"
         property string number
-        property bool done: false
         property bool lesson: false
         property int indent: 0                         // le righe dentro una lezione stanno più a destra
         property string arrow                          // «▸» o «▾» se la riga ha qualcosa dentro; un clic lì apre solo il ramo
@@ -51,11 +50,10 @@ Rectangle {
             Text { visible: row.arrow !== ""; text: row.arrow; color: Theme.textMuted; font.pixelSize: 20; Layout.preferredWidth: 16; horizontalAlignment: Text.AlignHCenter }
             Rectangle {
                 visible: row.dot.a > 0
-                implicitWidth: row.done ? 12 : 8
+                implicitWidth: 8
                 implicitHeight: implicitWidth
                 radius: implicitWidth / 2
                 color: row.dot
-                Text { anchors.centerIn: parent; visible: row.done; text: "✓"; color: Theme.onAccent; font.pixelSize: 9; font.weight: Font.Bold }
             }
             TxLabel { visible: row.number !== ""; text: row.number; color: Theme.textMuted; font.features: { "tnum": 1 } }
             TxLabel { Layout.fillWidth: true; text: row.name }
@@ -75,7 +73,6 @@ Rectangle {
                     return                             // un lavoro, non un file
                 fileMenu.file = row.file
                 fileMenu.lesson = row.lesson
-                fileMenu.done = row.done
                 fileMenu.reviews = row.reviews
                 fileMenu.prepare()
                 fileMenu.popup()
@@ -139,7 +136,6 @@ Rectangle {
         id: fileMenu
         property string file
         property bool lesson
-        property bool done
         property var reviews: []
         readonly property bool text: file.endsWith(".tex") || file.endsWith(".sty")
         // «Rivedi» c'è solo per una lezione: il sottomenu si mette e si toglie prima di aprire
@@ -173,9 +169,8 @@ Rectangle {
         }
         MenuItem { text: "Aggiungi materiale a questo argomento…"; visible: fileMenu.lesson; height: visible ? implicitHeight : 0; onTriggered: root.sourcesAsked(fileMenu.file) }
         MenuItem { text: "Riconosci di nuovo"; visible: Workspace.isQueued(fileMenu.file); height: visible ? implicitHeight : 0; onTriggered: Workspace.sortMaterial([fileMenu.file]) }
-        MenuItem { text: "Impagina di nuovo, tutta da capo"; visible: fileMenu.lesson && !fileMenu.done; height: visible ? implicitHeight : 0; enabled: !Workspace.busy; onTriggered: root.repaginateAsked(fileMenu.file) }
+        MenuItem { text: "Impagina di nuovo, tutta da capo"; visible: fileMenu.lesson; height: visible ? implicitHeight : 0; enabled: !Workspace.busy; onTriggered: root.repaginateAsked(fileMenu.file) }
         MenuItem { text: "Fai decidere al modello tutti i dubbi"; visible: fileMenu.lesson; height: visible ? implicitHeight : 0; onTriggered: Workspace.decideDoubts(fileMenu.file, []) }
-        MenuItem { text: fileMenu.done ? "Non è più fatto" : "Segna come fatto"; visible: fileMenu.lesson; height: visible ? implicitHeight : 0; onTriggered: Workspace.setDone(fileMenu.file, !fileMenu.done) }
     }
 
     // Rivedi, di una lezione: dubbi, correzioni, impaginazione, figure, con quanto resta (✓: tutto deciso)
@@ -281,8 +276,7 @@ Rectangle {
                     name: modelData.title
                     number: ""
                     detail: modelData.detail
-                    dot: modelData.done ? Theme.good : root.dotColor(modelData.state)
-                    done: modelData.done
+                    dot: root.dotColor(modelData.state)
                     status: modelData.status || ""
                     reviews: modelData.rows
                         lesson: true

@@ -10,7 +10,7 @@
 namespace tx {
 
 // Ciò che il progetto ricorda di sé, in salvataggi/progetto.json: le scelte che valgono per ogni lavoro, le regole
-// del progetto, lo stile, le lezioni fatte. Un file solo; lo segue la cronologia.
+// del progetto, lo stile. Un file solo; lo segue la cronologia.
 struct Settings {
     QString writing = "studio";            // come si scrive: studio (da studiare) | fedele (uno a uno)
     QString quality = "bilanciata";        // veloce | bilanciata | massima
@@ -22,14 +22,11 @@ struct Settings {
     QString style;                         // lo stile importato (<nome>.sty nella radice); vuoto: nessuno
     QStringList packages;                  // i pacchetti che le figure chiedono oltre lo stile (circuitikz…)
     QStringList carried;                   // le definizioni delle macro dello stile di prima che le lezioni usano ancora
-    QMap<QString, QString> done;           // lezione fatta → quando
     QString program;                       // il programma o l'indice del corso (in docs/), per l'ordine degli argomenti
 
     static Settings load(const Project &project);
     bool save(const Project &project) const;
 
-    bool isDone(const QString &lesson) const { return done.contains(lesson); }
-    void setDone(const QString &lesson, bool on);
 
     // Le scelte possibili di una voce: valore e nome per l'utente.
     struct Choice {

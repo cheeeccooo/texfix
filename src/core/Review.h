@@ -72,11 +72,9 @@ struct Counts {
 };
 Counts counts(const Project &project, const QString &lesson);
 
-// Ciò che Rivedi dubbi o Rivedi correzioni mostra di una lezione: una lezione fatta solo nel riepilogo, e ciò che è già
-// deciso solo nel riepilogo; quanti ne restano aperti, e i pezzi dell'argomento per dire in quale lezione cade ognuno.
+// Ciò che Rivedi dubbi o Rivedi correzioni mostra di una lezione: ciò che è già deciso solo nel riepilogo; quanti ne restano aperti, e i pezzi dell'argomento per dire in quale lezione cade ognuno.
 struct Shown {
     Lesson lesson;
-    bool done = false;
     int open = 0;
     QList<Doubt> doubts;
     QList<Declared> declared;
@@ -87,12 +85,12 @@ QList<Shown> shown(const Project &project, const Settings &settings, const QStri
 
 // Una lezione per chi guarda l'albero: quanto c'è e quanto resta di dubbi, aggiunte e correzioni, figure e mosse di
 // impaginazione, se è da impaginare, e lo stato a parole. `compiled` com'è andata l'ultima compilazione (good, warn, bad,
-// idle) e `said` il suo riassunto; `text` il testo della lezione. Una lezione fatta non ha niente da rivedere.
+// idle) e `said` il suo riassunto; `text` il testo della lezione.
 struct Summary {
     int doubts = 0, doubtsOpen = 0, declared = 0, declaredOpen = 0, figures = 0, figuresOpen = 0, moves = 0, movesOpen = 0;
-    bool done = false, paginate = false;   // paginate: compila pulita e non è impaginata
+    bool paginate = false;                 // compila pulita e non è impaginata
     QString status;
-    int toReview() const { return done ? 0 : doubtsOpen + declaredOpen + figuresOpen; }
+    int toReview() const { return doubtsOpen + declaredOpen + figuresOpen; }
 };
 Summary summarize(const Project &project, const Settings &settings, const QString &lesson, const QString &text, const QString &compiled,
                   const QString &said);

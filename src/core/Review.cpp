@@ -432,9 +432,6 @@ QList<Shown> shown(const Project &project, const Settings &settings, const QStri
             continue;
         Shown s;
         s.lesson = lesson;
-        s.done = settings.isDone(lesson.file);
-        if (s.done && !summary)
-            continue;
         s.pieces = course::pieces(files::read(project.path(lesson.file)));
         if (section == "dubbi") {
             for (const Doubt &d : doubts(project, lesson.file)) {
@@ -470,13 +467,10 @@ Summary summarize(const Project &project, const Settings &settings, const QStrin
     out.figuresOpen = figures::pending(project, lesson);
     out.moves = int(layout::moves(project, lesson).size());
     out.movesOpen = layout::toReview(project, lesson);
-    out.done = settings.isDone(lesson);
-    out.paginate = !out.done && compiled == "good" && layout::needed(project, lesson);
+    out.paginate = compiled == "good" && layout::needed(project, lesson);
     using words::plural;
     // la compilazione, poi ciò che resta da rivedere
-    if (out.done)
-        out.status = QStringLiteral("Fatta.");
-    else if (compiled == "bad")
+    if (compiled == "bad")
         out.status = QStringLiteral("Non compila") + (said.isEmpty() ? QString() : ": " + said) + '.';
     else if (compiled == "warn")
         out.status = QStringLiteral("Compila") + (said.isEmpty() ? QString() : ", con " + said) + '.';
@@ -484,7 +478,7 @@ Summary summarize(const Project &project, const Settings &settings, const QStrin
         out.status = QStringLiteral("Compila senza problemi.");
     else
         out.status = QStringLiteral("Non ancora compilata.");
-    if (!out.done) {
+    {
         QStringList left;
         if (out.doubtsOpen)
             left << plural(out.doubtsOpen, "dubbio", "dubbi");

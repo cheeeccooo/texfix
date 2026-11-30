@@ -424,7 +424,7 @@ Result execute(const Project &project, const Settings &settings, const Style &st
         if (settings.layout == "da_sola") {
             const QStringList touched = History::changedSince(project.root(), copy);
             for (const Lesson &lesson : project.lessons()) {
-                if (!touched.contains(lesson.file) || settings.isDone(lesson.file) || !layout::needed(project, lesson.file))
+                if (!touched.contains(lesson.file) || !layout::needed(project, lesson.file))
                     continue;
                 if (control && (control->stopped() || control->pausedUntil().isValid()))
                     break;

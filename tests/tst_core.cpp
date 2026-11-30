@@ -121,13 +121,10 @@ private slots:
         QVERIFY(s.setValue("qualita", "massima"));
         QVERIFY(!s.setValue("qualita", "infinita"));
         QVERIFY(!s.setValue("non_esiste", "x"));
-        s.setDone("src/src1.tex", true);
         QVERIFY(s.save(p));
         const Settings back = Settings::load(p);
         QCOMPARE(back.quality, "massima");
         QCOMPARE(back.profile.name, "Neutro");                                        // un progetto nuovo parte dal Neutro
-        QVERIFY(back.isDone("src/src1.tex"));
-        QVERIFY(!back.isDone("src/src2.tex"));
         QVERIFY(Project::isProject(p.root()));
         QVERIFY(Project::incompatible(p.root()).isEmpty());
         files::write(p.path(Project::STATE), "{\"formato\": 1}\n");                   // un progetto di prima non si apre
@@ -1393,9 +1390,6 @@ private slots:
         QString main = files::read(p.path("main.tex"));
         files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/src1.tex}\n\\end{document}"));
         files::write(p.path("src/src1.tex"), "\\lezione{1}{01/10/2026}\n\\section{Limiti}\nTesto \\nonesiste.\n");
-        Settings s = Settings::load(p);
-        s.setDone("src/src1.tex", true);
-        s.save(p);
         const Style style = Style::classic();
         auto ask = [&](const QJsonObject &request) { return QJsonDocument::fromJson(agent::handle(p, style, QJsonDocument(request).toJson(QJsonDocument::Compact))).object(); };
 
@@ -1411,7 +1405,7 @@ private slots:
             return ask({{"id", "x"}, {"method", "tools/call"}, {"params", QJsonObject{{"name", name}, {"arguments", arguments}}}}).value("result").toObject();
         };
         const QString state = callTool("stato_progetto", {}).value("content").toArray().first().toObject().value("text").toString();
-        QVERIFY2(state.contains("- src/src1.tex: argomento «Limiti» (FATTO"), qPrintable(state));
+        QVERIFY2(state.contains("- src/src1.tex: argomento «Limiti»"), qPrintable(state));
         QVERIFY2(state.contains("\n  - lezione 1 del 01/10/2026"), qPrintable(state));
         QVERIFY(callTool("compila_lezione", {{"lezione", "src/altro.tex"}}).value("isError").toBool());
         QVERIFY(callTool("non_esiste", {}).value("isError").toBool());
@@ -1420,6 +1414,7 @@ private slots:
             QVERIFY(!built.value("isError").toBool());
             QVERIFY(built.value("content").toArray().first().toObject().value("text").toString().startsWith("- errore, src/src1.tex riga 3: Undefined control sequence"));
         }
+        const Settings s = Settings::load(p);
         QVERIFY(prompts::chat(s, style).contains("## Come si scrive"));
         QVERIFY(prompts::chat(s, style).contains("non scrivi né cambi file"));
 
@@ -3966,13 +3961,6 @@ private slots:
         QCOMPARE(course::pieceAt(course::pieces("\\section{S}\n\\lezione{1}{01/10/2026}\nUno.\n\\lezione{2}{08/10/2026}\nDue.\n"), 5),
                  "Lezione 2 · 8 ottobre 2026");
         QCOMPARE(course::pieceAt(course::pieces(text), 3), QString());                 // una lezione sola: niente da dire
-        s.setDone("src/src1.tex", true);
-        QVERIFY(review::shown(p, s, "dubbi", false).isEmpty());
-        QCOMPARE(review::shown(p, s, "dubbi", true).size(), 1);
-        sum = review::summarize(p, s, "src/src1.tex", text, "good", {});
-        QCOMPARE(sum.toReview(), 0);
-        QVERIFY(!sum.paginate);
-        QCOMPARE(sum.status, "Fatta.");
     }
 
     // «Ridisegno le figure» nel motore: la coda si riempie anche mentre gira (una figura una volta), ogni figura pronta lo

@@ -113,7 +113,7 @@ QVariantList Workspace::reviewItems(const QString &section, bool summary, const 
             rows << QVariantMap{{"type", "declared"}, {"lesson", d.lesson}, {"kind", d.kind}, {"text", d.text}, {"hash", d.hash},
                                 {"state", d.state}, {"open", d.state == "aperta"}, {"line", d.line}, {"piece", course::pieceAt(lesson.pieces, d.line)}};
         // in Rivedi correzioni anche gli errori e le righe fuori misura dell'ultima compilazione: portano a «Sistema»
-        if (section != "dubbi" && !lesson.done)
+        if (section != "dubbi")
             for (const QVariant &v : m_issues) {
                 const QVariantMap issue = v.toMap();
                 if (issue.value("file").toString() != lesson.lesson.file)
@@ -125,7 +125,7 @@ QVariantList Workspace::reviewItems(const QString &section, bool summary, const 
             }
         if (rows.isEmpty())
             continue;
-        out << QVariantMap{{"type", "lesson"}, {"lesson", lesson.lesson.file}, {"open", open}, {"done", lesson.done}, {"title", lesson.lesson.title}};
+        out << QVariantMap{{"type", "lesson"}, {"lesson", lesson.lesson.file}, {"open", open}, {"title", lesson.lesson.title}};
         out += rows;
     }
     return out;
@@ -135,11 +135,6 @@ void Workspace::decided(const QString &lesson, const QString &title, const QStri
 {
     if (!error.isEmpty())
         return say(error);
-    if (m_settings.isDone(lesson)) {                   // rimettere mano a una lezione fatta le toglie «fatta»
-        m_settings.setDone(lesson, false);
-        m_settings.save(m_project);
-        emit settingsChanged();
-    }
     checkpoint(title);
     m_selfUntil = QDateTime::currentMSecsSinceEpoch() + 600;   // la scrittura appena fatta: il guardiano dei file non rifà tutto
     refreshLesson(lesson);
@@ -424,7 +419,7 @@ QVariantList Workspace::errorLessons() const
     if (!hasProject())
         return out;
     for (const Lesson &lesson : m_project.lessons())
-        if (m_states.value(lesson.file) == "bad" && !m_settings.isDone(lesson.file))
+        if (m_states.value(lesson.file) == "bad")
             out << QVariantMap{{"file", lesson.file}, {"number", lesson.number},
                                {"errors", m_details.value(lesson.file).section(' ', 0, 0).toInt()}, {"detail", m_details.value(lesson.file)}};
     return out;
@@ -441,7 +436,7 @@ void Workspace::fixAll(const QString &only, bool errorsOnly)
     // le lezioni con errori o righe fuori misura nell'ultima compilazione; quelle fatte si saltano
     QStringList lessons;
     for (const QString &file : m_project.inputs())
-        if ((only.isEmpty() || file == only) && !m_settings.isDone(file) && (m_states.value(file) == "bad" || (!errorsOnly && m_states.value(file) == "warn")) && !m_details.value(file).isEmpty())
+        if ((only.isEmpty() || file == only) && (m_states.value(file) == "bad" || (!errorsOnly && m_states.value(file) == "warn")) && !m_details.value(file).isEmpty())
             lessons << file;
     if (lessons.isEmpty())
         return say(QStringLiteral("Non c'è niente da sistemare."));
@@ -477,7 +472,7 @@ void Workspace::paginate()
         return say(QStringLiteral("C'è già un lavoro in corso."));
     QStringList lessons;
     for (const QString &file : m_project.inputs())
-        if (!m_settings.isDone(file) && QFileInfo::exists(m_project.path(file)) && layout::needed(m_project, file))
+        if (QFileInfo::exists(m_project.path(file)) && layout::needed(m_project, file))
             lessons << file;
     if (lessons.isEmpty())
         return say(QStringLiteral("Niente di nuovo da impaginare."));
@@ -503,8 +498,6 @@ void Workspace::repaginateLesson(const QString &file)
         return;
     if (busy())
         return say(QStringLiteral("C'è già un lavoro in corso."));
-    if (m_settings.isDone(file))
-        return say(QStringLiteral("La lezione è segnata come fatta: non la tocco."));
     checkpoint(QStringLiteral("Modifiche a mano"));
     layout::reset(m_project, file);
     checkpoint(QStringLiteral("Impaginazione tolta: %1").arg(QFileInfo(file).fileName()));   // ⌘Z rimette le mosse com'erano
@@ -606,10 +599,10 @@ QVariantList Workspace::layoutItems(const QString &only) const
             continue;
         const QList<layout::Move> moves = layout::moves(m_project, lesson.file);
         // una lezione che compila pulita e non è ancora impaginata (o è cambiata dopo) è da impaginare: lo si dice
-        const bool todo = !m_settings.isDone(lesson.file) && m_states.value(lesson.file) == "good" && layout::needed(m_project, lesson.file);
+        const bool todo = m_states.value(lesson.file) == "good" && layout::needed(m_project, lesson.file);
         if (moves.isEmpty() && !todo)
             continue;
-        out << QVariantMap{{"type", "lesson"}, {"lesson", lesson.file}, {"done", m_settings.isDone(lesson.file)},
+        out << QVariantMap{{"type", "lesson"}, {"lesson", lesson.file},
                            {"title", lesson.title}};
         if (todo)
             out << QVariantMap{{"type", "todo"}, {"lesson", lesson.file}, {"fresh", !layout::known(m_project, lesson.file)}};
@@ -850,8 +843,6 @@ void Workspace::resetLayout()
     checkpoint(QStringLiteral("Modifiche a mano"));
     int n = 0, lessons = 0;
     for (const QString &file : m_project.inputs()) {
-        if (m_settings.isDone(file))
-            continue;                                  // le lezioni fatte non si toccano
         n += layout::reset(m_project, file);
         ++lessons;
     }

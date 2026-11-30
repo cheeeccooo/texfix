@@ -467,30 +467,26 @@ QVariantMap Workspace::lessonRow(const Lesson &lesson, const QString &text, cons
         if (all > 0)
             rows << QVariantMap{{"name", name}, {"panel", panel}, {"detail", left > 0 ? QString::number(left) : QStringLiteral("✓")}};
     };
-    const bool done = sum.done;
-    if (!done) {
-        counts.doubts += sum.doubtsOpen;
-        counts.declared += sum.declaredOpen;
-        counts.figures += sum.figuresOpen;
-        counts.layout += sum.movesOpen + (sum.paginate ? 1 : 0);   // da impaginare solo ciò che compila pulito
-    }
+    counts.doubts += sum.doubtsOpen;
+    counts.declared += sum.declaredOpen;
+    counts.figures += sum.figuresOpen;
+    counts.layout += sum.movesOpen + (sum.paginate ? 1 : 0);       // da impaginare solo ciò che compila pulito
     QString state = m_states.value(lesson.file, "idle"), detail = m_details.value(lesson.file);
     if (sum.toReview() > 0 && state != "bad") {    // pronta solo quando non resta niente da decidere
         state = "warn";
         detail = QStringLiteral("%1 da rivedere").arg(sum.toReview());
     }
     const QString status = sum.status;
-    row(QStringLiteral("Dubbi"), "rivedi:dubbi", sum.doubts, done ? 0 : sum.doubtsOpen);
-    row(QStringLiteral("Correzioni"), "rivedi:correzioni", sum.declared, done ? 0 : sum.declaredOpen);
-    row(QStringLiteral("Impaginazione"), "rivedi:impaginazione", sum.moves, done ? 0 : sum.movesOpen);
-    row(QStringLiteral("Figure"), "rivedi:figure", sum.figures, done ? 0 : sum.figuresOpen);
+    row(QStringLiteral("Dubbi"), "rivedi:dubbi", sum.doubts, sum.doubtsOpen);
+    row(QStringLiteral("Correzioni"), "rivedi:correzioni", sum.declared, sum.declaredOpen);
+    row(QStringLiteral("Impaginazione"), "rivedi:impaginazione", sum.moves, sum.movesOpen);
+    row(QStringLiteral("Figure"), "rivedi:figure", sum.figures, sum.figuresOpen);
     return QVariantMap{{"file", lesson.file},
                            {"rows", rows}, {"sources", sources}, {"pieces", pieces}, {"status", status},
                            {"number", lesson.number},
                            {"date", lesson.date},
                            {"title", lesson.title.isEmpty() ? QFileInfo(lesson.file).completeBaseName() : lesson.title},
                            {"state", state},
-                           {"done", m_settings.isDone(lesson.file)},
                            {"detail", detail}};
 }
 
@@ -975,18 +971,6 @@ void Workspace::setProjectRules(const QStringList &rules)
         return;
     m_settings.profile.extra = clean;
     profiles::saveToProject(m_project, m_settings.profile);
-    emit settingsChanged();
-}
-
-void Workspace::setDone(const QString &lesson, bool done)
-{
-    if (!hasProject() || m_settings.isDone(lesson) == done)
-        return;
-    checkpoint(QStringLiteral("Modifiche a mano"));
-    m_settings.setDone(lesson, done);
-    m_settings.save(m_project);
-    checkpoint(done ? QStringLiteral("Lezione fatta") : QStringLiteral("Lezione non più fatta"));
-    refreshTree();
     emit settingsChanged();
 }
 
@@ -2044,7 +2028,7 @@ void Workspace::reopenLesson(const QString &lesson, const QString &section)
                 error = review::restore(m_project, lesson, d.hash);
         }
     }
-    decided(lesson, QStringLiteral("Lezione riaperta"), error);      // riaprire toglie «fatta» alla lezione
+    decided(lesson, QStringLiteral("Lezione riaperta"), error);
 }
 
 bool Workspace::showsLesson(const QString &file) const { return hasProject() && m_pdf == Compiler::pdfOf(m_project, file); }

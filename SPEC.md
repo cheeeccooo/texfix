@@ -126,7 +126,7 @@ nome, `fatta` dentro `salvataggi/lezioni/<srcN>.json`, dubbi come stringhe «P1:
 
 ### 3.3 Albero del progetto e stato delle lezioni
 - **[S]** Gruppi dell'albero: Lavori; Argomenti; In arrivo (§3.4); Documento (main, lo stile e il profilo, file fuori dal main); Fonti (gli originali usati, con le lezioni che li usano; «Gestisci» mostra le fonti figlie di ognuno e i genitori di ogni figlia); Da consultare (`docs/`, ci si trascinano file); Esiti; Immagini (chiuso, divise per il file che le usa).
-- **[S]** Un argomento è una riga: pallino dello stato e titolo; dentro, le sue lezioni con la data e le sue fonti. Il pallino è verde (pronto, con ✓ se fatto), giallo (da rivedere), rosso (errori) o grigio (mai compilato); il suggerimento dice lo stato a parole. Dubbi, Correzioni, Impaginazione e Figure, con il loro conto, stanno nel menu del tasto destro («Rivedi ›»: apre il pannello su quell'argomento). *Com'è oggi: prima erano righe dentro la lezione.*
+- **[S]** Un argomento è una riga: pallino dello stato e titolo; dentro, le sue lezioni con la data e le sue fonti. Il pallino è verde (pronto), giallo (da rivedere), rosso (errori) o grigio (mai compilato); il suggerimento dice lo stato a parole. Dubbi, Correzioni, Impaginazione e Figure, con il loro conto, stanno nel menu del tasto destro («Rivedi ›»: apre il pannello su quell'argomento). *Com'è oggi: prima erano righe dentro la lezione.*
 - **[S]** Il nome sta a sinistra; a destra, piccolo, il dettaglio (data, conto, stato). Ogni voce ha il nome intero nel suggerimento.
 - **[S]** Un clic apre ciò che va in una scheda; il doppio clic apre anche ciò che prende la finestra o un'altra app; la freccia apre solo il ramo. Ciò che l'utente apre o chiude resta così fra un aggiornamento e l'altro.
 - **[S]** Lo stato di una lezione mette insieme `\lezione`, le fonti, i dubbi aperti, le aggiunte da tenere, le figure da scegliere o inserire e gli avvisi dell'ultima compilazione. Il documento intero aggiorna tutte le lezioni, un file solo aggiorna la sua.
@@ -262,10 +262,10 @@ Due pannelli con lo stesso codice, lezione per lezione. Il tasto nella barra c'�
   - «Fai decidere al modello tutti i dubbi», anche dal menu della lezione.
   - «Ricorda come regola del progetto» dopo una decisione diversa da ciò che era scritto.
 - **[S]** **Correzioni.** Aggiunte e correzioni del modello: «Tieni», «Togli» (l'ambiente esce dal file e si ricorda per rimetterlo), «Tieni tutto». Ci sono anche errori e righe fuori misura, che portano a «Sistema».
-- **[S]** **Riepilogo**: tutto, anche le lezioni fatte, in ordine di riga. Le voci da decidere e quelle decise con il loro come («✓ Scelta», «✓ Corretto da te», «✓ Deciso dal modello», «✓ Tenuta», «✓ Tolta»).
+- **[S]** **Riepilogo**: tutto, in ordine di riga. Le voci da decidere e quelle decise con il loro come («✓ Scelta», «✓ Corretto da te», «✓ Deciso dal modello», «✓ Tenuta», «✓ Tolta»).
   - Un altro tasto cambia la scelta.
   - «Riapri» rimette la voce da decidere; «Annulla la modifica» rimette anche il passo.
-  - «Riapri tutta» vale per una lezione. Riaprire qualcosa toglie «fatta» alla lezione.
+  - «Riapri tutta» vale per una lezione.
 - **[S]** **Formule disegnate**: domande, letture e aggiunte si vedono subito con le formule disegnate nel programma (MicroTeX, come in Studify: 21/11/2026), nel carattere e nel colore del tema; non identiche al PDF (un riquadro è il suo nome in grassetto) ma senza attese, lampeggi né salti. Una formula che non si legge resta il suo sorgente. La matematica fra `$…$` resta, «ω0» e «V_CB» diventano matematica.
 - **[S]** Il pannello si rilegge quando torna in vista e a ogni ⌘S.
 - **[C]** *(se i dubbi vengono da report in file)* I dubbi vecchi sono stringhe con una lettura sola; il passo si cerca nelle righe del blocco di quella pagina. *→ Vale solo se servono i progetti di prima (D1).*
@@ -328,7 +328,7 @@ Le mosse e le misure sono regole strutturali (§4.1); quanto essere severi è un
 - **[O]** Sessione a rami (`Branch`, `openBranch`, `rework`), comandi `redo/undo/repend/reset/ripristina`, `originali/` e `inizi/` per il reset, «Esci senza salvare» che aspetta il passo in corso. *→ Da ripensare: con la cronologia unica, i rami e i reset propri servono ancora?*
 
 ### 3.10 Errori e righe fuori misura
-- **[S]** Righe troppo larghe o troppo vuote: prima le mosse deterministiche, poi il modello. «Sistema» funziona su una lezione o su tutto, e salta le lezioni fatte.
+- **[S]** Righe troppo larghe o troppo vuote: prima le mosse deterministiche, poi il modello. «Sistema» funziona su una lezione o su tutto.
 - **[S]** Errori di compilazione sistemati dal modello. Quando una lezione non fatta ha errori, nella barra in alto c'è «Risolvi errori» con il conto (il suggerimento dice quali lezioni): sistema le lezioni con errori, non quelle con sole righe fuori misura (decisione del 19/11/2026).
 - **[O]** `Hbox::fixHbox` con schede, proposte, giri; test golden con compilazioni vere.
 
@@ -366,7 +366,6 @@ Le mosse e le misure sono regole strutturali (§4.1); quanto essere severi è un
   - riaprire una chat riprende la sua sessione, oppure riparte con la conversazione nel prompt.
 - **[S]** **L'agente è isolato.** Vede solo il progetto e le regole e può usare gli strumenti del motore. Niente Python, `pdflatex`, git o `~/.claude`. Il prompt di sistema lo compone il programma (`core/Prompts`), con le regole del corso e lo stile.
 - **[S]** Ogni procedura apre una sua chat con il suo nome.
-- **[S]** Le lezioni fatte si toccano solo dopo una conferma.
 - **[O]** È il CLI `claude` lanciato con `--setting-sources "" --disable-slash-commands --strict-mcp-config`. L'agente comunica con righe convenute (`TEXFIX: apri figure`, `TEXFIX: avanzamento N% — …`) e usa `texfix-cli` dalla shell. *→ Decisione D7: resta Claude Code locale (il CLI `claude`, con l'abbonamento dell'utente), per l'agente e per i worker. Decisione D2: `texfix-cli` serve solo all'agente, quindi non è più un programma per l'utente: diventa l'insieme di strumenti che l'app dà all'agente (la forma la sceglie l'architettura). Le righe convenute `TEXFIX:` sono da sostituire con strumenti.*
 
 ### 3.14 Cronologia (⌘Z, ⇧⌘Z)
@@ -381,7 +380,7 @@ Le mosse e le misure sono regole strutturali (§4.1); quanto essere severi è un
 - **[S]** Il programma del corso (§3.5): sceglierlo, cambiarlo, toglierlo.
 - **[S]** Stile: Da studiare · Fedele. Qualità: Veloce · Bilanciata · Massima (oggi i profili `sonnet-low`, `default`, `opus-medium`). Figure delle scansioni: Ridisegna · Ritaglia. Figure dei `.tex`: Tieni · Ridisegna. Impaginazione: da sola · quando lo chiedo.
 - **[S]** Il profilo del progetto (le regole editoriali e le regole in più, §4.1): entra in ogni prompt che scrive o giudica il contenuto e l'agente lo legge. Lo segue la cronologia.
-- **[S]** «Fatta» (menu della lezione): pallino verde con ✓, esce dai pannelli Rivedi; i lavori del modello chiedono conferma; le modifiche a mano restano libere; ⌘Z la annulla.
+- *«Fatta» (una lezione segnata come finita, che i lavori non toccano) non c'è più: decisione dell'utente del 30/11/2026. Ciò che resta da rivedere lo dicono i Rivedi.*
 
 ### 3.16 Version control
 - **[S]** Una scheda fissa accanto a Progetto, con il numero delle modifiche nel titolo. Inizializza, commit (con conferma), cronologia, differenze affiancate. Nei progetti di appunti git lo usa solo l'utente.
@@ -581,6 +580,8 @@ Decisioni del 29/11/2026 (PIANO.md): i progetti delle versioni di prima non si a
 conversione); la struttura è una sola, per argomenti, e la data diventa un modo di riconoscere da quale lezione viene un
 pezzo dentro un argomento; le fonti usate stanno in due cartelle, `fonti/usate/` per gli originali e
 `fonti/usate/pezzi/` per le figlie; `myprofile` resta solo nella libreria dell'utente.
+
+Decisione del 30/11/2026: non c'è più la lezione «fatta»; i lavori trattano tutte le lezioni allo stesso modo.
 
 Le domande D8–D10 come erano poste:
 - **D8. Come Texfix conosce uno stile importato.** (a) Lo stile porta un piccolo file di descrizione (ambienti e ruoli, macro, colori) accanto al `.sty`; `styles` lo avrà, per gli altri lo si scrive all'importazione. (b) All'importazione Texfix legge il `.sty`, trova ambienti e macro, il modello propone i ruoli e l'utente li conferma; il risultato si salva come in (a). Proposta: (b), che produce (a), così ogni stile funziona e quelli già descritti non costano niente.
