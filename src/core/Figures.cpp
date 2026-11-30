@@ -178,7 +178,7 @@ QString picture(const QString &answer)
 QList<Figure> all(const Project &project)
 {
     QList<Figure> out;
-    for (const QJsonValue &v : QJsonDocument::fromJson(files::read(project.path(REGISTRY)).toUtf8()).object().value("figure").toArray())
+    for (const QJsonValue &v : files::readObject(project.path(REGISTRY)).value("figure").toArray())
         out << fromJson(v.toObject());
     return out;
 }
@@ -194,7 +194,7 @@ Figure find(const Project &project, const QString &id)
 void save(const Project &project, const Figure &figure)
 {
     QMutexLocker lock(&g_lock);
-    QJsonArray list = QJsonDocument::fromJson(files::read(project.path(REGISTRY)).toUtf8()).object().value("figure").toArray();
+    QJsonArray list = files::readObject(project.path(REGISTRY)).value("figure").toArray();
     bool found = false;
     for (qsizetype i = 0; i < list.size() && !found; ++i) {
         if (list[i].toObject().value("nome").toString() == figure.id) {
@@ -204,7 +204,7 @@ void save(const Project &project, const Figure &figure)
     }
     if (!found)
         list.append(toJson(figure));
-    files::write(project.path(REGISTRY), QString::fromUtf8(QJsonDocument(QJsonObject{{"figure", list}}).toJson()));
+    files::writeObject(project.path(REGISTRY), QJsonObject{{"figure", list}});
 }
 
 QString lessonOf(const Project &project, const QString &id)

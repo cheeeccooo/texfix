@@ -34,7 +34,7 @@ QString aliveFile(const Project &project) { return project.path("build/lavori/ag
 void remember(const Project &project, qint64 pid, bool on)
 {
     QMutexLocker lock(&g_alive);
-    QJsonObject alive = QJsonDocument::fromJson(files::read(aliveFile(project)).toUtf8()).object();
+    QJsonObject alive = files::readObject(aliveFile(project));
     if (on)
         alive[QString::number(pid)] = QFileInfo(program()).fileName();
     else
@@ -42,7 +42,7 @@ void remember(const Project &project, qint64 pid, bool on)
     if (alive.isEmpty())
         QFile::remove(aliveFile(project));
     else
-        files::write(aliveFile(project), QString::fromUtf8(QJsonDocument(alive).toJson()));
+        files::writeObject(aliveFile(project), alive);
 }
 
 }
@@ -50,7 +50,7 @@ void remember(const Project &project, qint64 pid, bool on)
 int stopStrays(const Project &project)
 {
     QMutexLocker lock(&g_alive);
-    const QJsonObject alive = QJsonDocument::fromJson(files::read(aliveFile(project)).toUtf8()).object();
+    const QJsonObject alive = files::readObject(aliveFile(project));
     int stopped = 0;
     for (auto it = alive.begin(); it != alive.end(); ++it) {
         const qint64 pid = it.key().toLongLong();
@@ -171,7 +171,7 @@ Result run(const Project &project, const Settings &settings, const Style &style,
             e["istruzioni"] = system;
             e["parti"] = QJsonArray{QJsonObject{{"testo", task}}};
             e["flusso"] = stream;
-            files::write(record, QString::fromUtf8(QJsonDocument(e).toJson()));
+            files::writeObject(record, e);
         }
     };
 

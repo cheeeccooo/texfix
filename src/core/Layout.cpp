@@ -28,8 +28,8 @@ namespace tx::layout {
 namespace {
 const char *const REGISTRY = "salvataggi/impaginazione.json";
 
-QJsonObject registry(const Project &project) { return QJsonDocument::fromJson(files::read(project.path(REGISTRY)).toUtf8()).object(); }
-void saveRegistry(const Project &project, const QJsonObject &o) { files::write(project.path(REGISTRY), QString::fromUtf8(QJsonDocument(o).toJson())); }
+QJsonObject registry(const Project &project) { return files::readObject(project.path(REGISTRY)); }
+void saveRegistry(const Project &project, const QJsonObject &o) { files::writeObject(project.path(REGISTRY), o); }
 
 // La lezione senza ciò che vi scrive il programma per ricordare: le righe dell'impaginazione, e il segno di una figura
 // («% img src4-02» in fondo alla riga del suo \begin). Così dare il segno alle figure non cambia la lezione da impaginare.
@@ -498,7 +498,7 @@ void snap(const Project &project, const Style &style, const QString &file, const
         rects[QString::number(p.page - first)] = list;
     }
     rects["testo"] = textHash(files::read(project.path(file)));       // da quale lezione sono fatte
-    files::write(base + ".json", QString::fromUtf8(QJsonDocument(rects).toJson()));
+    files::writeObject(base + ".json", rects);
 }
 // Le pagine in piccolo del prima e del dopo sono la stessa immagine: la mossa non ha cambiato ciò che si vede.
 bool sameShots(const Project &project, const QString &file, const QString &block)
@@ -1390,7 +1390,7 @@ namespace tx::layout {
 QList<Shot> shots(const Project &project, const QString &file, const QString &block, const QString &which)
 {
     const QString base = shotBase(project, file, block, which);
-    const QJsonObject rects = QJsonDocument::fromJson(files::read(base + ".json").toUtf8()).object();
+    const QJsonObject rects = files::readObject(base + ".json");
     const QMap<int, QString> pages = pagesOf(base);
     const int start = pagesOf(base).isEmpty() ? 0 : pagesOf(base).firstKey();          // le chiavi dei contorni partono da qui
     QList<Shot> out;
@@ -1446,7 +1446,7 @@ QStringList oldShots(const Project &project, const QString &file)
         // una mossa che il programma ha fatto, o che è stata applicata, ha un «dopo»: se manca (perso, o la mossa è tornata
         // con la cronologia) si rifà
         const bool owed = m.origin == "fatta" || m.state == "accettata" || m.state == "risolta";
-        const QJsonObject made = QJsonDocument::fromJson(files::read(json).toUtf8()).object();
+        const QJsonObject made = files::readObject(json);
         if (!QFileInfo::exists(json) ? owed : made.value("testo").toString() != now)
             out << m.block;
     }

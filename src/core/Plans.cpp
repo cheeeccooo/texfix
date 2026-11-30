@@ -27,12 +27,12 @@ QList<Info> open(const Project &project)
 
 QJsonObject load(const Project &project, const QString &id)
 {
-    return QJsonDocument::fromJson(files::read(dir(project, id) + "/piano.json").toUtf8()).object();
+    return files::readObject(dir(project, id) + "/piano.json");
 }
 
 bool save(const Project &project, const QString &id, const QJsonObject &plan)
 {
-    return files::write(dir(project, id) + "/piano.json", QString::fromUtf8(QJsonDocument(plan).toJson()));
+    return files::writeObject(dir(project, id) + "/piano.json", plan);
 }
 
 QString create(const Project &project, const QJsonObject &delivered, QString *error)

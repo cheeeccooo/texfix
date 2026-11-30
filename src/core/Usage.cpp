@@ -82,7 +82,7 @@ void load()
     if (g_loaded)
         return;
     g_loaded = true;
-    const QJsonObject saved = QJsonDocument::fromJson(files::read(file()).toUtf8()).object();
+    const QJsonObject saved = files::readObject(file());
     g_state.hours = windowOf(saved.value("five_hour").toObject());
     g_state.week = windowOf(saved.value("seven_day").toObject());
     g_state.seen = QDateTime::fromString(saved.value("seen").toString(), Qt::ISODate);
@@ -145,9 +145,9 @@ void record(const QJsonObject &line)
         learn(g_hoursFrom, g_state.hours, 0.03, g_rate.hours);
         learn(g_weekFrom, g_state.week, 0.01, g_rate.week);
         QDir().mkpath(QFileInfo(file()).path());      // i dati del programma, la prima volta
-        files::write(file(), QString::fromUtf8(QJsonDocument(QJsonObject{{"five_hour", toJson(g_state.hours)}, {"seven_day", toJson(g_state.week)},
+        files::writeObject(file(), QJsonObject{{"five_hour", toJson(g_state.hours)}, {"seven_day", toJson(g_state.week)},
                                                                          {"seen", g_state.seen.toString(Qt::ISODate)},
-                                                                         {"per_dollaro", QJsonObject{{"five_hour", g_rate.hours}, {"seven_day", g_rate.week}}}}).toJson()));
+                                                                         {"per_dollaro", QJsonObject{{"five_hour", g_rate.hours}, {"seven_day", g_rate.week}}}});
         callback = g_callback;
     }
     if (callback)

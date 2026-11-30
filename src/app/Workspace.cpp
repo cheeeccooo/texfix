@@ -318,11 +318,11 @@ void Workspace::open(const QString &path)
     if (!closed.isEmpty() && closed != m_history->digest())
         m_history->renameFirst(QStringLiteral("Modifiche fuori da Texfix"));
     loadSettings();
-    const QJsonObject unrecognized = QJsonDocument::fromJson(files::read(m_project.path(UNRECOGNIZED)).toUtf8()).object();
+    const QJsonObject unrecognized = files::readObject(m_project.path(UNRECOGNIZED));
     for (auto it = unrecognized.begin(); it != unrecognized.end(); ++it)
         m_unrecognized.insert(it.key(), it.value().toString());
 
-    const QJsonObject saved = QJsonDocument::fromJson(files::read(m_project.path(STATES)).toUtf8()).object();
+    const QJsonObject saved = files::readObject(m_project.path(STATES));
     for (auto it = saved.begin(); it != saved.end(); ++it) {
         m_states[it.key()] = it.value().toObject().value("stato").toString();
         m_details[it.key()] = it.value().toObject().value("dettaglio").toString();
@@ -411,9 +411,9 @@ void Workspace::readProposals()
     if (QFileInfo::exists(dir + "/profilo.md")) {
         const rules::Profile proposed = rules::Profile::parse(files::read(dir + "/profilo.md"));
         out << QVariantMap{{"kind", "profilo"}, {"name", proposed.name}, {"now", m_settings.profile.markdown()}, {"proposed", proposed.markdown()},
-                           {"fresh", QJsonDocument::fromJson(files::read(dir + "/profilo.json").toUtf8()).object().value("nuovo").toBool()}};
+                           {"fresh", files::readObject(dir + "/profilo.json").value("nuovo").toBool()}};
     }
-    if (const QJsonObject style = QJsonDocument::fromJson(files::read(dir + "/stile.json").toUtf8()).object(); !style.isEmpty()) {
+    if (const QJsonObject style = files::readObject(dir + "/stile.json"); !style.isEmpty()) {
         const QString name = style.value("nome").toString();
         out << QVariantMap{{"kind", "stile"}, {"name", name}, {"now", files::read(m_project.path(name + ".sty"))},
                            {"proposed", files::read(dir + '/' + name + ".sty")}, {"fresh", style.value("nuovo").toBool()}};
@@ -438,7 +438,7 @@ QString Workspace::acceptProposal(const QString &kind)
     QString note;
     if (kind == "profilo") {
         rules::Profile p = rules::Profile::parse(files::read(dir + "/profilo.md"));
-        const bool fresh = QJsonDocument::fromJson(files::read(dir + "/profilo.json").toUtf8()).object().value("nuovo").toBool();
+        const bool fresh = files::readObject(dir + "/profilo.json").value("nuovo").toBool();
         checkpoint(QStringLiteral("Modifiche a mano"));
         if (const QString error = profiles::saveToProject(m_project, p); !error.isEmpty())
             return error;
@@ -454,7 +454,7 @@ QString Workspace::acceptProposal(const QString &kind)
         loadSettings();
         emit settingsChanged();
     } else if (kind == "stile") {
-        const QJsonObject style = QJsonDocument::fromJson(files::read(dir + "/stile.json").toUtf8()).object();
+        const QJsonObject style = files::readObject(dir + "/stile.json");
         const QString name = style.value("nome").toString();
         const QString sty = dir + '/' + name + ".sty", description = dir + '/' + Style::descriptionFile(name);
         if (!QFileInfo::exists(sty))
@@ -492,7 +492,7 @@ void Workspace::discardProposal(const QString &kind)
         QFile::remove(dir + "/profilo.md");
         QFile::remove(dir + "/profilo.json");
     } else {
-        const QString name = QJsonDocument::fromJson(files::read(dir + "/stile.json").toUtf8()).object().value("nome").toString();
+        const QString name = files::readObject(dir + "/stile.json").value("nome").toString();
         QFile::remove(dir + '/' + name + ".sty");
         QFile::remove(dir + '/' + Style::descriptionFile(name));
         QFile::remove(dir + "/stile.json");
@@ -910,7 +910,7 @@ void Workspace::onBuildFinished(const BuildResult &result)
     QJsonObject saved;
     for (auto it = m_states.cbegin(); it != m_states.cend(); ++it)
         saved[it.key()] = QJsonObject{{"stato", it.value()}, {"dettaglio", m_details.value(it.key())}};
-    files::write(m_project.path(STATES), QString::fromUtf8(QJsonDocument(saved).toJson()));
+    files::writeObject(m_project.path(STATES), saved);
     refreshTree();
 
     if (QFileInfo::exists(result.pdf)) {
@@ -2068,7 +2068,7 @@ void Workspace::keepManual(const QString &lesson, const QString &block, const QS
     if (!hasProject())
         return;
     const QJsonValue entry = QJsonDocument::fromJson(registry.toUtf8()).object().value(lesson);
-    files::write(manualFile(m_project, lesson, block), QString::fromUtf8(QJsonDocument(QJsonObject{{"testo", text}, {"mosse", entry}, {"applicata", layout::written(files::read(m_project.path(lesson)))}}).toJson()));
+    files::writeObject(manualFile(m_project, lesson, block), QJsonObject{{"testo", text}, {"mosse", entry}, {"applicata", layout::written(files::read(m_project.path(lesson)))}});
 }
 
 QVariantList Workspace::layoutItems(const QString &only) const
@@ -2174,17 +2174,17 @@ void Workspace::reopenMove(const QString &lesson, const QString &block)
     const QString textBefore = files::read(m_project.path(lesson));
     // una mossa sistemata a mano: la lezione e le sue mosse tornano com'erano prima della modifica
     const QString kept = manualFile(m_project, lesson, block);
-    const QJsonObject saved = QJsonDocument::fromJson(files::read(kept).toUtf8()).object();
+    const QJsonObject saved = files::readObject(kept);
     QFile::remove(kept);
     // solo se, a parte le mosse, la lezione è ancora quella della modifica: ciò che è stato scritto dopo non si butta
     if (saved.contains("testo") && saved.value("applicata").toString() != layout::written(textBefore)) {
         say(QStringLiteral("La lezione è cambiata dopo la modifica a mano: annullo la scelta, il testo resta com'è."));
     } else if (saved.contains("testo")) {
         const QString registryPath = m_project.path("salvataggi/impaginazione.json");
-        QJsonObject all = QJsonDocument::fromJson(files::read(registryPath).toUtf8()).object();
+        QJsonObject all = files::readObject(registryPath);
         all[lesson] = saved.value("mosse");
         files::write(m_project.path(lesson), saved.value("testo").toString());
-        files::write(registryPath, QString::fromUtf8(QJsonDocument(all).toJson()));
+        files::writeObject(registryPath, all);
         decided(lesson, QStringLiteral("Modifica a mano annullata"), {});
         say(QStringLiteral("Modifica a mano annullata: la lezione è tornata com'era."));
         if (!jobRunning())
@@ -2621,7 +2621,7 @@ void Workspace::saveUnrecognized()
     for (auto it = m_unrecognized.begin(); it != m_unrecognized.end(); ++it)
         if (QFileInfo::exists(m_project.path(it.key())))
             saved.insert(it.key(), it.value());
-    files::write(m_project.path(UNRECOGNIZED), QString::fromUtf8(QJsonDocument(saved).toJson()));
+    files::writeObject(m_project.path(UNRECOGNIZED), saved);
 }
 
 void Workspace::startSortPlan(const QString &id)
@@ -3042,7 +3042,7 @@ void Workspace::loadRun()
         QTimer::singleShot(0, this, [this, until = m_runUntil, cap = m_runCap] {
             later(runTitle(m_runId), [this] { resumeRun(); }, until, QStringLiteral("lavoro:") + m_runId, cap);
         });
-    const QJsonObject view = QJsonDocument::fromJson(files::read(run::folder(m_project, m_runId) + "/vista.json").toUtf8()).object();
+    const QJsonObject view = files::readObject(run::folder(m_project, m_runId) + "/vista.json");
     m_runStarted = 0;
     m_runWorked = qint64(view.value("lavorato").toDouble());
     for (const QJsonValue &v : view.value("cantieri").toArray()) {
@@ -3409,7 +3409,7 @@ QVariantMap Workspace::runCall(int id) const
 {
     if (m_runId.isEmpty())
         return {};
-    const QJsonObject record = QJsonDocument::fromJson(files::read(QStringLiteral("%1/%2.json").arg(run::recordsDir(m_project, m_runId)).arg(id)).toUtf8()).object();
+    const QJsonObject record = files::readObject(QStringLiteral("%1/%2.json").arg(run::recordsDir(m_project, m_runId)).arg(id));
     QVariantList parts;
     for (const QJsonValue &v : record.value("parti").toArray()) {
         const QJsonObject p = v.toObject();

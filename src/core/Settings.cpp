@@ -77,7 +77,7 @@ void Settings::setDone(const QString &lesson, bool on)
 Settings Settings::load(const Project &project)
 {
     Settings s;
-    const QJsonObject root = QJsonDocument::fromJson(files::read(project.path(Project::STATE)).toUtf8()).object();
+    const QJsonObject root = files::readObject(project.path(Project::STATE));
     const QJsonObject choices = root.value("impostazioni").toObject();
     for (const char *key : KEYS)
         s.setValue(key, choices.value(QLatin1String(key)).toString());   // un valore sconosciuto lascia il predefinito
@@ -110,7 +110,7 @@ bool Settings::save(const Project &project) const
         root.insert("pacchetti", QJsonArray::fromStringList(packages));
     if (!carried.isEmpty())
         root.insert("macro_portate", QJsonArray::fromStringList(carried));
-    return files::write(project.path(Project::STATE), QString::fromUtf8(QJsonDocument(root).toJson()));
+    return files::writeObject(project.path(Project::STATE), root);
 }
 
 }

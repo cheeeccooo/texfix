@@ -46,7 +46,7 @@ sort::Estimate spentOf(const QString &records)
 {
     sort::Estimate out;
     for (const QString &name : QDir(records).entryList({"*.json"}, QDir::Files)) {
-        const QJsonObject call = QJsonDocument::fromJson(files::read(records + '/' + name).toUtf8()).object();
+        const QJsonObject call = files::readObject(records + '/' + name);
         (call.value("fase").toString() == "integrate" ? out.agent : out.lessons) += call.value("costo").toDouble();
     }
     return out;
@@ -58,12 +58,12 @@ QString recordsDir(const Project &project, const QString &id) { return folder(pr
 
 QJsonObject load(const Project &project, const QString &id)
 {
-    return QJsonDocument::fromJson(files::read(stateFile(project, id)).toUtf8()).object();
+    return files::readObject(stateFile(project, id));
 }
 
 bool save(const Project &project, const QString &id, const QJsonObject &state)
 {
-    return files::write(stateFile(project, id), QString::fromUtf8(QJsonDocument(state).toJson()));
+    return files::writeObject(stateFile(project, id), state);
 }
 
 QStringList started(const Project &project)

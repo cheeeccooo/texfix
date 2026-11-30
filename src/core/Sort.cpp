@@ -921,7 +921,7 @@ QString estimatesFile() { return files::dataDir() + "/stime.json"; }
 // le correzioni imparate dai lavori di prima, per qualità: {"normale": {"lessons": 1.3, "agent": 0.8}}
 QJsonObject learned()
 {
-    const QJsonObject all = QJsonDocument::fromJson(files::read(estimatesFile()).toUtf8()).object();
+    const QJsonObject all = files::readObject(estimatesFile());
     return all.value("versione").toInt() == ESTIMATE_FORMAT ? all : QJsonObject{};
 }
 }
@@ -1033,7 +1033,7 @@ void learn(const QString &quality, const Estimate &estimated, const Estimate &sp
     adjust("agent", estimated.agent, spent.agent);
     all[key] = mine;
     all["versione"] = ESTIMATE_FORMAT;
-    files::write(estimatesFile(), QString::fromUtf8(QJsonDocument(all).toJson()));
+    files::writeObject(estimatesFile(), all);
 }
 
 }

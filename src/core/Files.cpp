@@ -1,5 +1,7 @@
 #include "core/Files.h"
 
+#include <QJsonDocument>
+
 #include <QCryptographicHash>
 
 #include <QDir>
@@ -70,6 +72,9 @@ QByteArray sha1(const QByteArray &data)
     hash.addData(data);
     return hash.result().toHex();
 }
+
+QJsonObject readObject(const QString &path, bool *ok) { return QJsonDocument::fromJson(read(path, ok).toUtf8()).object(); }
+bool writeObject(const QString &path, const QJsonObject &object) { return write(path, QString::fromUtf8(QJsonDocument(object).toJson())); }
 
 QString dataDir()
 {

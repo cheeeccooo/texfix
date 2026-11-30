@@ -390,7 +390,7 @@ QString Model::ask(const QString &stage, const QString &system, const QStringLis
         if (!record.isEmpty()) {
             e["istruzioni"] = system;
             e["parti"] = recorded;
-            files::write(record, QString::fromUtf8(QJsonDocument(e).toJson()));
+            files::writeObject(record, e);
         }
     };
 

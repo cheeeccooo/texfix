@@ -82,7 +82,7 @@ Holder parse(Holder h, const QJsonObject &answer)
 QJsonObject askKept(const Project &project, Model &model, const QString &cacheKey, const QStringList &parts, const QString &tag, const QString &prompt)
 {
     const QString cache = project.path("build/lavori/concetti/" + cacheKey + ".json");
-    const QJsonObject kept = QJsonDocument::fromJson(files::read(cache).toUtf8()).object();
+    const QJsonObject kept = files::readObject(cache);
     if (!kept.value("concepts").toArray().isEmpty())
         return kept;
     QJsonObject answer;
@@ -95,7 +95,7 @@ QJsonObject askKept(const Project &project, Model &model, const QString &cacheKe
         }
     }
     if (!answer.value("concepts").toArray().isEmpty())
-        files::write(cache, QString::fromUtf8(QJsonDocument(answer).toJson()));
+        files::writeObject(cache, answer);
     return answer;
 }
 }
@@ -225,7 +225,7 @@ QStringList program(const Project &project, Model &model)
         return {};
     }
     const QString cache = project.path("build/lavori/concetti/programma-" + hashOf(seen) + ".json");
-    QJsonObject answer = QJsonDocument::fromJson(files::read(cache).toUtf8()).object();
+    QJsonObject answer = files::readObject(cache);
     if (answer.value("topics").toArray().isEmpty()) {
         try {
             answer = Model::json(model.ask("program", QString::fromUtf8(PROGRAM_PROMPT), parts, "programma")).toObject();
@@ -237,7 +237,7 @@ QStringList program(const Project &project, Model &model)
             answer = {};
         }
         if (!answer.value("topics").toArray().isEmpty())
-            files::write(cache, QString::fromUtf8(QJsonDocument(answer).toJson()));
+            files::writeObject(cache, answer);
     }
     QStringList out;
     for (const QJsonValue &v : answer.value("topics").toArray()) {
@@ -288,7 +288,7 @@ QList<Unit> unite(const Project &project, Model &model, const QList<Holder> &fre
     };
     // tenuta: le stesse fonti con le stesse decisioni non si richiedono
     const QString cache = project.path("build/lavori/concetti/uniti-" + hashOf((QString::fromUtf8(UNITE_PROMPT) + request.join('\n') + previous).toUtf8()) + ".json");
-    QJsonObject answer = QJsonDocument::fromJson(files::read(cache).toUtf8()).object();
+    QJsonObject answer = files::readObject(cache);
     QString problem = answer.isEmpty() ? QStringLiteral("-") : check(answer);
     for (int attempt = 0; attempt < 2 && !problem.isEmpty(); ++attempt) {
         QStringList parts{request.join('\n')};
@@ -312,7 +312,7 @@ QList<Unit> unite(const Project &project, Model &model, const QList<Holder> &fre
             *failure = QStringLiteral("i concetti delle fonti, messi insieme, non tornano (%1)").arg(problem);
         return {};
     }
-    files::write(cache, QString::fromUtf8(QJsonDocument(answer).toJson()));
+    files::writeObject(cache, answer);
     for (const QJsonValue &v : answer.value("units").toArray()) {
         const QJsonObject u = v.toObject();
         Unit unit{QStringLiteral("U%1").arg(++n), u.value("name").toString().trimmed(), {}, u.value("date").toString().trimmed(), {}, {}};
@@ -629,7 +629,7 @@ Survey survey(const Project &project, const QString &quality, const QStringList 
         out.failure = failure;
     }
     out.cost = model.cost();
-    files::write(project.path("build/lavori/concetti/ultima-mappa.json"), QString::fromUtf8(QJsonDocument(out.toJson()).toJson()));
+    files::writeObject(project.path("build/lavori/concetti/ultima-mappa.json"), out.toJson());
     return out;
 }
 

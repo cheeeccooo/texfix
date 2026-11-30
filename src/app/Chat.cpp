@@ -401,7 +401,7 @@ void Chat::save() const
     if (!workspace->hasProject() || m_id.isEmpty())
         return;
     const QJsonObject chat{{"sessione", m_session}, {"modello", m_model}, {"titolo", m_title}, {"messaggi", QJsonArray::fromVariantList(m_messages)}};
-    files::write(workspace->project().path("salvataggi/chat/" + m_id + ".json"), QString::fromUtf8(QJsonDocument(chat).toJson()));
+    files::writeObject(workspace->project().path("salvataggi/chat/" + m_id + ".json"), chat);
 }
 
 // All'apertura del progetto torna l'ultima chat, per riprenderla.
@@ -421,7 +421,7 @@ void Chat::openChat(const QString &id)
     const QString path = workspace->project().path("salvataggi/chat/" + id + ".json");
     if (running() || !QFileInfo::exists(path))
         return;
-    const QJsonObject chat = QJsonDocument::fromJson(files::read(path).toUtf8()).object();
+    const QJsonObject chat = files::readObject(path);
     m_id = id;
     m_session = chat.value("sessione").toString();
     m_title = chat.value("titolo").toString();
@@ -441,7 +441,7 @@ QVariantList Chat::chats() const
     const QDir dir(workspace->project().path("salvataggi/chat"));
     for (const QString &name : dir.entryList({"*.json"}, QDir::Files, QDir::Name | QDir::Reversed)) {
         const QString id = QFileInfo(name).completeBaseName();
-        const QJsonObject chat = QJsonDocument::fromJson(files::read(dir.filePath(name)).toUtf8()).object();
+        const QJsonObject chat = files::readObject(dir.filePath(name));
         const QString title = chat.value("titolo").toString();
         const QDateTime when = QDateTime::fromString(id, "yyyyMMdd-HHmmss");
         out << QVariantMap{{"id", id}, {"title", title.isEmpty() ? QStringLiteral("Chat") : title},

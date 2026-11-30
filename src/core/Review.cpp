@@ -23,8 +23,6 @@ namespace tx::review {
 namespace {
 const char *const DECLARED = "salvataggi/correzioni.json";
 
-QJsonObject readJson(const QString &path) { return QJsonDocument::fromJson(files::read(path).toUtf8()).object(); }
-bool writeJson(const QString &path, const QJsonObject &o) { return files::write(path, QString::fromUtf8(QJsonDocument(o).toJson())); }
 
 QString hashOf(const QString &text)
 {
@@ -57,7 +55,7 @@ QStringList doubtFiles(const Project &project, const QString &lesson)
 QString edit(const Project &project, const QString &lesson, const QString &id, const std::function<QString(QJsonObject &, QString &)> &change)
 {
   for (const QString &path : doubtFiles(project, lesson)) {
-    QJsonObject root = readJson(path);
+    QJsonObject root = files::readObject(path);
     QJsonArray all = root.value("dubbi").toArray();
     for (qsizetype i = 0; i < all.size(); ++i) {
         QJsonObject doubt = all[i].toObject();
@@ -71,7 +69,7 @@ QString edit(const Project &project, const QString &lesson, const QString &id, c
             return QStringLiteral("Non riesco a scrivere la lezione.");
         all[i] = doubt;
         root["dubbi"] = all;
-        return writeJson(path, root) ? QString() : QStringLiteral("Non riesco a salvare la decisione.");
+        return files::writeObject(path, root) ? QString() : QStringLiteral("Non riesco a salvare la decisione.");
     }
   }
     return QStringLiteral("Questo dubbio non c'è più.");
@@ -84,7 +82,7 @@ QList<Doubt> doubts(const Project &project, const QString &lesson)
     const QString text = files::read(project.path(lesson));
     const QString own = project.path(Convert::doubtsFile(lesson));
     for (const QString &path : doubtFiles(project, lesson))
-      for (const QJsonValue &v : readJson(path).value("dubbi").toArray()) {
+      for (const QJsonValue &v : files::readObject(path).value("dubbi").toArray()) {
         const QJsonObject o = v.toObject();
         if (path != own && !text.contains(o.value("ora").toString(o.value("latex").toString())))
             continue;                              // un dubbio rimasto senza lezione: è di chi ha il suo passo
@@ -115,7 +113,7 @@ QString flag(const Project &project, const QString &lesson, const QString &what,
     if (passage.trimmed().isEmpty() || !lineOnce(text, passage))
         return QStringLiteral("Il passo non compare una volta sola nella lezione: copialo esatto, abbastanza lungo da essere unico.");
     const QString path = project.path(Convert::doubtsFile(lesson));
-    QJsonObject all = readJson(path);
+    QJsonObject all = files::readObject(path);
     QJsonArray list = all.value("dubbi").toArray();
     for (const QJsonValue &v : std::as_const(list))           // lo stesso dubbio sullo stesso passo non si apre due volte
         if (v.toObject().value("latex").toString() == passage && v.toObject().value("what").toString() == what)
@@ -133,7 +131,7 @@ QString flag(const Project &project, const QString &lesson, const QString &what,
                             {"what", what}, {"latex", passage}, {"readings", readings}});
     all["dubbi"] = list;
     QDir().mkpath(QFileInfo(path).path());
-    return writeJson(path, all) ? QString() : QStringLiteral("Non riesco a scrivere il dubbio.");
+    return files::writeObject(path, all) ? QString() : QStringLiteral("Non riesco a scrivere il dubbio.");
 }
 
 QString choose(const Project &project, const QString &lesson, const QString &id, int reading)
@@ -179,7 +177,7 @@ QList<Declared> declared(const Project &project, const QString &lesson)
 {
     static const QRegularExpression env(R"(\\begin\{(addedtext|correction)\}(.*?)\\end\{\1\})", QRegularExpression::DotMatchesEverythingOption);
     QList<Declared> out;
-    const QJsonObject saved = readJson(project.path(DECLARED));
+    const QJsonObject saved = files::readObject(project.path(DECLARED));
     QJsonArray kept;                               // l'impronta è del contenuto: vale anche se il pezzo ha cambiato file
     for (const QJsonValue &list : saved.value("tenute").toObject())
         for (const QJsonValue &h : list.toArray())
@@ -202,7 +200,7 @@ QList<Declared> declared(const Project &project, const QString &lesson)
 
 void keep(const Project &project, const QString &lesson, const QString &hash, bool on)
 {
-    QJsonObject saved = readJson(project.path(DECLARED));
+    QJsonObject saved = files::readObject(project.path(DECLARED));
     QJsonObject kept = saved.value("tenute").toObject();
     for (const QString &other : kept.keys()) {     // tolta ovunque fosse segnata
         QJsonArray l = kept.value(other).toArray();
@@ -219,7 +217,7 @@ void keep(const Project &project, const QString &lesson, const QString &hash, bo
         list.append(hash);
     kept[lesson] = list;
     saved["tenute"] = kept;
-    writeJson(project.path(DECLARED), saved);
+    files::writeObject(project.path(DECLARED), saved);
 }
 
 void keepAll(const Project &project, const QString &lesson)
@@ -247,12 +245,12 @@ QString drop(const Project &project, const QString &lesson, const QString &hash)
         lines.remove(first, last - first + 1);
         if (!files::write(project.path(lesson), lines.join('\n')))
             return QStringLiteral("Non riesco a scrivere la lezione.");
-        QJsonObject saved = readJson(project.path(DECLARED));
+        QJsonObject saved = files::readObject(project.path(DECLARED));
         QJsonArray dropped = saved.value("tolte").toArray();
         dropped.append(QJsonObject{{"lezione", lesson}, {"tipo", d.kind}, {"impronta", hash}, {"testo", d.text}, {"righe", removed},
                                    {"dopo_riga", first}, {"dopo", before}});
         saved["tolte"] = dropped;
-        writeJson(project.path(DECLARED), saved);
+        files::writeObject(project.path(DECLARED), saved);
         keep(project, lesson, hash, false);
         return {};
     }
@@ -261,7 +259,7 @@ QString drop(const Project &project, const QString &lesson, const QString &hash)
 
 QString restore(const Project &project, const QString &lesson, const QString &hash)
 {
-    QJsonObject saved = readJson(project.path(DECLARED));
+    QJsonObject saved = files::readObject(project.path(DECLARED));
     QJsonArray dropped = saved.value("tolte").toArray();
     for (qsizetype i = 0; i < dropped.size(); ++i) {
         const QJsonObject o = dropped[i].toObject();
@@ -282,7 +280,7 @@ QString restore(const Project &project, const QString &lesson, const QString &ha
             return QStringLiteral("Non riesco a scrivere la lezione.");
         dropped.removeAt(i);
         saved["tolte"] = dropped;
-        writeJson(project.path(DECLARED), saved);
+        files::writeObject(project.path(DECLARED), saved);
         return {};
     }
     return QStringLiteral("Questo pezzo non è fra quelli tolti.");

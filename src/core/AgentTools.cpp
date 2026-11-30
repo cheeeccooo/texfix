@@ -282,8 +282,7 @@ QString call(const Project &project, const Style &style, const QString &name, co
             return fail(QStringLiteral("Il profilo non ha sezioni: servono «## Come si scrive», «## Riquadri», «## Controlli», «## Notazione», «## Figure»."));
         QDir().mkpath(project.path(PROPOSALS));
         files::write(project.path(QStringLiteral("%1/profilo.md").arg(PROPOSALS)), p.markdown());
-        files::write(project.path(QStringLiteral("%1/profilo.json").arg(PROPOSALS)),
-                     QString::fromUtf8(QJsonDocument(QJsonObject{{"nuovo", arguments.value("nuovo").toBool()}}).toJson()));
+        files::writeObject(project.path(QStringLiteral("%1/profilo.json").arg(PROPOSALS)), QJsonObject{{"nuovo", arguments.value("nuovo").toBool()}});
         return QStringLiteral("Proposta consegnata: l'utente la vede accanto al profilo che c'è e decide. Ora fermati.");
     }
     if (name == "proponi_stile") {
@@ -299,7 +298,7 @@ QString call(const Project &project, const Style &style, const QString &name, co
         QDir(dir).removeRecursively();
         QDir().mkpath(dir);
         files::write(dir + '/' + styleName + ".sty", sty);
-        files::write(dir + '/' + Style::descriptionFile(styleName), QString::fromUtf8(QJsonDocument(description).toJson()));
+        files::writeObject(dir + '/' + Style::descriptionFile(styleName), description);
         bool ok = false;
         const Style proposed = Style::load(dir + '/' + Style::descriptionFile(styleName), &ok);
         QString sample = QStringLiteral("\\documentclass[11pt,a4paper%1]{article}\n\\usepackage[T1]{fontenc}\n\\usepackage[italian]{babel}\n"
@@ -322,9 +321,8 @@ QString call(const Project &project, const Style &style, const QString &name, co
             return fail(QStringLiteral("La pagina di prova non compila:\n%1").arg(errors.isEmpty() ? QStringLiteral("(nessun PDF)") : errors.join('\n')));
         QDir().mkpath(project.path(PROPOSALS));
         files::write(project.path(QStringLiteral("%1/%2.sty").arg(PROPOSALS, styleName)), sty);
-        files::write(project.path(QStringLiteral("%1/%2").arg(PROPOSALS, Style::descriptionFile(styleName))), QString::fromUtf8(QJsonDocument(description).toJson()));
-        files::write(project.path(QStringLiteral("%1/stile.json").arg(PROPOSALS)),
-                     QString::fromUtf8(QJsonDocument(QJsonObject{{"nome", styleName}, {"nuovo", arguments.value("nuovo").toBool()}}).toJson()));
+        files::writeObject(project.path(QStringLiteral("%1/%2").arg(PROPOSALS, Style::descriptionFile(styleName))), description);
+        files::writeObject(project.path(QStringLiteral("%1/stile.json").arg(PROPOSALS)), QJsonObject{{"nome", styleName}, {"nuovo", arguments.value("nuovo").toBool()}});
         return QStringLiteral("La pagina di prova compila. Proposta consegnata: l'utente la vede e decide. Ora fermati.");
     }
     return fail(QStringLiteral("Lo strumento «%1» non esiste.").arg(name));

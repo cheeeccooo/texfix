@@ -90,11 +90,11 @@ QList<Section> sectionsOf(const QString &file, const QStringList &lines)
 
 void rememberTopic(const Project &project, const QString &title, const QString &file)
 {
-    QJsonObject saved = QJsonDocument::fromJson(files::read(project.path(NEW_TOPICS)).toUtf8()).object();
+    QJsonObject saved = files::readObject(project.path(NEW_TOPICS));
     QJsonObject topics = saved.value("argomenti_nuovi").toObject();
     topics.insert(title.trimmed(), file);
     saved["argomenti_nuovi"] = topics;
-    files::write(project.path(NEW_TOPICS), QString::fromUtf8(QJsonDocument(saved).toJson()));
+    files::writeObject(project.path(NEW_TOPICS), saved);
 }
 
 void trimEnd(QStringList &lines)
@@ -267,7 +267,7 @@ QString place(const Project &project, const QString &lesson, const Where &where,
 
 QString newTopic(const Project &project, const QString &title)
 {
-    const QString file = QJsonDocument::fromJson(files::read(project.path(NEW_TOPICS)).toUtf8()).object()
+    const QString file = files::readObject(project.path(NEW_TOPICS))
                              .value("argomenti_nuovi").toObject().value(title.trimmed()).toString();
     return !file.isEmpty() && project.inputs().contains(file) ? file : QString();
 }

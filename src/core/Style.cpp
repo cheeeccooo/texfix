@@ -52,7 +52,7 @@ Style Style::classic()
 Style Style::load(const QString &path, bool *ok)
 {
     bool read = false;
-    const QJsonObject root = QJsonDocument::fromJson(files::read(path, &read).toUtf8()).object();
+    const QJsonObject root = files::readObject(path, &read);
     if (ok)
         *ok = read && !root.isEmpty();
     Style s;
@@ -94,7 +94,7 @@ bool Style::save(const QString &path) const
                            {"convenzioni", conventions},
                            {"opzioni_classe", classOptions},
                            {"comando_spezza", breakCommand}};
-    return files::write(path, QString::fromUtf8(QJsonDocument(root).toJson()));
+    return files::writeObject(path, root);
 }
 
 namespace {

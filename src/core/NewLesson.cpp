@@ -105,7 +105,7 @@ QStringList toQueue(const Project &project, const QStringList &paths, const QStr
 QHash<QString, QString> chosenLessons(const Project &project)
 {
     QHash<QString, QString> out;
-    const QJsonObject saved = QJsonDocument::fromJson(files::read(project.path(CHOSEN)).toUtf8()).object();
+    const QJsonObject saved = files::readObject(project.path(CHOSEN));
     for (auto it = saved.begin(); it != saved.end(); ++it)
         if (QFileInfo::exists(project.path(it.key())) && !it.value().toString().isEmpty())
             out.insert(it.key(), it.value().toString());
@@ -126,7 +126,7 @@ void chooseLesson(const Project &project, const QStringList &files, const QStrin
     QJsonObject saved;
     for (auto it = chosen.begin(); it != chosen.end(); ++it)
         saved.insert(it.key(), it.value());
-    files::write(project.path(CHOSEN), QString::fromUtf8(QJsonDocument(saved).toJson()));
+    files::writeObject(project.path(CHOSEN), saved);
 }
 
 bool addToMain(const Project &project, const QString &lesson)
@@ -150,7 +150,7 @@ QStringList settle(const Project &project, const Style &style, const QString &le
     const QString marked = blocks::mark(text, info.number, style.units());
     if (marked != text && files::write(project.path(lesson), marked))
         did << QStringLiteral("aggiunti i marcatori dei blocchi che mancavano");
-    QJsonObject saved = QJsonDocument::fromJson(files::read(project.path(PROCEDURES)).toUtf8()).object();
+    QJsonObject saved = files::readObject(project.path(PROCEDURES));
     QJsonObject placements = saved.value("collocazioni").toObject();
     const QJsonObject where = placements.value(lesson).toObject();
     if (addToMain(project, lesson))
@@ -193,7 +193,7 @@ QStringList settle(const Project &project, const Style &style, const QString &le
                                                                : QStringLiteral("la lezione è andata nel suo posto in %1").arg(where.value("argomento").toString()));
         placements.remove(lesson);
         saved["collocazioni"] = placements;
-        files::write(project.path(PROCEDURES), QString::fromUtf8(QJsonDocument(saved).toJson()));
+        files::writeObject(project.path(PROCEDURES), saved);
     }
     sources::usedBy(project, used, final.isEmpty() ? lesson : final);
     return did.isEmpty() ? QStringList{QStringLiteral("era già tutto a posto")} : did;
@@ -203,12 +203,12 @@ void addPlacements(const Project &project, const QJsonObject &added)
 {
     if (added.isEmpty())
         return;
-    QJsonObject saved = QJsonDocument::fromJson(files::read(project.path(PROCEDURES)).toUtf8()).object();
+    QJsonObject saved = files::readObject(project.path(PROCEDURES));
     QJsonObject placements = saved.value("collocazioni").toObject();
     for (auto it = added.begin(); it != added.end(); ++it)
         placements.insert(it.key(), it.value());
     saved["collocazioni"] = placements;
-    files::write(project.path(PROCEDURES), QString::fromUtf8(QJsonDocument(saved).toJson()));
+    files::writeObject(project.path(PROCEDURES), saved);
 }
 
 QList<TexLecture> texLectures(const Project &project, const QString &file)

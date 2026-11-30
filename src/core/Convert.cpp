@@ -41,8 +41,6 @@ QString dump(const QJsonValue &value)
     return QString::fromUtf8(value.isArray() ? QJsonDocument(value.toArray()).toJson(QJsonDocument::Compact)
                                              : QJsonDocument(value.toObject()).toJson(QJsonDocument::Compact));
 }
-QJsonObject readJson(const QString &path) { return QJsonDocument::fromJson(files::read(path).toUtf8()).object(); }
-bool writeJson(const QString &path, const QJsonObject &object) { return files::write(path, QString::fromUtf8(QJsonDocument(object).toJson())); }
 
 QString pageList(const QJsonArray &pages)
 {
@@ -129,7 +127,7 @@ void Convert::plan(Work &work)
 {
     const QString cache = workDir(QStringLiteral("%1/scaletta.json").arg(work.key));
     if (QFileInfo::exists(cache)) {
-        work.outline = readJson(cache);
+        work.outline = files::readObject(cache);
         return;
     }
     const int n = work.pages.count();
@@ -215,7 +213,7 @@ void Convert::plan(Work &work)
         }
         work.outline.insert("costo", model.cost());
     }
-    writeJson(cache, work.outline);
+    files::writeObject(cache, work.outline);
 }
 
 // Un blocco: trascrizione, verifica indipendente, correzione di ciò che la verifica ha trovato. Con la cache su disco.
@@ -228,7 +226,7 @@ QJsonObject Convert::chunk(const Work &work, int k, Model &model) const
     if (QFileInfo::exists(cache)) {
         if (m_control)
             m_control->log(QStringLiteral("%1, blocco %2: già fatto, ripreso").arg(work.lesson.source).arg(k + 1));
-        return readJson(cache);
+        return files::readObject(cache);
     }
 
     QStringList planLines;
@@ -293,7 +291,7 @@ QJsonObject Convert::chunk(const Work &work, int k, Model &model) const
     // una trascrizione fatta e non ancora verificata (il lavoro si è fermato in mezzo) non si paga due volte
     QString transcribed = cache;
     transcribed.replace(QStringLiteral(".json"), QStringLiteral("-trascritto.json"));
-    QJsonObject result = readJson(transcribed);
+    QJsonObject result = files::readObject(transcribed);
     for (int attempt = 0; attempt < 2 && result.value("tex").toString().isEmpty(); ++attempt) {
         const QString answer = model.ask("transcribe", system, parts(QStringLiteral("Write your chunk. It is chunk %1.").arg(k + 1)), tag);
         try {
@@ -303,7 +301,7 @@ QJsonObject Convert::chunk(const Work &work, int k, Model &model) const
     }
     if (result.value("tex").toString().isEmpty())
         throw std::runtime_error(QStringLiteral("il blocco %1 di %2 non è stato scritto").arg(k + 1).arg(work.lesson.source).toStdString());
-    writeJson(transcribed, result);
+    files::writeObject(transcribed, result);
 
     QJsonObject verdict;
     try {
@@ -340,7 +338,7 @@ QJsonObject Convert::chunk(const Work &work, int k, Model &model) const
     }
     result["pages"] = spec.value("pages");
     result["problemi"] = int(problems.size());
-    writeJson(cache, result);
+    files::writeObject(cache, result);
     QFile::remove(transcribed);
     if (m_control)
         m_control->log(QStringLiteral("%1, blocco %2: scritto%3").arg(work.lesson.source).arg(k + 1)
@@ -454,7 +452,7 @@ void Convert::assemble(Work &work) const
     if (!files::write(m_project.path(work.file), text))
         throw std::runtime_error("non riesco a scrivere la lezione");
     if (!doubts.isEmpty())
-        writeJson(m_project.path(doubtsFile(work.file)), QJsonObject{{"dubbi", doubts}});
+        files::writeObject(m_project.path(doubtsFile(work.file)), QJsonObject{{"dubbi", doubts}});
 
     static const RE declared(R"(\\begin\{(?:correction|addedtext)\})");
     work.lesson.title = title;
@@ -473,7 +471,7 @@ Convert::Result Convert::run(const QStringList &sources, const QHash<QString, Wa
     for (auto it = wanted.begin(); it != wanted.end(); ++it)
         chosen.insert(it.key(), QJsonObject{{"numero", it->number}, {"data", it->date}, {"argomento", it->topic}, {"titolo", it->title}, {"dopo", it->after}, {"nota", it->note}});
     // un lavoro ripreso: i nomi dati alle lezioni e quelle già messe nel documento restano (niente lezioni scritte due volte)
-    const QJsonObject before = readJson(m_project.path(RUNNING));
+    const QJsonObject before = files::readObject(m_project.path(RUNNING));
     QJsonObject names = before.value("nomi").toObject();
     QStringList assembled, settled;                    // messe insieme; già nel loro argomento
     for (const QJsonValue &v : before.value("scritte").toArray())
@@ -484,7 +482,7 @@ Convert::Result Convert::run(const QStringList &sources, const QHash<QString, Wa
     QMutex runningMutex;
     auto saveRunning = [&] {
         QMutexLocker lock(&runningMutex);
-        writeJson(m_project.path(RUNNING), QJsonObject{{"fonti", QJsonArray::fromStringList(sources)}, {"scelte", chosen}, {"nomi", names},
+        files::writeObject(m_project.path(RUNNING), QJsonObject{{"fonti", QJsonArray::fromStringList(sources)}, {"scelte", chosen}, {"nomi", names},
                                                        {"scritte", QJsonArray::fromStringList(assembled)},
                                                        {"collocate", QJsonArray::fromStringList(settled)}, {"nati", born}});
     };
@@ -710,7 +708,7 @@ Convert::Result Convert::run(const QStringList &sources, const QHash<QString, Wa
                             const QString title = Model::json(answer).toObject().value("title").toString().trimmed();
                             if (!title.isEmpty()) {
                                 work.outline["title"] = title;
-                                writeJson(workDir(QStringLiteral("%1/scaletta.json").arg(work.key)), work.outline);   // non si richiede due volte
+                                files::writeObject(workDir(QStringLiteral("%1/scaletta.json").arg(work.key)), work.outline);   // non si richiede due volte
                             }
                         } catch (const Stopped &) {
                             throw;

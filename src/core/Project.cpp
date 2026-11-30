@@ -146,7 +146,7 @@ QString Project::incompatible(const QString &dir)
 {
     if (!isProject(dir))
         return {};
-    const int format = QJsonDocument::fromJson(files::read(dir + '/' + STATE).toUtf8()).object().value("formato").toInt();
+    const int format = files::readObject(dir + '/' + STATE).value("formato").toInt();
     if (format == FORMAT)
         return {};
     return format > FORMAT ? QStringLiteral("«%1» è stato creato con una versione più nuova di Texfix: aggiorna Texfix per aprirlo.").arg(QFileInfo(dir).fileName())
@@ -212,7 +212,7 @@ QString Project::create(const QString &dir, const QHash<QString, QString> &place
     for (const QString &file : {style + ".sty", style + ".stile.json"})
         copy(":/stili/" + file, file);
     if (!isProject(dir))
-        files::write(project.path(STATE), QString::fromUtf8(QJsonDocument(QJsonObject{{"formato", FORMAT}, {"stile", style}}).toJson()));
+        files::writeObject(project.path(STATE), QJsonObject{{"formato", FORMAT}, {"stile", style}});
     project.complete();
     if (!isProject(dir))
         return QStringLiteral("Non riesco a scrivere nella cartella.");
@@ -233,7 +233,7 @@ QStringList Project::complete() const
     ensure(MAIN, QString::fromUtf8(MAIN_TEMPLATE).replace("@TITOLO@", name()));
     if (!QFileInfo::exists(path("latexmkrc")))
         ensure(".latexmkrc", QString::fromUtf8(LATEXMKRC));
-    const QJsonObject state = QJsonDocument::fromJson(files::read(path(STATE)).toUtf8()).object();
+    const QJsonObject state = files::readObject(path(STATE));
     // texfix.sty è del programma: se non è quello di questa versione e di questo stile, lo riscrive
     QStringList packages;
     for (const QJsonValue &name : state.value("pacchetti").toArray())
