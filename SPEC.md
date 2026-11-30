@@ -96,10 +96,11 @@ nome, `fatta` dentro `salvataggi/lezioni/<srcN>.json`, dubbi come stringhe «P1:
 ## 3. Funzioni
 
 ### 3.1 Progetti
-- **[S]** Il foglio dell'inizio, uno solo per «Nuovo progetto» e per «Apri cartella» su una cartella che non è un progetto: per
-  data o per argomento (§3.5, con il programma del corso), il profilo, lo stile e, se la cartella ha dei file, dove va
-  ognuno (decisione del 23/11/2026).
-- **[S]** Nuovo progetto: nasce intero, con `styles.sty`, `main.tex`, le cartelle, `generated.tex`, `.latexmkrc` e il repository git.
+- **[S]** Il foglio dell'inizio, uno solo per «Nuovo progetto» e per «Apri cartella» su una cartella che non è un progetto: il
+  programma del corso (§3.5), il profilo, lo stile e, se la cartella ha dei file, dove va ognuno (decisione del
+  23/11/2026; la scelta fra «per data» e «per argomento» non c'è più dal 29/11/2026).
+- **[S]** Nuovo progetto: nasce intero, con lo stile scelto (il suo `.sty` e la sua descrizione), `main.tex`, `texfix.sty`,
+  le cartelle, `.latexmkrc` e il repository git.
 - **[S]** Una cartella con dei file diventa un progetto con il foglio dell'inizio: di ogni file (o di una cartella intera) si
   sceglie «In arrivo» (il materiale da smistare: proposto per ciò che Texfix sa leggere), «Da consultare» (in `docs/`, con
   le sue cartelle: proposto per il resto) o «Dov'è». Un nome già preso diventa «nome (2)», i file nascosti restano dove
@@ -124,8 +125,8 @@ nome, `fatta` dentro `salvataggi/lezioni/<srcN>.json`, dubbi come stringhe «P1:
 - **[C]** ▶ File e ▶▶ Tutto sono spenti mentre si compila.
 
 ### 3.3 Albero del progetto e stato delle lezioni
-- **[S]** Gruppi dell'albero: Lavori; Lezioni (o Argomenti); In arrivo (§3.4); Documento (main, `generated.tex`, file fuori dal main); Fonti (gli originali usati, con le lezioni che li usano; «Gestisci» mostra le fonti figlie di ognuno e i genitori di ogni figlia); Da consultare (`docs/`, ci si trascinano file); Esiti; Immagini (chiuso, divise per il file che le usa).
-- **[S]** Una lezione è una riga: pallino dello stato, numero, titolo, data. Il pallino è verde (pronta, con ✓ se fatta), giallo (da rivedere), rosso (errori) o grigio (mai compilata). Dentro ci sono le righe Dubbi, Correzioni, Impaginazione, Figure con il loro conto (un clic apre il pannello su quella lezione) e il ramo Fonti.
+- **[S]** Gruppi dell'albero: Lavori; Argomenti; In arrivo (§3.4); Documento (main, lo stile e il profilo, file fuori dal main); Fonti (gli originali usati, con le lezioni che li usano; «Gestisci» mostra le fonti figlie di ognuno e i genitori di ogni figlia); Da consultare (`docs/`, ci si trascinano file); Esiti; Immagini (chiuso, divise per il file che le usa).
+- **[S]** Un argomento è una riga: pallino dello stato e titolo; dentro, le sue lezioni con la data e le sue fonti. Il pallino è verde (pronto, con ✓ se fatto), giallo (da rivedere), rosso (errori) o grigio (mai compilato); il suggerimento dice lo stato a parole. Dubbi, Correzioni, Impaginazione e Figure, con il loro conto, stanno nel menu del tasto destro («Rivedi ›»: apre il pannello su quell'argomento). *Com'è oggi: prima erano righe dentro la lezione.*
 - **[S]** Il nome sta a sinistra; a destra, piccolo, il dettaglio (data, conto, stato). Ogni voce ha il nome intero nel suggerimento.
 - **[S]** Un clic apre ciò che va in una scheda; il doppio clic apre anche ciò che prende la finestra o un'altra app; la freccia apre solo il ramo. Ciò che l'utente apre o chiude resta così fra un aggiornamento e l'altro.
 - **[S]** Lo stato di una lezione mette insieme `\lezione`, le fonti, i dubbi aperti, le aggiunte da tenere, le figure da scegliere o inserire e gli avvisi dell'ultima compilazione. Il documento intero aggiorna tutte le lezioni, un file solo aggiorna la sua.
@@ -136,8 +137,9 @@ nome, `fatta` dentro `salvataggi/lezioni/<srcN>.json`, dubbi come stringhe «P1:
   in cui è stato spiegato se la fonte la dice, diventano concetti uniti (uno per cosa spiegata, con le parti di ogni
   fonte); dove più fonti spiegano la stessa cosa il piano chiede: una versione sola (le fonde l'agente), tienile tutte,
   salta. Poi i concetti uniti contro il corso: in comune con ciò che c'è, o collocati (un argomento che c'è o nuovo, con
-  il posto; dentro, la lezione del loro giorno, l'approfondimento di una lezione, o senza data). Il grafo del piano ha
-  tre colonne: le fonti, i concetti, la scaletta. Un'istruzione rifà solo il passo che riguarda.
+  il posto; dentro, la lezione del loro giorno, l'approfondimento di una lezione, o senza data). Il grafo del piano va
+  dai file nuovi alla scaletta, con quanti concetti vanno dove, e a sinistra gli archi fra i file con concetti in
+  comune. Un'istruzione rifà solo il passo che riguarda.
 Una porta sola per il materiale nuovo. Non ci sono più Nuova lezione, il tasto Converti, «Smista in lezioni» né
 «Fai il piano»: c'è **Aggiungi materiale**, e il resto lo decide Texfix con un piano che l'utente approva. Il materiale
 si smista **per concetti**, non per date o per file: un concetto (una definizione, una derivazione, un circuito con la
@@ -163,8 +165,7 @@ sua analisi, un esempio, un esercizio) va dove serve, anche se il file da cui vi
   nuove) e che cosa li distingue, dove va ogni concetto nuovo (in una lezione che c'è, o in una lezione nuova che può
   prendere concetti da più file), che cosa saltare. Qualità prima del costo: la mappa la fa il modello più forte.
 - **[S]** **Il piano**, da leggere a colpo d'occhio, senza sigle:
-  1. *Dove il materiale si interseca*: un grafo (a sinistra il materiale nuovo, a destra le lezioni che hai, archi con
-     quanti concetti hanno in comune; un clic su un nome mostra solo i suoi), poi un concetto in comune per riga, con dove
+  1. *Dove il materiale si interseca*: il grafo (un clic su un nome mostra solo i suoi), poi un concetto in comune per riga, con dove
      compare, che cosa li distingue e la decisione proposta: «Una versione sola, nella lezione N», «Tienile tutte»,
      «Salta il nuovo»;
   2. *Ciò che resta di questi file*: le lezioni nuove e le aggiunte, con i loro concetti (quelli in comune sbiaditi);
@@ -256,7 +257,7 @@ La conversione non è più un tasto: è il modo in cui «Avvia» scrive una lezi
 Due pannelli con lo stesso codice, lezione per lezione. Il tasto nella barra c'è solo finché resta qualcosa da decidere (⇧⌘D, ⇧⌘E).
 - **[S]** **Dubbi.** Mostra la domanda, la pagina della fonte (resa in immagine), il passo del `.tex` dietro «Sorgente» e il blocco che lo contiene.
   - Un clic su una lettura decide. Quella già scritta chiude e basta; le altre riscrivono il passo quando si trova una volta sola.
-  - «Correggo io»: ricorda com'era il file e lo apre sul passo. Dopo il salvataggio mostra il prima e il dopo compilati (le parti cambiate in rosso e verde, la differenza del sorgente a richiesta), con «Modifica» e «Conferma».
+  - «Correggo io»: ricorda com'era il file e lo apre sul passo. Dopo il salvataggio mostra il prima e il dopo (il sorgente), con «Modifica» e «Conferma».
   - «Decidi tu»: una chiamata per dubbio, con la pagina o il testo della fonte. Il modello scrive la sua lettura ma il dubbio aspetta la conferma. Se il modello lascia il passo com'è: «Nessuna modifica» e il perché.
   - «Fai decidere al modello tutti i dubbi», anche dal menu della lezione.
   - «Ricorda come regola del progetto» dopo una decisione diversa da ciò che era scritto.
@@ -265,7 +266,7 @@ Due pannelli con lo stesso codice, lezione per lezione. Il tasto nella barra c'�
   - Un altro tasto cambia la scelta.
   - «Riapri» rimette la voce da decidere; «Annulla la modifica» rimette anche il passo.
   - «Riapri tutta» vale per una lezione. Riaprire qualcosa toglie «fatta» alla lezione.
-- **[S]** **Tutto compilato**: domande, letture e aggiunte si vedono come nel PDF, con il preambolo del progetto, trasparenti e nel colore del tema. Intanto si vede il testo; un pezzo che non compila resta testo. La matematica fra `$…$` resta, «ω0» e «V_CB» diventano matematica.
+- **[S]** **Formule disegnate**: domande, letture e aggiunte si vedono subito con le formule disegnate nel programma (MicroTeX, come in Studify: 21/11/2026), nel carattere e nel colore del tema; non identiche al PDF (un riquadro è il suo nome in grassetto) ma senza attese, lampeggi né salti. Una formula che non si legge resta il suo sorgente. La matematica fra `$…$` resta, «ω0» e «V_CB» diventano matematica.
 - **[S]** Il pannello si rilegge quando torna in vista e a ogni ⌘S.
 - **[C]** *(se i dubbi vengono da report in file)* I dubbi vecchi sono stringhe con una lettura sola; il passo si cerca nelle righe del blocco di quella pagina. *→ Vale solo se servono i progetti di prima (D1).*
 - **[C]** *(prestazioni)* Una decisione deve costare decine di ms, non secondi. Serve una lista con le sole righe visibili, aggiornata riga per riga, e le immagini caricate in un thread. Ogni file dei dubbi si legge e si divide in blocchi una volta per ricarica, non una volta per dubbio.
@@ -274,7 +275,7 @@ Due pannelli con lo stesso codice, lezione per lezione. Il tasto nella barra c'�
 ### 3.8 Figure
 - **[S]** Un registro unico di progetto. Gli id restano per sempre (`<lezione>-NN`). La lezione di una figura è il `.tex` che ha il suo marcatore, non la fonte.
 - **[S]** Figure delle scansioni: «Ridisegna» (TikZ, con revisione sulla resa) oppure «Ritaglia dalla fonte».
-- **[S]** Rivedi figure (⇧⌘F, solo quando ce ne sono da scegliere o da inserire) si apre sulla prima da scegliere. Mostra tutte le figure del progetto, lezione per lezione, come «Figura N». Ogni scelta si salva subito. «Chiudi» inserisce quelle nuove; un esito si scrive solo se qualcosa non va, altrimenti basta una riga nella barra.
+- **[S]** Rivedi figure (⇧⌘F) mostra tutte le figure del progetto, argomento per argomento, con la didascalia, la resa e l'originale. Ogni scelta va subito nella lezione (accettare, rigenerare con un commento, ritagliare dalla fonte); un esito si scrive solo se qualcosa non va, altrimenti basta una riga nella barra.
 - **[S]** «Ricontrolla con le fonti»: l'agente rilegge tutte le fonti e propone un piano.
 - **[S]** Riepilogo figure (menu Progetto): la panoramica.
 - **[O]** Il motore delle figure è un servizio (`ReviewService`) chiamato con richieste in stile HTTP (`api/save`, `api/card`…) anche dentro l'app, attraverso `ApiClient`. Una porta locale serve per `texfix-cli imgcrop gui`. *→ Probabilmente sparisce: chiamate dirette al modello dei dati.*
@@ -363,7 +364,7 @@ Le mosse e le misure sono regole strutturali (§4.1); quanto essere severi è un
   - ⌘↩ invia, ⌘L porta la selezione nel messaggio;
   - storico per progetto, con elimina a due clic;
   - riaprire una chat riprende la sua sessione, oppure riparte con la conversazione nel prompt.
-- **[S]** **L'agente è isolato.** Vede solo il progetto e le regole e può usare gli strumenti del motore. Niente Python, `pdflatex`, git o `~/.claude`. Il prompt di sistema è `regole/agente/guida.md`.
+- **[S]** **L'agente è isolato.** Vede solo il progetto e le regole e può usare gli strumenti del motore. Niente Python, `pdflatex`, git o `~/.claude`. Il prompt di sistema lo compone il programma (`core/Prompts`), con le regole del corso e lo stile.
 - **[S]** Ogni procedura apre una sua chat con il suo nome.
 - **[S]** Le lezioni fatte si toccano solo dopo una conferma.
 - **[O]** È il CLI `claude` lanciato con `--setting-sources "" --disable-slash-commands --strict-mcp-config`. L'agente comunica con righe convenute (`TEXFIX: apri figure`, `TEXFIX: avanzamento N% — …`) e usa `texfix-cli` dalla shell. *→ Decisione D7: resta Claude Code locale (il CLI `claude`, con l'abbonamento dell'utente), per l'agente e per i worker. Decisione D2: `texfix-cli` serve solo all'agente, quindi non è più un programma per l'utente: diventa l'insieme di strumenti che l'app dà all'agente (la forma la sceglie l'architettura). Le righe convenute `TEXFIX:` sono da sostituire con strumenti.*
@@ -371,7 +372,7 @@ Le mosse e le misure sono regole strutturali (§4.1); quanto essere severi è un
 ### 3.14 Cronologia (⌘Z, ⇧⌘Z)
 - **[S]** Un solo modo di tornare indietro. Si annullano e si ripetono i lavori, le decisioni e le modifiche a mano: Modifica › Annulla «…», Ripeti «…», Cronologia del progetto (vai a un passo).
 - **[S]** Un passo «Modifiche a mano» prima di ogni lavoro e uno con il nome del lavoro dopo. Converti con la sua impaginazione è un passo solo. All'apertura il primo passo è «Com'era all'apertura» oppure «Modifiche fuori da Texfix».
-- **[S]** Si seguono il main, `generated.tex`, `.latexmkrc`, `src/`, `imgs/`, `fonti/` e le decisioni in `salvataggi/`. Non si seguono `docs/`, la chat, i lavori, gli esiti e `build/`.
+- **[S]** Si seguono il main, `texfix.sty`, lo stile, `.latexmkrc`, `src/`, `imgs/`, `fonti/` e le decisioni in `salvataggi/`. Non si seguono `docs/`, la chat, i lavori, gli esiti e `build/`.
 - **[S]** Nell'editor ⌘Z resta del testo finché la sua pila ne ha, poi passa alla cronologia. Un ricaricamento da disco svuota la pila. Mentre un lavoro è in corso non si annulla niente. Una modifica dopo un annullamento toglie il «ripeti».
 - **[S]** La cronologia vale per una sessione: si butta alla chiusura, e all'apertura si butta quella rimasta da una chiusura sbagliata. Al massimo 200 passi.
 - **[C]** *(se il menu legge la cronologia da file)* Il menu deve fare una lettura sola, non quattro.
@@ -379,7 +380,7 @@ Le mosse e le misure sono regole strutturali (§4.1); quanto essere severi è un
 ### 3.15 Impostazioni del progetto (⌘,)
 - **[S]** Il programma del corso (§3.5): sceglierlo, cambiarlo, toglierlo.
 - **[S]** Stile: Da studiare · Fedele. Qualità: Veloce · Bilanciata · Massima (oggi i profili `sonnet-low`, `default`, `opus-medium`). Figure delle scansioni: Ridisegna · Ritaglia. Figure dei `.tex`: Tieni · Ridisegna. Impaginazione: da sola · quando lo chiedo.
-- **[S]** Regole del progetto: entrano nei prompt di trascrizione e di decisione e l'agente le legge. Le segue la cronologia.
+- **[S]** Il profilo del progetto (le regole editoriali e le regole in più, §4.1): entra in ogni prompt che scrive o giudica il contenuto e l'agente lo legge. Lo segue la cronologia.
 - **[S]** «Fatta» (menu della lezione): pallino verde con ✓, esce dai pannelli Rivedi; i lavori del modello chiedono conferma; le modifiche a mano restano libere; ⌘Z la annulla.
 
 ### 3.16 Version control
@@ -414,7 +415,7 @@ Le mosse e le misure sono regole strutturali (§4.1); quanto essere severi è un
 - **Un tema solo** (chiaro e scuro, segue il sistema) con colori e misure in un posto. *[O] Oggi prende i pastelli e gli angoli arrotondati di `styles`; con lo stile facoltativo il tema dell'app è suo.*
 - **Tutto ci sta, su ogni schermo.** Le finestre non superano lo schermo e non scendono sotto 480×380; il contenuto scorre e i tasti in fondo restano visibili. Il testo non esce mai dal bordo: va a capo o si accorcia con «…», mai i tasti. Il pannello Progetto non scende sotto 200 px (all'avvio 240–300), la chat non sotto 280 px.
 - **Scorrimento liscio**, fermo ai bordi, senza rimbalzi, senza campi che si prendono la rotella dentro una pagina che scorre.
-- **La barra in alto**: fissi solo Compila e Converti. I quattro «Rivedi» compaiono solo quando c'è qualcosa da decidere.
+- **La barra in alto**: fissi solo ▶ File e ▶▶ Tutto (Compila), «Smista» accanto ad Aggiungi materiale quando c'è da smistare. I quattro «Rivedi» compaiono solo quando c'è qualcosa da decidere.
 - **I menu non ripetono i tasti.** Ciò che ha un tasto non sta nei menu ma tiene la sua scorciatoia.
 - **Ciò che non si può fare è spento**, e la scorciatoia arriva comunque all'azione, che dice perché non può. Le condizioni leggono la memoria, non il disco.
 - **Pannelli fissi**, niente staccare. A sinistra un pannello con due linguette (Progetto, Version control); chiuso diventa un'icona al bordo. La chat chiusa è un tasto in alto a destra. Il pannello in basso chiuso si riapre dalla barra di stato.
@@ -448,8 +449,7 @@ molte procedure spiegano all'agente comandi da terminale.
 | Dove stanno | **nel codice dell'app** (o in testi interni non modificabili), con i test | **nelle Preferenze**, leggibili e modificabili |
 | Chi le cambia | chi sviluppa | l'utente |
 
-- **[S]** Nelle Preferenze le regole editoriali si leggono come testo impaginato, si modificano e si riportano al predefinito, una sezione alla volta. Valgono per tutti i progetti.
-- **[S]** Un progetto può aggiungere o cambiare regole sue: le «Regole del progetto» di §3.15. La gerarchia è una sola: predefinite dell'app → Preferenze → progetto. Un `CLAUDE.md` nella radice del progetto non serve più come meccanismo a parte.
+- **[S]** Le regole editoriali sono un **profilo** (cinque sezioni che parlano di ruoli, più le regole in più): i predefiniti di Texfix, la libreria dell'utente (nelle Preferenze) e la copia del progetto, che si legge e si cambia sezione per sezione nella sua finestra, si riporta al profilo da cui viene, si salva nella libreria o si esporta. Un `CLAUDE.md` nella radice del progetto non serve più come meccanismo a parte.
 - **[S]** Le regole editoriali che dipendono dallo stile (quale box per che cosa, i rimandi come tag, la notazione con le macro dello stile) vengono dallo stile del progetto (§4.2), non da un testo fisso.
 - **[S]** I prompt dei worker e le istruzioni dell'agente si compongono da tre parti: la parte strutturale (dall'app), le regole editoriali (Preferenze e progetto) e le convenzioni dello stile. Nessun prompt ricopia una regola: la cita una volta.
 - **[S]** Le procedure dell'agente che oggi spiegano comandi (`texfix-cli …`) diventano descrizioni di strumenti (D2) e si riducono a ciò che serve per decidere.
@@ -457,14 +457,14 @@ molte procedure spiegano all'agente comandi da terminale.
 
 ### 4.2 Lo stile del progetto: `styles` facoltativo e importabile
 
-**[S]** **Un progetto ha uno stile alla volta, o nessuno.** Senza stile è un **classico documento LaTeX matematico**
-(D10): `article`, teoremi, definizioni, dimostrazioni ed esempi con `amsthm`, nessun colore, nessuna dipendenza
-esotica. È il punto di partenza e deve bastare per tutto ciò che Texfix produce.
+**[S]** **Un progetto ha sempre uno stile, uno alla volta.** I tre di Texfix sono **classici documenti LaTeX** (D10):
+`article` con `amsthm`, nessun colore, nessuna dipendenza esotica (`science_default`, `default`, `prose_default`); un
+progetto nasce con quello del suo profilo, e `science_default` deve bastare per tutto ciò che Texfix produce.
 
 **[S]** **Si può importare uno stile** (un `.sty`, come `styles`):
 - si importa dalle Preferenze, in una libreria di stili, oppure direttamente in un progetto;
 - il file va nella cartella del progetto, così il progetto compila anche senza Texfix;
-- si può tornare a nessuno stile o passare a un altro.
+- si può passare a un altro, anche a uno dei tre di Texfix.
 
 **[S]** **All'importazione l'app fa domande all'utente** (D8). Legge il `.sty`, trova ambienti e macro, il modello
 propone i ruoli e le convenzioni, e l'utente risponde. Il risultato è la descrizione dello stile, salvata accanto al
@@ -493,7 +493,7 @@ che non ha un corrispondente diventa una domanda all'utente. È un lavoro con il
 cronologia.
 
 **[S]** **Ciò che è di Texfix esce da `styles` ed entra in Texfix.** Funziona con qualunque stile, aggiunto dal
-programma al preambolo (oggi `generated.tex`; la forma la sceglie l'architettura):
+programma al preambolo (`texfix.sty`, che carica lo stile del progetto):
 - i **tag di provenienza** (oggi `regole/srctag.tex` e il blocco `tag-provenienza`), ripensati come da D5;
 - la **diagnostica dell'impaginazione** (oggi solo per le box: `\AllowBoxBreak`, `\BoxBreakWarnings…`, i segni di rottura): deve vedere i problemi del §3.9 con qualunque stile, anche senza box;
 - le **aggiunte e correzioni** dichiarate (`addedtext`, `correction`): servono a «Rivedi correzioni»; il loro aspetto si adatta allo stile;
@@ -521,7 +521,7 @@ stile si separano bene: con questo profilo la nuova app deve scrivere appunti co
 
 - **[O]** `tests/golden/` della vecchia app: uscite di riferimento del motore (assemblaggio, figure, oltre 8000 casi delle funzioni pure, hbox con compilazioni vere, prompt resi). *→ Con regole e stile riorganizzati (§4) molte uscite cambiano per scelta: valgono come riferimento per le funzioni pure e per i comportamenti che non dipendono dallo stile e dai prompt; per il resto la nuova app scrive i suoi test.*
 - **[S]** Prove senza mani dell'interfaccia: foto della finestra dopo una sequenza di gesti, anteprime dei singoli pannelli, preferenze di prova separate da quelle vere. La forma la decide l'architettura.
-- **[S]** Misure (`texfix_check bench`): i tempi di ciò che l'interfaccia rifà spesso non devono peggiorare.
+- **[S]** Misure (`./build.sh misure`, `texfix_bench`): i tempi di ciò che l'interfaccia rifà spesso non devono peggiorare.
 - **[S]** Mai provare su un documento vero: il progetto di prova o una copia.
 - **[V]** Niente Python nel programma, nei test e negli strumenti.
 - **[C]** La build da zero con troppi processi blocca un Mac da 8 GB: al massimo 4 in parallelo.

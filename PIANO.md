@@ -303,6 +303,20 @@ del passo 8, con le prove e le foto.
 - **`runPauseKeepsConversation`**, che sotto carico a volte non passa (visto al passo 3 bis, rimandato al 7 e lì
   dimenticato): trovare il perché e renderla sicura. **Fatto:** aspettava un tempo fisso, ora aspetta l'evento della conversazione.
 - **SPEC.md riletta riga per riga** contro il codice: al passo 7 ho cercato solo i nomi che non ci sono più.
+  **Fatto (30/11/2026):** riletta tutta. Corretto nel codice: il doppio clic sul divisore fra editor e PDF non lo
+  rimetteva alla pari (ora sì, con il gesto `doppio X Y` per provarlo). Corretto in SPEC ciò che descriveva com'era prima
+  delle decisioni del 18, 23 e 29/11 (`generated.tex`, «per data o per argomento», le regole nelle Preferenze, «uno stile
+  o nessuno», le righe dei Rivedi dentro la lezione, il prima e il dopo compilati, «Chiudi» in Rivedi figure, il grafo a
+  tre colonne). Restano tre domande per l'utente, sotto.
+
+**Domande per l'utente dalla rilettura di SPEC (30/11/2026):**
+- **Le lezioni fatte.** SPEC dice che un lavoro del modello su una lezione fatta chiede conferma; il codice invece la
+  salta («Risolvi errori», l'impaginazione) o rifiuta con «La lezione è segnata come fatta: non la tocco», e il piano dei
+  concetti non dice che un argomento di destinazione è fatto (approvarlo vale come conferma, ma l'utente non lo vede).
+  Va bene così, o si chiede conferma? E nel piano si scrive «fatto» accanto alla destinazione?
+- **L'impaginazione** (§3.9) non ha ancora: una figura lontana da dove se ne parla (spostarla verso il richiamo), una
+  frase spezzata al cambio di pagina in un punto brutto, lo spazio verticale e la misura esatta come mosse. Le righe
+  sole in cima o in fondo le evita `texfix.sty`. Servono prima del passo 8, o dopo, viste sul documento vero?
 
 Trovato nel giro di controllo del 30/11/2026 (il censimento voce per voce, i documenti, i messaggi di prima, il codice):
 - **M9, mai fatto** (era del passo 7 e non l'ho elencato): `fix::lesson` con `Q_UNUSED(style)`; `Workspace::isLesson` e

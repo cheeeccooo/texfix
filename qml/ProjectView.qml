@@ -675,7 +675,19 @@ Item {
                     id: sideBySide
                     anchors.fill: parent
                     orientation: root.stacked ? Qt.Vertical : Qt.Horizontal
-                    handle: Handle {}
+                    // doppio clic sul divisore: alla pari (la presa è di SplitView: due pressioni vicine)
+                    handle: Handle {
+                        property double pressedAt: 0
+                        readonly property bool down: SplitHandle.pressed
+                        onDownChanged: {
+                            if (!down)
+                                return
+                            const now = Date.now()
+                            if (now - pressedAt < 400)
+                                Qt.callLater(() => { root.split = 1; root.applySplit() })
+                            pressedAt = now
+                        }
+                    }
                     onWidthChanged: root.applySplit()
                     onHeightChanged: if (root.stacked) root.applySplit()
                     onResizingChanged: if (resizing) root.split = -1
