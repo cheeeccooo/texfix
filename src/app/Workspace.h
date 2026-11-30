@@ -1,4 +1,5 @@
 #pragma once
+#include "RunWindow.h"
 #include "core/Figures.h"
 #include "core/Words.h"
 #include "core/Compiler.h"
@@ -544,27 +545,12 @@ private:
     void runEvent(const QJsonObject &event);
     void runFinished(const tx::run::Result &result);
     void loadRun();
-    void stillRun();                                   // il lavoro non gira: ciò che era a metà torna da fare
     void saveRunView() const;
-    QString m_runId, m_runState;
-    QDateTime m_runUntil;
-    bool m_runConnection = false;                      // il lavoro di «Avvia» si è fermato perché mancava la connessione
-    qint64 m_runStarted = 0, m_runWorked = 0;          // quando è ripartito (0: fermo); il tempo lavorato prima
-    double m_runEstimate = 0;
-    QList<QVariantMap> m_runSites, m_runCalls;
-    QHash<QString, int> m_runSiteAt;                   // chiave del cantiere → posto in m_runSites
-    QHash<int, int> m_runCallAt;                       // id della chiamata → posto in m_runCalls
-    QHash<QString, QString> m_runLessonSite;           // «src7» → la chiave del suo cantiere (per le chiamate senza cantiere)
-    QHash<int, QVariantList> m_runStreams;             // il flusso delle chiamate dell'agente in corso
-    QList<QVariantMap> m_runSteps;                     // i passi che non sono chiamate (compilazioni, prove), gli ultimi STEPS_KEPT
-    QHash<int, int> m_runStepAt;                       // id del passo → posto in m_runSteps
-    int lastRunId() const;                             // il numero più alto fra chiamate e passi: chi riprende continua da lì
-    QVariantMap m_runOutcome;
+    RunWindow m_run;                                   // la finestra del lavoro di «Avvia»
     QTimer m_runTimer;                                 // più eventi vicini, un aggiornamento solo
     bool m_closing = false;
     QDateTime m_pausedUntil;                           // il lavoro in corso aspetta la fine del limite di utilizzo
     bool m_pauseCap = false;                           // la pausa del lavoro è per il tetto
-    bool m_runCap = false;                             // il lavoro di «Avvia» si è fermato al tetto
     bool m_capOn = false;
     int m_capPercent = 80;
     bool m_pauseConnection = false, m_offline = false;   // la pausa è per la connessione; le chiamate aspettano la rete
@@ -601,7 +587,6 @@ private:
     };
     QHash<QString, LessonCounts> m_lessonCounts;
     QVariantMap lessonRow(const tx::Lesson &lesson, const QString &text, const QVariantList &sources, LessonCounts &counts) const;
-    void clearRunView();
     bool isLesson(const QString &file) const;
     void jobDone(const QString &step, const QString &said, bool lessons = true);
     bool m_usageAsking = false;                        // la chiamata che legge l'utilizzo è in corso

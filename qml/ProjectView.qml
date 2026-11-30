@@ -379,8 +379,10 @@ Item {
                 editor.insertLine(argument)
             } else if (name === "risolta") {
                 root.endManual(true)
-            } else if (name === "avvia-piano") {
-                if (Workspace.jobs.length > 0)
+            } else if (name === "avvia-piano") {           // quello nominato, o il primo
+                if (argument !== "")
+                    Workspace.startSortPlan(argument)
+                else if (Workspace.jobs.length > 0)
                     Workspace.startSortPlan(Workspace.jobs[0].id)
             } else if (name === "archivia") {
                 if (Workspace.jobs.length > 0)

@@ -356,9 +356,9 @@ void Workspace::closeProject()
         m_watcher.removePaths(m_watcher.files());
     if (!m_watcher.directories().isEmpty())
         m_watcher.removePaths(m_watcher.directories());
-    m_runId.clear();                                   // il lavoro di «Avvia» resta nei file del progetto
-    m_runState.clear();
-    clearRunView();
+    m_run.id.clear();                                   // il lavoro di «Avvia» resta nei file del progetto
+    m_run.state.clear();
+    m_run.clear();
     emit runChanged();
     m_unrecognized.clear();
     m_sortWaiting.clear();
@@ -611,8 +611,8 @@ void Workspace::refreshTree()
         for (const QString &f : files)
             waiting.insert(f);
     QSet<QString> runFiles;                            // ciò che il lavoro di «Avvia» sta usando
-    if (!m_runId.isEmpty() && m_runState != "finito") {
-        const QJsonObject state = run::load(m_project, m_runId);
+    if (!m_run.id.isEmpty() && m_run.state != "finito") {
+        const QJsonObject state = run::load(m_project, m_run.id);
         for (const QJsonValue &v : state.value("fonti").toArray())
             runFiles.insert(texsource::parseSpec(v.toString()).path);
         for (const QJsonValue &t : state.value("compiti").toArray())
@@ -1155,7 +1155,7 @@ void Workspace::removeLibraryStyle(const QString &name) { styleswitch::removeFro
 
 void Workspace::resume()
 {
-    if (!m_runId.isEmpty())                            // il lavoro di «Avvia»: riprende tutto, conversione e compiti dell'agente
+    if (!m_run.id.isEmpty())                            // il lavoro di «Avvia»: riprende tutto, conversione e compiti dell'agente
         resumeRun();
 }
 
@@ -1260,7 +1260,7 @@ void Workspace::startJob(const QString &title, std::function<std::function<void(
             if (limit.isValid())
                 later(title, forRun ? std::function<void()>([this] { resumeRun(); })
                            : std::function<void()>([this, title, work, forRun] { restartJob(title, work, forRun); }), limit,
-                      forRun ? QStringLiteral("lavoro:") + m_runId : QString(), byCap);
+                      forRun ? QStringLiteral("lavoro:") + m_run.id : QString(), byCap);
             m_pausedUntil = {};
             m_pauseConnection = m_pauseCap = m_offline = false;
             emit jobChanged();
@@ -1424,9 +1424,9 @@ void Workspace::archivePlan(const QString &id)
 {
     const QString file = plans::archive(m_project, id);
     run::forget(m_project, id);                        // un lavoro di «Avvia» letto e archiviato: via i registri e la copia
-    if (id == m_runId) {
-        m_runId.clear();
-        m_runState.clear();
+    if (id == m_run.id) {
+        m_run.id.clear();
+        m_run.state.clear();
         emit runChanged();
     }
     refreshTree();
