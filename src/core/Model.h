@@ -2,6 +2,8 @@
 #include <atomic>
 #include "core/Job.h"
 
+#include <QDateTime>
+#include <QJsonObject>
 #include <QJsonValue>
 #include <QProcess>
 
@@ -63,6 +65,18 @@ public:
     static QString program();
     static QByteArray userLine(const QJsonValue &content);
     static void await(QProcess &process, JobControl *control, qint64 maxMs, const std::function<void()> &tick = {});
+    // Le righe di stream-json che il CLI scrive, lette in un modo solo (chiamate, agente dei lavori, chat): ognuna aggiorna
+    // l'utilizzo (usage::record), la conversazione e il risultato; feed restituisce le righe intere arrivate, per chi ne
+    // vuole di più (il flusso dell'agente, il testo della chat).
+    struct Lines {
+        QString session;                   // la conversazione, appena il CLI la dice
+        QJsonObject result;                // la riga del risultato, se è arrivata
+        QByteArray pending;                // ciò che non è ancora una riga intera
+        QList<QJsonObject> feed(const QByteArray &bytes);
+        QString text() const;              // il testo del risultato
+    };
+    // Il limite di utilizzo detto dal CLI, nel risultato (se è breve) o negli errori: vero, con l'ora e la frase da dire.
+    static bool limitIn(const QString &text, const QString &errors, QDateTime *until, QString *said);
     // Un messaggio di limite di utilizzo raggiunto (della chiamata o dell'agente) e l'ora in cui riprende.
     static bool limit(const QString &text, QDateTime *until = nullptr);
     // L'utilizzo di Claude adesso, con `/usage` del CLI: risponde senza modello e senza costo (usage::fromReport). Le

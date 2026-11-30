@@ -199,22 +199,18 @@ Result run(const Project &project, const Settings &settings, const Style &style,
         process.write(Model::userLine(message));
         process.closeWriteChannel();
 
-        QByteArray buffer;
+        Model::Lines read;
+        read.session = out.session;
         QJsonObject result;
         QHash<QString, QString> names;
         int written = 0;
         auto drain = [&] {
-            buffer += process.readAllStandardOutput();
-            for (qsizetype end; (end = buffer.indexOf('\n')) >= 0;) {
-                const QJsonObject line = QJsonDocument::fromJson(buffer.left(end)).object();
-                buffer.remove(0, end + 1);
-                usage::record(line);                   // la barra dell'utilizzo
-                if (const QString said = line.value("session_id").toString(); !said.isEmpty() && said != out.session) {
-                    out.session = said;                // la conversazione c'è: da qui una pausa la tiene
-                    report(QStringLiteral("in_corso"), {{"sessione", said}});
+            for (const QJsonObject &line : read.feed(process.readAllStandardOutput())) {
+                if (read.session != out.session) {
+                    out.session = read.session;        // la conversazione c'è: da qui una pausa la tiene
+                    report(QStringLiteral("in_corso"), {{"sessione", out.session}});
                 }
-                if (line.value("type").toString() == "result")
-                    result = line;
+                result = read.result;
                 for (const QJsonValue &said : lines(line, project.root(), &names)) {
                     stream.append(said);
                     if (control)
@@ -245,8 +241,7 @@ Result run(const Project &project, const Settings &settings, const Style &style,
         const QString text = result.value("result").toString().trimmed();
         const QString errors = QString::fromUtf8(process.readAllStandardError()).trimmed();
         QDateTime until;
-        if ((text.size() < 300 && Model::limit(text, &until)) || (text.isEmpty() && Model::limit(errors, &until))) {
-            const QString said = text.isEmpty() ? errors.simplified().left(300) : text;
+        if (QString said; Model::limitIn(text, errors, &until, &said)) {
             if (!control)
                 throw LimitReached(said.toStdString(), until);
             // non è un errore: il lavoro si ferma, e alla ripresa l'agente continua la stessa conversazione

@@ -4,6 +4,8 @@
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QPointer>
+#include "core/Model.h"
+
 #include <QObject>
 #include <QProcess>
 #include <QQmlEngine>
@@ -76,7 +78,7 @@ private:
 
     QProcess m_process;
     QLocalServer m_tools;
-    QByteArray m_buffer;
+    tx::Model::Lines m_lines;                     // le righe del CLI, lette come le leggono le chiamate e i lavori
     QVariantList m_messages;
     QString m_model = "sonnet", m_session, m_id, m_title;
     QString m_lastText;                                // l'ultimo messaggio mandato: se la chat non si riprende, riparte con la conversazione

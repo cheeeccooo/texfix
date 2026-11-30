@@ -59,6 +59,36 @@ QByteArray Model::userLine(const QJsonValue &content)
     return QJsonDocument(QJsonObject{{"type", "user"}, {"message", QJsonObject{{"role", "user"}, {"content", content}}}}).toJson(QJsonDocument::Compact) + '\n';
 }
 
+QList<QJsonObject> Model::Lines::feed(const QByteArray &bytes)
+{
+    pending += bytes;
+    QList<QJsonObject> out;
+    for (qsizetype end; (end = pending.indexOf('\n')) >= 0;) {
+        const QJsonObject line = QJsonDocument::fromJson(pending.left(end)).object();
+        pending.remove(0, end + 1);
+        usage::record(line);                           // la barra dell'utilizzo
+        if (const QString said = line.value("session_id").toString(); !said.isEmpty())
+            session = said;
+        if (line.value("type").toString() == "result")
+            result = line;
+        out << line;
+    }
+    return out;
+}
+
+QString Model::Lines::text() const { return result.value("result").toString(); }
+
+bool Model::limitIn(const QString &text, const QString &errors, QDateTime *until, QString *said)
+{
+    // un risultato lungo che parla di limiti è una risposta, non il limite
+    if (!text.trimmed().isEmpty() ? text.size() < 300 && limit(text, until) : limit(errors, until)) {
+        if (said)
+            *said = !text.trimmed().isEmpty() ? text.trimmed() : errors.simplified().left(300);
+        return true;
+    }
+    return false;
+}
+
 void Model::await(QProcess &process, JobControl *control, qint64 maxMs, const std::function<void()> &tick)
 {
     QElapsedTimer running;
@@ -369,21 +399,14 @@ QString Model::ask(const QString &stage, const QString &system, const QStringLis
                 report(QStringLiteral("fermata"), {{"secondi", timer.elapsed() / 1000.0}});
             m_control->check();
         }
-        got = false;
-        for (const QByteArray &line : process.readAllStandardOutput().split('\n')) {
-            const QJsonObject object = QJsonDocument::fromJson(line).object();
-            usage::record(object);                     // la barra dell'utilizzo
-            if (object.value("type").toString() == "result") {
-                result = object;
-                got = true;
-                break;
-            }
-        }
-        const QString text = result.value("result").toString();
+        Lines read;
+        read.feed(process.readAllStandardOutput() + '\n');
+        result = read.result;
+        got = !result.isEmpty();
+        const QString text = read.text();
         const QStringList errors = QString::fromUtf8(process.readAllStandardError()).trimmed().split('\n', Qt::SkipEmptyParts);
         QDateTime until;
-        if ((got && text.size() < 300 && limit(text, &until)) || (!got && limit(errors.join('\n'), &until))) {
-            const QString said = got ? text.trimmed() : errors.join(' ').trimmed();
+        if (QString said; limitIn(text, errors.join('\n'), &until, &said)) {
             if (!m_control)
                 throw LimitReached(said.toStdString(), until);
             // non è un errore: il lavoro finisce ciò che è in corso e si ferma; questa chiamata si rifà alla ripresa

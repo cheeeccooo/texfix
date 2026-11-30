@@ -269,7 +269,7 @@ void Chat::launch(const QString &text)
     arguments << "--permission-mode" << (m_mode == "auto" ? "auto" : "manual") << "--permission-prompt-tool" << "mcp__texfix__conferma";
     if (!m_session.isEmpty())
         arguments << "--resume" << m_session;
-    m_buffer.clear();
+    m_lines = {};
     m_streamed = false;
     tools::ownGroup(m_process);
     m_process.setProcessEnvironment(tools::environment());
@@ -283,15 +283,10 @@ void Chat::launch(const QString &text)
 
 void Chat::readOutput()
 {
-    m_buffer += m_process.readAllStandardOutput();
-    qsizetype end;
-    while ((end = m_buffer.indexOf('\n')) >= 0) {
-        const QJsonObject line = QJsonDocument::fromJson(m_buffer.left(end)).object();
-        m_buffer.remove(0, end + 1);
-        tx::usage::record(line);                       // la barra dell'utilizzo
+    m_lines.session = m_session;
+    for (const QJsonObject &line : m_lines.feed(m_process.readAllStandardOutput())) {
         const QString type = line.value("type").toString();
-        if (!line.value("session_id").toString().isEmpty())
-            m_session = line.value("session_id").toString();
+        m_session = m_lines.session;
         if (type == "assistant" || type == "stream_event")
             m_answered = true;
         if (type == "stream_event") {                  // il testo, a pezzi mentre arriva
