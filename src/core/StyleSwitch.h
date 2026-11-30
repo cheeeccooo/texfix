@@ -38,7 +38,6 @@ QString rename(const Project &project, const QString &name);
 QString saveToLibrary(const Project &project, const QString &name, bool replace = false);
 // Il .sty e la descrizione dello stile del progetto in una cartella. Vuoto se è andata.
 QString exportTo(const Project &project, const QString &dir);
-void setLibraryHome(const QString &dir);              // per le prove
 
 // Il modello legge il .sty e propone la descrizione: il ruolo di ogni ambiente, se si spezza, a che cosa servono le
 // macro, come si fanno figure e rimandi, le convenzioni. La salva accanto al .sty; i ruoli restano da confermare.

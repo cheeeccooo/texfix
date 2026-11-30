@@ -31,6 +31,5 @@ QString remove(const QString &name);       // solo quelli dell'utente
 QString importFile(const QString &path);
 QString exportFile(const Project &project, const QString &path);
 
-void setHome(const QString &dir);          // per le prove: una cartella a parte
 
 }

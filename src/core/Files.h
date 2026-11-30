@@ -16,7 +16,7 @@ QString freeName(const QString &path);
 // stesso nome. La regola sta solo qui.
 QString bare(const QString &name);
 // La cartella dei dati del programma (librerie, utilizzo, stime): `TEXFIX_DATI` nelle prove dell'interfaccia.
-QString dataDir();
+QString dataDir();                         // fra i dati del programma (TEXFIX_DATI per le prove): profili, stili, stime, utilizzo
 // L'impronta SHA-1 in esadecimale. Un oggetto per thread: QCryptographicHash::hash, con OpenSSL, ricarica il fornitore a
 // ogni chiamata e costa cento volte di più (SPEC §3.7 [C]).
 QByteArray sha1(const QByteArray &data);

@@ -10,7 +10,6 @@
 #include <QRegularExpression>
 #include <QJsonArray>
 #include <QJsonObject>
-#include <QStandardPaths>
 #include "core/Model.h"
 
 namespace tx::styleswitch {
@@ -271,17 +270,9 @@ Imported importFromLibrary(const Project &project, const QString &name)
 namespace tx::styleswitch {
 
 namespace {
-QString g_libraryHome;
-QString libraryHome()
-{
-    if (!g_libraryHome.isEmpty())
-        return g_libraryHome;
-    const QString data = qEnvironmentVariable("TEXFIX_DATI");          // per le prove dell'interfaccia: dati a parte
-    return (data.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) : data) + "/stili";
-}
+QString libraryHome() { return files::dataDir() + "/stili"; }
 }
 
-void setLibraryHome(const QString &dir) { g_libraryHome = dir; }
 
 bool isBundled(const QString &name) { return QFile::exists(QStringLiteral(":/stili/%1.sty").arg(name)); }
 

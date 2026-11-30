@@ -52,6 +52,13 @@
 
 using namespace tx;
 
+// I dati del programma (profili, stili, stime) in un'altra cartella finché c'è: per le prove delle librerie.
+struct DataDir {
+    QByteArray before = qgetenv("TEXFIX_DATI");
+    explicit DataDir(const QString &dir) { qputenv("TEXFIX_DATI", dir.toUtf8()); }
+    ~DataDir() { qputenv("TEXFIX_DATI", before); }
+};
+
 class CoreTests : public QObject {
     Q_OBJECT
 
@@ -824,7 +831,7 @@ private slots:
         QCOMPARE(styleswitch::refresh(p), QStringList());
 
         // la libreria dell'utente
-        styleswitch::setLibraryHome(dir.filePath("libreria"));
+        const DataDir library(dir.filePath("libreria"));
         QVERIFY(!styleswitch::library().contains("mio"));
         QCOMPARE(styleswitch::addToLibrary(p.path("mio.sty")), QString());
         QVERIFY(styleswitch::library().contains("mio") && styleswitch::library().contains("styles"));
@@ -836,7 +843,6 @@ private slots:
         QCOMPARE(lib.style.environment("teorema")->role, "teorema");                   // con la sua descrizione
         QVERIFY(styleswitch::removeFromLibrary("mio"));
         QVERIFY(!styleswitch::removeFromLibrary("styles"));
-        styleswitch::setLibraryHome({});
     }
 
     // Una formula in display troppo larga si spezza senza modello: a ogni segno di relazione, o a un + fuori dalle parentesi.
@@ -2825,7 +2831,7 @@ private slots:
     void profileLibrary()
     {
         QTemporaryDir dir, home;
-        profiles::setHome(home.path());
+        const DataDir data(home.path());
         const Project first(dir.filePath("primo"));
         QCOMPARE(Project::create(first.root()), QString());
         QCOMPARE(profiles::ofProject(first).name, "Neutro");
@@ -2857,14 +2863,13 @@ private slots:
         QCOMPARE(profiles::importFile(dir.filePath("f.profilo.md")), QString());
         QCOMPARE(profiles::library(), QStringList{"Filosofia"});
 
-        profiles::setHome({});
     }
 
     // Lo stile del progetto cambiato si salva nella libreria con un nome suo, che prende anche nel progetto; si esporta.
     void styleLibrary()
     {
         QTemporaryDir dir, home, out;
-        styleswitch::setLibraryHome(home.path());
+        const DataDir data(home.path());
         const Project p(dir.filePath("prova"));
         QCOMPARE(Project::create(p.root()), QString());
         QVERIFY(!styleswitch::modified(p));                                             // science_default com'è
@@ -2889,7 +2894,6 @@ private slots:
             compiler.setProject(p);
             QVERIFY(!build(compiler, {}).hasErrors());
         }
-        styleswitch::setLibraryHome({});
     }
 
     // Il profilo e lo stile l'agente non li scrive: li propone, e la proposta resta finché l'utente non decide. Uno stile

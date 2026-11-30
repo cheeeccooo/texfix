@@ -6,19 +6,11 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
-#include <QStandardPaths>
 
 namespace tx::profiles {
 
 namespace {
-QString g_home;
-QString home()
-{
-    if (!g_home.isEmpty())
-        return g_home;
-    const QString data = qEnvironmentVariable("TEXFIX_DATI");          // per le prove dell'interfaccia: dati a parte
-    return (data.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) : data) + "/profili";
-}
+QString home() { return files::dataDir() + "/profili"; }
 const char *const BUILTIN[] = {"neutro", "scientifico", "umanistico"};
 constexpr const char *SUFFIX = ".profilo.md";
 
@@ -51,7 +43,6 @@ QString checkName(const QString &name)
 }
 }
 
-void setHome(const QString &dir) { g_home = dir; }
 
 QStringList builtin()
 {
