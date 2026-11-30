@@ -1,4 +1,5 @@
 #include "core/Concepts.h"
+#include "core/Prompts.h"
 #include "core/Course.h"
 #include "core/Words.h"
 #include "core/Blocks.h"
@@ -23,46 +24,8 @@
 namespace tx::concepts {
 
 namespace {
-const char *const READ_PROMPT =
-    R"(You read study material of a university course (usually in Italian): one lecture, one document or some pages. List its CONCEPTS: the units of content a student studies one at a time, such as a definition, a theorem with its proof, a derivation, a circuit with its analysis, a worked example, an exercise. Start from the sections of the material; split a section when it treats two different things, keep together what is one thing.
-Only the content counts: ignore layout and style (spacing, colours, boxes, environments, macros, preamble, comments) and administrative notes.
-Return only a JSON object:
-{"concepts": [{"title": "<Italian, at most 8 words, plain words without formulas or symbols>", "what": "<Italian prose, one or two sentences, the way a good teacher would say it: what the passage explains or does and with what (the circuit, the result, the example); concise but natural, not telegraphic; a formula only when it is the point, in LaTeX between $...$>", "where": "<Italian: the section it belongs to>", "from": <first line, or page>, "to": <last line, or page>}]}
-Concepts in reading order; every part of the material belongs to one of them.)";
-
-const char *const UNITE_PROMPT =
-    R"(You gather the concepts of several new sources of a university course (usually in Italian) into UNIFIED CONCEPTS. A concept is a unit of content (a definition, a derivation, a circuit with its analysis, an example, an exercise), with an id like A.4 (source A, concept 4) and, when known, the date the lecture explained it.
-A unified concept is one thing a student studies: it gathers the versions of the same concept from different sources (the same definition, derivation, circuit, example), even with other words or another depth; not when one only uses or continues the other. Distinct concepts of one source stay distinct unified concepts.
-For each unified concept: "name" (Italian, at most 8 words, plain words without formulas), "items" (the ids), "date" (GG/MM/AAAA: the day the course explained it, from its items' dates; the earliest when they differ; empty when none has a date), and only when its items come from more than one source: "note" (Italian prose, one or two natural sentences of at most 35 words: what each version has that the others lack, how they differ; a formula only when it is the point, in LaTeX between $...$) and "proposal": "one" when a single version is enough (the versions will be merged into one, with what each adds), "both" when they are really different treatments worth keeping side by side, "skip" when none is worth keeping.
-Unified concepts in the order a student should read them; every concept id in exactly one of them. The ids are only for you: never write them in "note".
-Return only a JSON object: {"units": [{"name": "...", "items": ["A.1", "B.3"], "date": "...", "note": "...", "proposal": "one"}]})";
-
-const char *const MAP_PROMPT =
-    R"(You place the new material of a university course. The course is made of UNITS (topics, one file each, whose lessons go by date) whose concepts have ids like L3.2; the new material has already been gathered into UNIFIED CONCEPTS with ids like U4, each with the date the lecture explained it when known.
-1. "shared": every unified concept that the course already explains (the same definition, derivation, circuit, example), even with other words or another depth; not when one only uses or continues the other. For each: "name" (Italian, at most 8 words, plain words without formulas), "items" (the unified concept and the course concepts, at least two ids), "note" (Italian prose, one or two natural sentences of at most 35 words: what one version has that the other lacks, how they differ; not telegraphic, no lists of symbols; a formula only when it is the point, in LaTeX between $...$), "proposal": "one" when a single version is enough (then "keep": the id of the version whose place should host it, preferably the course's), "both" when they are really different treatments worth keeping, "skip" when the new version adds nothing.
-2. "place": where every unified concept goes: into an existing unit ("into": its key, like "L3": it completes it) or into a new unit ("into": "new", with "title", Italian, at most 40 characters, and "after": the key of the unit it should follow, or "first", chosen so that the whole course reads in the most logical order, the order of THE COURSE PROGRAM when it is given; a new unit may follow another new one: "new:<its title>"). One entry per destination; unified concepts that belong together go in the same new unit even when they come from different sources; in reading order. Inside a unit the lessons go by date: a unified concept with a date goes in the lesson of its day. A unified concept without a date that only deepens a dated lesson of the same destination (a proof, an extension, an aside the course did not explain that day) goes also in "deepen": [{"unit": "<its id>", "of": "<GG/MM/AAAA of that lesson>"}]; one without a date that stands on its own stays a lesson without a date. "why": one natural Italian sentence, at most 18 words.
-3. "skip": unified concepts with nothing to keep (title pages, indexes, administrative notes), with "why".
-4. "order", only when another order of the units makes the course clearly more logical (prerequisites before what uses them, the order of THE COURSE PROGRAM when it is given): the whole sequence, existing keys like "L3" and new units as "new:<their title>". Leave it out when the order is already right; never move units only to move them.
-5. NEW VERSIONS. A unified concept marked [from the NEW VERSION of «X»] comes from a source that replaces an old version of itself that the course already used: the course concepts marked [old version of «X»] were written from that old version, and the new version wins on content. When a course concept from the old version says the same thing, the unified concept goes in "skip" (why: it is already in the course, unchanged); when a course concept from the old version treats the same thing differently (corrected, extended, cut, reordered), it is "shared" with that course concept, "proposal": "update", "keep": the course id, and its "place" is that course unit; when it only matches other course concepts it is shared as usual; when it is new it is placed as usual. "gone": the course concepts marked as coming from an old version that the new version no longer contains at all, [{"concepts": [course ids], "why"}]; not the ones it only says differently.
-Every unified concept is in exactly one entry of "place" or "skip"; a shared one too (its place is where it would go if kept).
-The ids are only for you: never write them in "note" or "why" (name the material instead, like "l'argomento sui filtri" or "gli appunti del 20 ottobre").
-Return only a JSON object: {"shared": [...], "place": [{"concepts": [ids], "into": "L3" | "new", "title": "...", "after": "...", "deepen": [{"unit": "U7", "of": "05/10/2026"}], "why": "..."}], "skip": [{"concepts": [ids], "why": "..."}], "order": ["L2", "new:...", "L1"], "gone": [{"concepts": [ids], "why": "..."}]})";
-
-const char *const PROGRAM_PROMPT =
-    R"(You read the program, index or outline of a university course (usually in Italian). List its topics in the order the course follows them: one entry per topic a student studies as one chapter, with its sub-items merged into it.
-Return only a JSON object: {"topics": [{"title": "<Italian, at most 8 words, plain words without formulas>", "what": "<Italian, one short sentence: what it covers>"}]})";
-
 QString hashOf(const QByteArray &bytes) { return QString::fromLatin1(files::sha1(bytes).left(16)); }
 
-// La lettura, con o senza le date (la regola nuova cambia la domanda, e così la risposta tenuta).
-QString readPrompt(bool dates)
-{
-    QString p = QString::fromUtf8(READ_PROMPT);
-    if (dates)
-        p.replace(QStringLiteral(R"("from": <first line, or page>)"),
-                  QStringLiteral(R"("date": "<GG/MM/AAAA: the day the lecture explained it, when the material says it (a date at the top or before the passage, the day of the lecture); empty when it does not>", "from": <first line, or page>)"));
-    return p;
-}
 
 // La risposta del modello, con gli id dati da Texfix in ordine.
 Holder parse(Holder h, const QJsonObject &answer)
@@ -172,7 +135,7 @@ Holder fromText(const Project &project, Model &model, const QString &key, const 
     for (qsizetype i = 0; i < lines.size(); ++i)
         numbered << QStringLiteral("%1| %2").arg(i + 1, 4).arg(lines[i]);
     const bool dated = dates && !course;               // del corso le date le dicono già i \lezione
-    const QString prompt = readPrompt(dated);
+    const QString prompt = prompts::conceptsRead(dated);
     const QString body = QStringLiteral("MATERIAL «%1»%4 (%2 lines, numbered)\n%3").arg(name).arg(lines.size()).arg(numbered.join('\n'),
                                         dated && !date.isEmpty() ? QStringLiteral(", the lecture of %1").arg(date) : QString());
     Holder h = parse(Holder{key, name, source, course, {}, {}}, askKept(project, model, hashOf(prompt.toUtf8() + body.toUtf8()), {body}, key, prompt));
@@ -186,7 +149,7 @@ Holder fromPages(const Project &project, Model &model, const QString &key, const
                  bool dates)
 {
     QStringList parts;
-    const QString prompt = readPrompt(dates);
+    const QString prompt = prompts::conceptsRead(dates);
     QByteArray seen = prompt.toUtf8();
     for (int p = 0; p < pages.count(); ++p) {
         parts << QStringLiteral("P%1").arg(p + 1) << pages.full.value(p);
@@ -204,7 +167,7 @@ QStringList program(const Project &project, Model &model)
     if (file.isEmpty() || !QFileInfo::exists(project.path(file)))
         return {};
     QStringList parts;
-    QByteArray seen = PROGRAM_PROMPT;
+    QByteArray seen = prompts::program().toUtf8();
     const QString kind = Pages::kindOf(file), path = project.path(file);
     try {
         if (kind == "tex" || kind == "testo") {
@@ -230,7 +193,7 @@ QStringList program(const Project &project, Model &model)
     QJsonObject answer = files::readObject(cache);
     if (answer.value("topics").toArray().isEmpty()) {
         try {
-            answer = Model::json(model.ask("program", QString::fromUtf8(PROGRAM_PROMPT), parts, "programma")).toObject();
+            answer = Model::json(model.ask("program", prompts::program(), parts, "programma")).toObject();
         } catch (const LimitReached &) {
             throw;
         } catch (const Stopped &) {
@@ -328,7 +291,7 @@ QList<Unit> unite(const Project &project, Model &model, const QList<Holder> &fre
         return wrong.isEmpty() ? QString() : QStringLiteral("these ids are missing, repeated or unknown: %1").arg(wrong.join(", "));
     };
     // tenuta: le stesse fonti con le stesse decisioni non si richiedono
-    const QString cache = project.path("build/lavori/concetti/uniti-" + hashOf((QString::fromUtf8(UNITE_PROMPT) + request.join('\n') + previous).toUtf8()) + ".json");
+    const QString cache = project.path("build/lavori/concetti/uniti-" + hashOf((prompts::unite() + request.join('\n') + previous).toUtf8()) + ".json");
     QJsonObject answer = files::readObject(cache);
     QString problem = answer.isEmpty() ? QStringLiteral("-") : check(answer);
     for (int attempt = 0; attempt < 2 && !problem.isEmpty(); ++attempt) {
@@ -338,7 +301,7 @@ QList<Unit> unite(const Project &project, Model &model, const QList<Holder> &fre
         if (problem != "-")
             parts << QStringLiteral("Your previous answer did not hold: %1. Answer again, with every concept id in exactly one unified concept.").arg(problem);
         try {
-            answer = Model::json(model.ask("map", QString::fromUtf8(UNITE_PROMPT), parts, "concetti uniti")).toObject();
+            answer = Model::json(model.ask("map", prompts::unite(), parts, "concetti uniti")).toObject();
         } catch (const LimitReached &) {
             throw;
         } catch (const Stopped &) {                    // anche LimitPause
@@ -456,7 +419,7 @@ QJsonObject map(Model &model, const QList<Holder> &course, const QList<Holder> &
             parts << "YOUR PREVIOUS MAP, WITH THE USER'S DECISIONS AND INSTRUCTIONS (they win over your own reading; what they do not mention stays as before)\n" + previous;
         if (!problem.isEmpty())
             parts << QStringLiteral("Your previous answer did not hold: %1. Answer again, with every unified concept in exactly one entry of place or skip.").arg(problem);
-        const QString reply = model.ask("map", QString::fromUtf8(MAP_PROMPT), parts, "mappa");
+        const QString reply = model.ask("map", prompts::map(), parts, "mappa");
         try {
             answer = Model::json(reply).toObject();
         } catch (const std::exception &) {

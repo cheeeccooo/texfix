@@ -59,7 +59,5 @@ QStringList forAgent(const Project &project, const QStringList &sources);
 
 // Ciò che si chiede all'agente di un lavoro (core/Worker), dentro un piano già approvato: fondere più fonti in una lezione
 // nuova, integrare fonti nuove in una lezione.
-QString fuseMessage(const QString &file, int number, const QString &date, const QStringList &sources, const QString &topic);
-QString integrateMessage(const QString &lesson, const QStringList &sources);
 
 }

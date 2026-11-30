@@ -1,4 +1,5 @@
 #include "core/Fix.h"
+#include "core/Prompts.h"
 #include "core/Blocks.h"
 
 #include "core/Compiler.h"
@@ -121,28 +122,6 @@ bool attempt(const Project &project, const QString &file, const QString &text, M
     return false;
 }
 
-QString errorsPrompt()
-{
-    return QStringLiteral(
-        R"(You fix LaTeX compilation errors in a lecture-notes file. Each card gives the error, its line and the source around it. Return only JSON, a list of exact replacements:
-[{"old": "<exact text copied from the source, unique in the file>", "new": "..."}]
-Change only what the error requires. Titles of environments containing [ or ] must be wrapped as [{...}]. Never change mathematics beyond the fix. Lines starting with `% @` or containing `% img` are markers: never include them in `old`, never remove them.)");
-}
-
-QString rowsPrompt(const Settings &settings)
-{
-    return QStringLiteral(
-               R"(You remove Overfull/Underfull \hbox warnings from a LaTeX lecture-notes file by rewording. Each card shows the source paragraph (`src`) and the output line TeX had to stretch or overflow (`riga`).
-Return only JSON: [{"card": <n>, "old": "<the whole text paragraph of the card, copied exactly>", "new": ["<variant 1>", "<variant 2>", "<variant 3>"]}]
-- TeX re-breaks the whole paragraph: a change in one line moves the problem to a later line. So every variant is the whole paragraph rewritten so that ALL its lines are full.
-- Variants ordered by fidelity to the original, least invasive first: the first one that clears the warning is kept.
-- Mathematics stays identical: same formulas and symbols. You may move an inline formula into a display or split a display into align*, never change it.
-- A card can be a list item (`\item …`), a `\paragraph{…}` with its text, or a box title (`\begin{…}[title]`): reword that text; a shorter or longer title is fine if it says the same.
-- A card can be a display formula too wide for the line: break it into more rows (align* with & and \\, or multline*), with the same formulas.
-- Never use \newpage, \linebreak, \vspace, \hspace, font-size commands or \resizebox. Keep the subject of the sentence and the connectives that introduce a formula.
-- `old` must be copied exactly from src and occur once in the file. Never include marker lines (`% @…`).
-)") + "\nEDITORIAL RULES\n\n" + rules::forPrompt({"larghezza", "notazione"}, settings.profile);
-}
 
 // Le sostituzioni esatte di una risposta: applicate solo se il testo vecchio c'è una volta sola e non tocca un marcatore.
 QString applyReplacements(QString text, const QJsonArray &list)
@@ -225,7 +204,7 @@ Result lesson(const Project &project, const Settings &settings, Model &model, co
                               at ? lines.mid(qMax(0, at - 7), 13).join('\n') : lines.mid(0, 40).join('\n'));
         }
         try {
-            const QJsonArray fixes = Model::json(model.ask(round ? "fix2" : "fix", errorsPrompt(), {cards.join("\n\n")}, QFileInfo(file).completeBaseName())).toArray();
+            const QJsonArray fixes = Model::json(model.ask(round ? "fix2" : "fix", prompts::fixErrors(), {cards.join("\n\n")}, QFileInfo(file).completeBaseName())).toArray();
             if (!attempt(project, file, applyReplacements(lines.join('\n'), fixes), current, control,
                          QStringLiteral("Provo le correzioni del modello (%1)").arg(said(current))))
                 break;
@@ -336,7 +315,7 @@ Result lesson(const Project &project, const Settings &settings, Model &model, co
             break;
         const int before = current.rows;
         try {
-            const QJsonArray proposals = Model::json(model.ask(round ? "fix3" : "fix2", rowsPrompt(settings), {cards.join("\n\n")},
+            const QJsonArray proposals = Model::json(model.ask(round ? "fix3" : "fix2", prompts::fixRows(settings), {cards.join("\n\n")},
                                                                QFileInfo(file).completeBaseName() + " righe")).toArray();
             for (const QJsonValue &p : proposals) {
                 const QString old = p.toObject().value("old").toString();

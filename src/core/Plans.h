@@ -37,8 +37,6 @@ bool setOrder(const Project &project, const QString &id, bool keep);
 bool setText(const Project &project, const QString &id, const QString &key, const QString &text);   // commento, nota_scaletta
 QString markdown(const QJsonObject &plan);             // il piano da leggere
 // Il compito di una sezione con voci da fare, per l'agente di un lavoro (core/Run, core/Worker): «Avvia» la esegue lì.
-QString taskMessage(const QJsonObject &plan, int section);
 // Ciò che si dice all'agente della chat per rifare il piano con le istruzioni dell'utente.
-QString reviseMessage(const QString &id, const QJsonObject &plan);
 
 }

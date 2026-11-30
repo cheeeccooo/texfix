@@ -1,4 +1,5 @@
 #include "core/Run.h"
+#include "core/Prompts.h"
 
 #include "core/Files.h"
 #include "core/History.h"
@@ -108,7 +109,7 @@ Result execute(const Project &project, const Settings &settings, const Style &st
                 for (int i = 0; i < sections.size(); ++i) {
                     const QJsonArray entries = sections[i].toObject().value("voci").toArray();
                     if (std::any_of(entries.begin(), entries.end(), [](const QJsonValue &v) { return v.toObject().value("fare").toBool(); }))
-                        prepared.tasks << sort::Task{QStringLiteral("piano"), QString(), sections[i].toObject().value("titolo").toString(), {}, plans::taskMessage(plan, i)};
+                        prepared.tasks << sort::Task{QStringLiteral("piano"), QString(), sections[i].toObject().value("titolo").toString(), {}, prompts::planTask(plan, i)};
                 }
                 if (prepared.tasks.isEmpty())
                     prepared.failure = QStringLiteral("nessuna voce del piano ha la spunta.");

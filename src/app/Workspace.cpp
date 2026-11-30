@@ -1,4 +1,5 @@
 #include "Workspace.h"
+#include "core/Prompts.h"
 #include <QJsonObject>
 
 #include "core/Concepts.h"
@@ -409,7 +410,7 @@ void Workspace::askAgent(const QString &kind)
     static const QHash<QString, QString> titles{{"crea-profilo", "Il profilo del corso"}, {"migliora-profilo", "Migliora il profilo"},
                                                 {"crea-stile", "Lo stile del corso"}, {"migliora-stile", "Migliora lo stile"}};
     if (hasProject() && titles.contains(kind))
-        emit agentAsked(agent::procedureMessage(m_project, kind), titles.value(kind));
+        emit agentAsked(prompts::procedure(m_project, kind), titles.value(kind));
 }
 
 QString Workspace::acceptProposal(const QString &kind)
@@ -1411,7 +1412,7 @@ bool Workspace::planHasInstructions(const QString &id) const
 
 QString Workspace::planRevision(const QString &id)
 {
-    return plans::reviseMessage(id, plans::load(m_project, id));
+    return prompts::planRevision(id, plans::load(m_project, id));
 }
 
 void Workspace::discardPlan(const QString &id)
@@ -2018,15 +2019,7 @@ void Workspace::recheckFigures()
         return;
     if (busy())
         return say(QStringLiteral("Aspetta la fine del lavoro in corso."));
-    emit agentAsked(QStringLiteral("Ricontrolla le figure del progetto con le fonti.\n"
-                                   "- Rileggi tutte le fonti usate (`fonti/usate/`) e, lezione per lezione, confrontale con le figure che ci sono "
-                                   "(il segno `% img <nome>` nelle lezioni; il registro è `salvataggi/figure.json`).\n"
-                                   "- Cerca: figure delle fonti che mancano nelle lezioni, figure che non corrispondono al disegno della fonte, "
-                                   "figure doppie o nel posto sbagliato, didascalie sbagliate.\n"
-                                   "- Consegna un piano con consegna_piano: una sezione per lezione, una voce per figura da aggiungere, rifare o "
-                                   "spostare, con la fonte e la pagina. Se è tutto a posto dillo e non consegnare niente.\n"
-                                   "- Non cambiare niente tu: quando l'utente preme «Avvia», ogni sezione del piano la esegue un agente di Texfix."),
-                    QStringLiteral("Figure: ricontrollo con le fonti"));
+    emit agentAsked(prompts::recheckFigures(), QStringLiteral("Figure: ricontrollo con le fonti"));
 }
 
 void Workspace::reopenLesson(const QString &lesson, const QString &section)

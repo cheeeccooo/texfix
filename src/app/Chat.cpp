@@ -1,4 +1,5 @@
 #include "Chat.h"
+#include "core/Prompts.h"
 #include "core/Words.h"
 
 #include "Workspace.h"
@@ -257,7 +258,7 @@ void Chat::launch(const QString &text)
         if (tool != "conferma")
             allowed << "mcp__texfix__" + tool;
     QStringList arguments{"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-                          "--model", m_model, "--system-prompt", agent::systemPrompt(workspace->settings_(), workspace->style()),
+                          "--model", m_model, "--system-prompt", prompts::chat(workspace->settings_(), workspace->style()),
                           // chiuso nel progetto e senza scrivere: legge i file, il resto lo fa con gli strumenti di Texfix (che aprono e
                           // avviano i flussi del programma); nessuna shell, nessuna impostazione dell'utente
                           "--tools", "Read,Grep,Glob", "--mcp-config",

@@ -132,30 +132,7 @@ QString markdown(const QJsonObject &plan)
     return lines.join('\n').trimmed() + '\n';
 }
 
-QString taskMessage(const QJsonObject &plan, int section)
-{
-    const QJsonObject s = plan.value("sezioni").toArray().at(section).toObject();
-    QStringList entries;
-    for (const QJsonValue &v : s.value("voci").toArray()) {
-        const QJsonObject entry = v.toObject();
-        if (!entry.value("fare").toBool())
-            continue;
-        entries << "- " + entry.value("testo").toString();
-        if (!entry.value("nota").toString().trimmed().isEmpty())
-            entries << "  ↳ " + entry.value("nota").toString().trimmed();
-    }
-    return QStringLiteral("Esegui la tua parte del piano «%1», che l'utente ha letto e approvato. Il piano intero, per capire che cosa fanno "
-                          "gli altri compiti (le voci con [x] si fanno, quelle con [ ] no; le risposte alle domande valgono):\n\n%2\n"
-                          "LA TUA PARTE: «%3»\n%4\n\nFai solo questa parte. Quando ogni lezione che hai toccato compila pulita, il tuo ultimo "
-                          "messaggio è l'esito della tua parte.")
-        .arg(plan.value("titolo").toString(), markdown(plan), s.value("titolo").toString(), entries.join('\n'));
-}
 
-QString reviseMessage(const QString &id, const QJsonObject &plan)
-{
-    return QStringLiteral("Rivedi il piano del lavoro «%1» seguendo le mie istruzioni (le righe con ↳ sotto le voci, e il commento), poi "
-                          "consegnalo di nuovo con consegna_piano indicando lavoro: %1. Non eseguire ancora niente.\n\n%2").arg(id, markdown(plan));
-}
 
 QString archive(const Project &project, const QString &id)
 {

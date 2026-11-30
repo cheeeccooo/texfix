@@ -1,4 +1,5 @@
 #include "core/Sort.h"
+#include "core/Prompts.h"
 #include "core/Blocks.h"
 
 #include "core/Concepts.h"
@@ -854,14 +855,14 @@ Prepared prepare(const Project &project, const QJsonObject &plan)
         it->notes.removeDuplicates();
     for (auto it = integrations.begin(); it != integrations.end(); ++it)
         out.tasks << Task{QStringLiteral("integra"), it.key(), QStringLiteral("Aggiunte alla %1").arg(lessonName(it.key())), it->sources,
-                          newlesson::integrateMessage(it.key(), it->named) + '\n' + it->notes.join('\n')};
+                          prompts::integrate(it.key(), it->named) + '\n' + it->notes.join('\n')};
     int next = lastFile + int(out.sources.size());
     for (const Fuse &f : std::as_const(fuses)) {
         const QString file = QStringLiteral("src/src%1.tex").arg(++next);
         out.tasks << Task{QStringLiteral("fondi"), file, (f.where.title.isEmpty() ? f.title : f.where.title)
                               + (!f.where.deepening.isEmpty() ? QStringLiteral(" · approfondimento «%1»").arg(f.where.deepening)
                                  : !f.date.isEmpty() ? QStringLiteral(" · lezione del %1").arg(f.date) : QString()), f.sources,
-                          newlesson::fuseMessage(file, f.number, f.date, f.named, f.where.title)
+                          prompts::fuse(file, f.number, f.date, f.named, f.where.title)
                               + "\n- " + f.concepts.join("\n- ")
                               + (f.notes.isEmpty() ? QString() : "\nIstruzioni dell'utente: " + f.notes.join("; "))};
         out.placements.insert(file, QJsonObject{{"argomento", f.where.topic}, {"titolo", f.where.title}, {"dopo", f.where.after},

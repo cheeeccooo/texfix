@@ -1,4 +1,5 @@
 #include "core/Figures.h"
+#include "core/Prompts.h"
 #include "core/Pages.h"
 #include "core/Sources.h"
 #include <QThreadPool>
@@ -332,21 +333,6 @@ QString place(const Project &project, const QString &id, const QString &content)
     return files::write(project.path(lesson), lines.join('\n')) ? QString() : QStringLiteral("Non riesco a scrivere la lezione.");
 }
 
-QString prompt(const Settings &settings, const Style &style)
-{
-    return QStringLiteral(
-               R"(You redraw one hand-drawn figure from lecture notes as TikZ/pgfplots code. The drawing is a quick freehand sketch: it is the conceptual basis of the figure, not a model to trace. Work out what it is meant to show, from the sketch together with the surrounding LaTeX, then draw that figure as a careful textbook illustration.
-- Keep everything the sketch means: every object, axis, curve, region, point, arrow and label, and the relations between them.
-- Never reproduce the imperfections of the hand: draw the ideal object. Whenever the text or the formulas say what a curve is, plot the real function (`plot[domain=..., samples=...]` or pgfplots), never a curve through points read off by eye.
-- Every arrow starts from something and points at something visible. A tick, a guide line or a dot sits exactly on the place it marks. Labels use the notation of the surrounding LaTeX, touch what they name and overlap nothing.
-- Circuits are drawn with `circuitikz` (`to[R, l=$R$]`, `node[ground]{}`…), never with hand-made symbols; wires horizontal and vertical.
-- Do not invent content the sketch and the text do not support, and do not drop anything the sketch shows.
-What the program needs (binding):
-- Output only one ```latex block containing exactly one tikzpicture environment, at most %1 wide.
-- The document loads TikZ and pgfplots with the libraries arrows.meta, calc, angles, quotes, intersections: no positioning, decorations, patterns or shapes. Never write \usepackage or \usetikzlibrary. If the figure needs a TikZ-based package of its own (a circuit: circuitikz), declare it with a comment line `% package: circuitikz` as the first line inside the tikzpicture.
-)").arg("0.95\\linewidth")
-           + "\nEDITORIAL RULES\n\n" + rules::forPrompt({"figure"}, settings.profile) + "\n\nDOCUMENT STYLE\n\n" + style.forPrompt();
-}
 
 QString draw(const Project &project, const Settings &settings, const Style &style, Model &model, Figure figure, const QString &pageImage,
              const QString &instruction)
@@ -365,7 +351,7 @@ QString draw(const Project &project, const Settings &settings, const Style &styl
             if (lines[i].contains(mark(figure.id)))
                 around = lines.mid(qMax(0, i - 25), 45).join('\n');
     }
-    const QString system = prompt(settings, style);
+    const QString system = prompts::figure(settings, style);
     QStringList parts;
     if (QFileInfo::exists(pageImage))
         parts << QStringLiteral("The page with the sketch:") << pageImage;
@@ -398,8 +384,7 @@ QString draw(const Project &project, const Settings &settings, const Style &styl
             error = code.isEmpty() ? QStringLiteral("il modello non ha dato un disegno") : compile(project, figure.id, code, &png);
         if (!error.isEmpty()) {                        // una seconda prova, con l'errore
             const QString again = picture(model.ask("figure", system,
-                                                    parts + QStringList{"Your code:\n```latex\n" + code + "\n```\ndoes not compile: " + error
-                                                                        + "\nOutput the corrected code, complete."},
+                                                    parts + QStringList{prompts::figureDoesNotCompile(code, error)},
                                                     figure.id + " errore"));
             if (!again.isEmpty()) {
                 code = again;
@@ -411,12 +396,7 @@ QString draw(const Project &project, const Settings &settings, const Style &styl
 
         // la revisione: il modello guarda la resa del suo disegno accanto allo schizzo
         const QString verdict = reused ? QStringLiteral("OK") : model.ask("figure", system,
-                                          parts + QStringList{png, "The last image is how your code renders:\n```latex\n" + code + "\n```\n"
-                                              "Compare it with what the sketch means: every object and label is there, each point, segment and arrow is "
-                                              "where it is meant to be, curves have the shape the formulas give them, labels overlap nothing, nothing "
-                                              "points at nothing. The sketch is freehand: a rendering more regular than the sketch is correct.\n"
-                                              "If everything matches answer exactly OK. Otherwise answer with the complete corrected code in one "
-                                              "```latex block."},
+                                          parts + QStringList{png, prompts::figureReview(code)},
                                           figure.id + " revisione");
         if (const QString revised = picture(verdict); !revised.isEmpty() && revised != code) {
             const QString previous = code;

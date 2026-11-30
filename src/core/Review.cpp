@@ -1,4 +1,5 @@
 #include "core/Review.h"
+#include "core/Prompts.h"
 #include "core/Words.h"
 #include "core/Blocks.h"
 #include "core/Sources.h"
@@ -384,13 +385,7 @@ QString decide(const Project &project, const Settings &settings, Model &model, c
         readings << QStringLiteral("%1. %2 → `%3`").arg(i).arg(doubt.readings[i].text, doubt.readings[i].latex);
     parts << QStringLiteral("The doubt: %1\nAs written now: `%2`\nCandidate readings:\n%3\n\nThe LaTeX around it:\n```latex\n%4\n```")
                  .arg(doubt.what, doubt.latex, readings.join('\n'), lines.mid(qMax(0, doubt.line - 8), 16).join('\n'));
-    QString system = QStringLiteral(
-        "You settle one doubt left while turning lecture notes (Italian) into LaTeX: an uncertain reading. Look at the source and at the "
-        "mathematics around the passage, and decide what is written. Return only a JSON object: {\"latex\": \"<the excerpt as it should be "
-        "written: one of the candidate readings, another one if none fits, or exactly the current one if it is already right>\", "
-        "\"why\": \"<Italian, one short sentence: what you saw that decides it>\"}. Change nothing but the uncertain symbols.");
-    if (!settings.profile.extra.isEmpty())
-        system += "\nRules of this course, which win over everything else:\n- " + settings.profile.extra.join("\n- ");
+    const QString system = prompts::decide(settings);
     const QJsonObject answer = Model::json(model.ask("decide", system, parts, id)).toObject();
     const QString wanted = answer.value("latex").toString(), why = answer.value("why").toString().trimmed();
     if (wanted.isEmpty())

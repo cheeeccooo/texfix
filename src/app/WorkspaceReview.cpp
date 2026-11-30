@@ -1,6 +1,7 @@
 // Le revisioni: ciò che mostrano (dubbi, correzioni, figure, impaginazione) e ciò che vi si decide, con i lavori che ne
 // nascono (errori e righe, impaginazione, figure, dubbi decisi dal modello).
 #include "Workspace.h"
+#include "core/Prompts.h"
 #include <QJsonObject>
 
 #include "core/Concepts.h"
@@ -741,9 +742,7 @@ void Workspace::layoutToAgent(const QString &lesson, const QString &block, const
     const QString title = QStringLiteral("Impaginazione di %1 all'agente").arg(QFileInfo(lesson).completeBaseName());
     if (limited(title, [this, lesson, block, what] { layoutToAgent(lesson, block, what); }, "impagina-agente:" + lesson + block))
         return;
-    const QString task = QStringLiteral("Nella lezione %1, al blocco %2, c'è un problema di impaginazione: %3\nSistemalo toccando il meno possibile "
-                                        "(accorciare, spostare, cambiare la misura di una figura, spezzare in un punto migliore), poi compila la lezione "
-                                        "finché è pulita. Non cambiare il contenuto e non toccare altre lezioni.").arg(lesson, block, what);
+    const QString task = prompts::layoutTask(lesson, block, what);
     checkpoint(QStringLiteral("Modifiche a mano"));
     holdNext({lesson});
     startJob(title, [this, lesson, task, title, project = m_project, settings = m_settings, style = m_style](JobControl *control) {

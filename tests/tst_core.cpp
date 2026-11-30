@@ -1251,8 +1251,8 @@ private slots:
             QVERIFY(!built.value("isError").toBool());
             QVERIFY(built.value("content").toArray().first().toObject().value("text").toString().startsWith("- errore, src/src1.tex riga 3: Undefined control sequence"));
         }
-        QVERIFY(agent::systemPrompt(s, style).contains("## Come si scrive"));
-        QVERIFY(agent::systemPrompt(s, style).contains("non scrivi né cambi file"));
+        QVERIFY(prompts::chat(s, style).contains("## Come si scrive"));
+        QVERIFY(prompts::chat(s, style).contains("non scrivi né cambi file"));
 
         // la chat: solo i suoi strumenti, niente che scriva o compili
         auto chat = [&](const QJsonObject &request) {
@@ -1318,9 +1318,9 @@ private slots:
         QVERIFY(plans::save(p, id, plan));
         QVERIFY(plans::hasInstructions(plans::load(p, id)));
         QVERIFY(plans::markdown(plan).contains("- [x] Tengo la struttura di A\n- [ ] Aggiungo l'esempio di B\n  ↳ mettilo dopo il teorema"));
-        QVERIFY(plans::reviseMessage(id, plan).contains("lavoro: " + id));
+        QVERIFY(prompts::planRevision(id, plan).contains("lavoro: " + id));
         // il compito di una sezione: il piano intero per capire, e la sua parte con le sole voci da fare
-        const QString task = plans::taskMessage(plan, 0);
+        const QString task = prompts::planTask(plan, 0);
         QVERIFY(task.contains("LA TUA PARTE: «Lezione 3»\n- Tengo la struttura di A\n\n"));
         QVERIFY(task.contains("- [ ] Aggiungo l'esempio di B"));
 
@@ -1384,7 +1384,7 @@ private slots:
         QVERIFY(QFileInfo::exists(p.path("fonti/usate/Lezione_3.md")));
         QCOMPARE(newlesson::nextNumber(p), 4);
         QVERIFY(agent::call(p, Style::classic(), "chiudi_lezione", {{"lezione", "src/src1.tex"}}, nullptr, &error).contains("già tutto a posto"));
-        QVERIFY(newlesson::fuseMessage("src/src2.tex", 4, "02/10/2026", {"fonti/coda/a.pdf", "fonti/coda/b.md"}, "Derivate").contains("\\section{Derivate}` e sotto `\\lezione{4}{"));
+        QVERIFY(prompts::fuse("src/src2.tex", 4, "02/10/2026", {"fonti/coda/a.pdf", "fonti/coda/b.md"}, "Derivate").contains("\\section{Derivate}` e sotto `\\lezione{4}{"));
 
         // l'agente porta il materiale nuovo solo fra quelli in arrivo, con la lezione se l'utente l'ha detta; mai da fuori
         files::write(p.path("salvataggi/chat/allegati/c1/esercizi.md"), "e");
@@ -2362,7 +2362,7 @@ private slots:
         const QString package = Project::packageText("default");
         QVERIFY(package.contains("\\providecommand{\\lezione}[2]{\\if\\relax\\detokenize{#2}\\relax\\else"));
         QVERIFY(!package.contains("Lezione~#1"));
-        QVERIFY(newlesson::fuseMessage("src/src2.tex", 2, "", {"a.pdf"}, "Terapia").startsWith("Crea l'argomento «Terapia»"));
+        QVERIFY(prompts::fuse("src/src2.tex", 2, "", {"a.pdf"}, "Terapia").startsWith("Crea l'argomento «Terapia»"));
         QVERIFY(rules::structuralSection("figure").text.contains("si include così com'è"));
     }
 
@@ -2998,8 +2998,8 @@ private slots:
         QCOMPARE(agent::permission(p.root(), "Read", lesson, false, true).kind, P::Allow);             // in «Autonomo» no
         QCOMPARE(agent::permission(p.root(), "Read", away, false, true).kind, P::Deny);                // fuori mai
         QVERIFY(!agent::permission(p.root(), "Read", away, false).note.isEmpty());
-        QVERIFY(agent::procedureMessage(p, "crea-profilo").contains("proponi_profilo"));
-        QVERIFY(agent::procedureMessage(p, "migliora-stile").contains("science_default.sty"));
+        QVERIFY(prompts::procedure(p, "crea-profilo").contains("proponi_profilo"));
+        QVERIFY(prompts::procedure(p, "migliora-stile").contains("science_default.sty"));
 
         bool error = false;
         QVERIFY(!agent::call(p, Style::classic(), "proponi_profilo", {{"testo", "## Riquadri\nx\n"}}, nullptr, &error).isEmpty() && error);

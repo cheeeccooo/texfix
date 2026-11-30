@@ -1,4 +1,5 @@
 #include "core/Worker.h"
+#include "core/Prompts.h"
 
 #include "core/AgentTools.h"
 #include "core/Files.h"
@@ -132,7 +133,7 @@ Result run(const Project &project, const Settings &settings, const Style &style,
     Result out;
     out.session = session;
     const QString model = Model::modelFor(settings.quality, "integrate"), effort = Model::effortFor(settings.quality, "integrate");
-    const QString system = agent::workerPrompt(settings, style);
+    const QString system = prompts::worker(settings, style);
     const QJsonObject server{{"command", QCoreApplication::applicationFilePath()}, {"args", QJsonArray{"--strumenti-progetto", project.root()}}};
     QStringList allowed;
     for (const QString &tool : agent::WORKER_TOOLS)

@@ -22,11 +22,9 @@ QByteArray handle(const Project &project, const Style &style, const QByteArray &
 // va); *title dice all'utente che cosa si fa, *costly se usa il modello (allora, salvo «Autonomo», si chiede conferma).
 QString checkAction(const Project &project, const QString &name, const QJsonObject &arguments, QString *title = nullptr, bool *costly = nullptr);
 // Il prompt di sistema dell'agente: che cosa può fare e come, le regole editoriali, lo stile.
-QString systemPrompt(const Settings &settings, const Style &style);
 
 // L'agente dentro un lavoro (un piano già approvato, senza chat): fa il compito fino in fondo, senza piani né domande; la sua
 // ultima risposta è l'esito per l'utente. Ha i file e gli strumenti di WORKER_TOOLS.
-QString workerPrompt(const Settings &settings, const Style &style);
 inline const QStringList WORKER_TOOLS{"stato_progetto", "compila_lezione", "dubbi", "segnala_dubbio", "chiudi_lezione"};
 // L'agente della chat non scrive niente: legge, spiega e porta l'utente ai flussi di Texfix (apre, avvia, mette in arrivo,
 // consegna un piano che gli agenti di un lavoro eseguono, propone profilo e stile). Più la conferma.
@@ -50,7 +48,6 @@ struct Permission {
 Permission permission(const QString &root, const QString &tool, const QJsonObject &input, bool worker, bool autonomous = false);
 
 // Le procedure della chat su profilo e stile: «crea-profilo», «migliora-profilo», «crea-stile», «migliora-stile».
-QString procedureMessage(const Project &project, const QString &kind);
 // Le proposte che l'agente ha consegnato e che l'utente non ha ancora deciso (in salvataggi/proposte/).
 constexpr const char *PROPOSALS = "salvataggi/proposte";
 // Le proposte che aspettano l'utente (al più una di profilo e una di stile): com'è ora e come diventa.

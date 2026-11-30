@@ -1,4 +1,5 @@
 #include "core/StyleSwitch.h"
+#include "core/Prompts.h"
 #include "core/Blocks.h"
 
 #include "core/Files.h"
@@ -455,22 +456,7 @@ QString propose(const Project &project, const QString &quality, const QString &n
         environments << env.name;
     for (const Style::Macro &macro : style.macros)
         macros << macro.name;
-    const QString system = QStringLiteral(
-        "You describe a LaTeX style file (.sty) for a program that writes lecture notes with it. You get the file, the environments and the "
-        "macros found in it. Return only a JSON object:\n"
-        "{\"environments\": [{\"name\": \"…\", \"role\": \"<what it is for: one or two Italian words>\", \"prefix\": \"<label prefix, 2-4 lowercase "
-        "letters, or empty>\", \"breaks\": true|false, \"note\": \"<Italian, short: what one must know to use it (arguments, nesting); empty if "
-        "nothing>\"}],\n"
-        " \"macros\": [{\"name\": \"\\\\R\", \"meaning\": \"<Italian, a few words>\"}],\n"
-        " \"references\": \"cref\"|\"tag\", \"figure_environment\": \"<the environment figures go in, or empty>\", "
-        "\"caption\": \"<the caption command, or empty for \\\\caption>\",\n"
-        " \"conventions\": \"<Italian markdown, short: what the style asks of the writer beyond the catalogue; empty if nothing>\"}\n"
-        "Roles: the role says what the environment is for, in one or two Italian words. Use one of the common ones when it fits (with its "
-        "label prefix): %1; otherwise your own word, with your own prefix (a law course may have «massima», a medicine course «caso "
-        "clinico»). «fulcro» is a box inside another box (a highlighted formula or sentence), «altro» a service environment that notes never "
-        "use directly; these have no prefix, and neither has an environment one does not refer to. \"breaks\" is false when the environment "
-        "cannot split across pages. \"references\" is \"tag\" only if the style defines \\tagref. Describe only the listed environments and macros.")
-                               .arg(roles.join(", "));
+    const QString system = prompts::styleDescription(roles);
     Model model(quality, project.root(), control);
     QJsonObject answer;
     try {

@@ -335,24 +335,7 @@ QStringList forAgent(const Project &project, const QStringList &sources)
     return out;
 }
 
-QString fuseMessage(const QString &file, int number, const QString &date, const QStringList &sources, const QString &topic)
-{
-    return QStringLiteral("Crea l'argomento «%1» fondendo queste fonti: %2.\n"
-                          "- Leggile tutte per intero. Se non è detto altro sotto, non c'è una fonte che comanda: la struttura la dà la più ricca, e "
-                          "dove due fonti dicono cose diverse scegli la più fedele e dillo nell'esito.\n"
-                          "- Scrivi `%3` (comincia con `\\section{%1}` e sotto `\\lezione{%4}{%5}`), compilala finché è pulita, poi chiama "
-                          "chiudi_lezione con il file e le fonti.")
-        .arg(topic, sources.join(", "), file).arg(number).arg(date);
-}
 
-QString integrateMessage(const QString &lesson, const QStringList &sources)
-{
-    return QStringLiteral("Integra in `%1` queste fonti nuove: %2.\n"
-                          "- Leggi la lezione e le fonti. Porta nella lezione solo ciò che manca (o le correzioni), vicino al blocco a cui appartiene; "
-                          "ciò che c'è già non si riscrive.\n"
-                          "- Fai le aggiunte, compila finché è pulita, poi chiama chiudi_lezione con la lezione e le fonti.")
-        .arg(lesson, sources.join(", "));
-}
 
 
 Lesson namedBy(const Project &project, const QString &file)
