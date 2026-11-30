@@ -250,6 +250,45 @@ QStringList program(const Project &project, Model &model)
     return out;
 }
 
+QJsonObject Unit::toJson() const
+{
+    QJsonObject out{{"id", id}, {"name", name}, {"items", QJsonArray::fromStringList(items)}, {"date", date}, {"note", note}, {"proposal", proposal}};
+    if (!dateFrom.isEmpty())
+        out["date_from"] = dateFrom;
+    return out;
+}
+
+void inferDates(QList<Unit> &units, const QList<Holder> &fresh)
+{
+    auto holderOf = [](const QString &item) { return item.section('.', 0, 0); };
+    for (const Holder &h : fresh) {
+        if (h.concepts.isEmpty() || std::any_of(h.concepts.begin(), h.concepts.end(), [](const Concept &c) { return !c.date.isEmpty(); }))
+            continue;                                  // dice le sue date (o non ha concetti): niente da dedurre
+        QHash<QString, int> days;
+        int joined = 0;
+        for (const Unit &u : std::as_const(units)) {
+            const bool mine = std::any_of(u.items.begin(), u.items.end(), [&](const QString &i) { return holderOf(i) == h.key; });
+            const bool others = std::any_of(u.items.begin(), u.items.end(), [&](const QString &i) { return holderOf(i) != h.key; });
+            if (!mine || !others)
+                continue;
+            ++joined;
+            if (!u.date.isEmpty())
+                ++days[u.date];
+        }
+        if (2 * joined < h.concepts.size() || days.isEmpty())
+            continue;
+        const auto best = std::max_element(days.begin(), days.end());
+        if (best.value() * 5 < joined * 4)
+            continue;                                  // giorni diversi: la fonte non è di uno solo
+        for (Unit &u : units)
+            if (u.date.isEmpty() && !u.items.isEmpty()
+                && std::all_of(u.items.begin(), u.items.end(), [&](const QString &i) { return holderOf(i) == h.key; })) {
+                u.date = best.key();
+                u.dateFrom = h.name;
+            }
+    }
+}
+
 QList<Unit> unite(const Project &project, Model &model, const QList<Holder> &fresh, QString *failure, const QString &previous)
 {
     QList<Unit> out;
@@ -449,8 +488,7 @@ QJsonObject Survey::toJson() const
         unreadJson.insert(it.key(), it.value());
     QJsonArray unitsJson;
     for (const Unit &u : units)
-        unitsJson.append(QJsonObject{{"id", u.id}, {"name", u.name}, {"items", QJsonArray::fromStringList(u.items)}, {"date", u.date}, {"note", u.note},
-                                     {"proposal", u.proposal}});
+        unitsJson.append(u.toJson());
     return QJsonObject{{"course", holders(course)}, {"fresh", holders(fresh)}, {"units", unitsJson}, {"known", QJsonArray::fromStringList(known)},
                        {"map", map}, {"failure", failure}, {"unread", unreadJson}, {"cost", cost}};
 }
@@ -618,6 +656,7 @@ Survey survey(const Project &project, const QString &quality, const QStringList 
             if (control)
                 control->progress(0.88, QStringLiteral("metto insieme i concetti delle fonti"));
             out.units = unite(project, model, out.fresh, &failure, previousUnits);
+            inferDates(out.units, out.fresh);
             if (failure.isEmpty())
                 out.map = map(model, out.course, out.fresh, out.units, &failure, previous, program(project, model), oldOf, versionOf);
         } catch (const LimitPause &) {

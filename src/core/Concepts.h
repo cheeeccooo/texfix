@@ -34,8 +34,9 @@ struct Unit {
     QString date;                          // GG/MM/AAAA, o vuota
     QString note;                          // se le fonti lo spiegano in modi diversi: che cosa le distingue
     QString proposal;                      // con versioni di fonti diverse: one (una versione sola) | both | skip; vuota altrimenti
+    QString dateFrom;                      // la data è dedotta (inferDates): il nome della fonte che non la diceva
+    QJsonObject toJson() const;            // com'è scritto nella lettura tenuta e nel piano
 };
-
 // Una lezione del corso o una fonte nuova, con i suoi concetti.
 struct Holder {
     QString key;                           // «L3», «A»
@@ -45,6 +46,12 @@ struct Holder {
     QList<Concept> concepts;
     QString failure;                       // perché non si sono letti i concetti
 };
+
+// Una fonte che non dice le sue date, ma i cui concetti uniti a quelli di altre fonti sono quasi tutti di un giorno solo,
+// è di quel giorno: i suoi concetti soli prendono quella data, con `dateFrom` (decisione dell'utente del 30/11/2026: nel
+// piano si vede e si toglie). Quasi tutti: almeno metà dei suoi concetti è unita ad altri, e almeno l'80% di quelli ha la
+// stessa data.
+void inferDates(QList<Unit> &units, const QList<Holder> &fresh);
 
 // Il testo di una fonte come lo legge il modello (le righe dei concetti si contano lì): di una lezione di un .tex il suo
 // testo con le macro dell'autore in testa, di un .tex non diviso il corpo, di un documento il testo; vuoto per le pagine.

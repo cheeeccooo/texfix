@@ -346,6 +346,33 @@ Rectangle {
                             ConceptChip { required property string modelData; conceptId: modelData; maxWidth: destColumn.width }
                         }
                     }
+                    // una data dedotta: la fonte non la dice, ma le sue altre parti sono di quel giorno; si toglie
+                    Repeater {
+                        model: lesson.modelData.ids.filter(id => ((root.plan.uniti || []).find(u => u.id === id) || {}).date_from)
+                        RowLayout {
+                            id: guessed
+                            required property string modelData
+                            readonly property int index: (root.plan.uniti || []).findIndex(u => u.id === modelData)
+                            readonly property var unit: (root.plan.uniti || [])[index] || {}
+                            Layout.fillWidth: true
+                            spacing: Theme.gap
+                            TxLabel {
+                                Layout.fillWidth: true
+                                text: "La data di «" + root.flat(guessed.unit.name || "") + "» è dedotta: " + (guessed.unit.date_from || "")
+                                      + " non la dice, ma le sue altre parti sono del " + root.dateWords(guessed.unit.date) + "."
+                                color: Theme.textMuted
+                                font.pixelSize: Theme.smallSize
+                                wrapMode: Text.WordWrap
+                                elide: Text.ElideNone
+                            }
+                            TxButton {
+                                visible: root.editable
+                                text: "Senza data"
+                                hint: "Il concetto va in una lezione senza data"
+                                onClicked: Workspace.setPlanField(root.planId, "uniti", guessed.index, "date", "")
+                            }
+                        }
+                    }
                 }
             }
             Caption { visible: root.editable || (dest.item.nota || "") !== ""; text: "Istruzioni" }

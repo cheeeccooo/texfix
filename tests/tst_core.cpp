@@ -3744,6 +3744,39 @@ private slots:
         QCOMPARE(sum.status, "Fatta.");
     }
 
+    // Una fonte senza date i cui concetti uniti sono quasi tutti di un giorno è di quel giorno: i suoi concetti soli lo
+    // prendono, e nel piano la data dedotta si toglie (decisione dell'utente del 30/11/2026).
+    void inferredDates()
+    {
+        using namespace concepts;
+        auto read = [](const QString &id, const QString &date) { Concept c; c.id = id; c.date = date; return c; };
+        Holder a{"A", "appunti", "a.tex", false, {read("A.1", "29/09/2026"), read("A.2", "29/09/2026"), read("A.3", "29/09/2026")}, {}};
+        Holder b{"B", "note", "b.pdf", false, {read("B.1", ""), read("B.2", ""), read("B.3", "")}, {}};
+        auto unit = [](const QString &id, const QStringList &items, const QString &date) { Unit u; u.id = id; u.items = items; u.date = date; return u; };
+        QList<Unit> units{unit("U1", {"A.1", "B.1"}, "29/09/2026"), unit("U2", {"A.2", "B.2"}, "29/09/2026"), unit("U3", {"B.3"}, ""), unit("U4", {"A.3"}, "29/09/2026")};
+        inferDates(units, {a, b});
+        QCOMPARE(units[2].date, "29/09/2026");
+        QCOMPARE(units[2].dateFrom, "note");
+        QVERIFY(units[0].dateFrom.isEmpty());
+        // giorni diversi: niente
+        QList<Unit> mixed{unit("U1", {"A.1", "B.1"}, "29/09/2026"), unit("U2", {"A.2", "B.2"}, "30/09/2026"), unit("U3", {"B.3"}, "")};
+        inferDates(mixed, {a, b});
+        QVERIFY(mixed[2].date.isEmpty());
+        // nel piano si toglie, solo se è dedotta
+        QTemporaryDir dir;
+        QCOMPARE(Project::create(dir.filePath("prova")), QString());
+        const Project p(dir.filePath("prova"));
+        QJsonObject u3 = units[2].toJson();
+        QVERIFY(plans::save(p, "x", QJsonObject{{"formato", "concetti"}, {"uniti", QJsonArray{units[0].toJson(), u3}},
+                                                  {"concetti", QJsonObject{{"U3", QJsonObject{{"date", "29/09/2026"}}}}}}));
+        QVERIFY(!sort::setField(p, "normale", "x", "uniti", 0, "date", ""));             // non dedotta
+        QVERIFY(sort::setField(p, "normale", "x", "uniti", 1, "date", ""));
+        const QJsonObject after = plans::load(p, "x");
+        QVERIFY(after.value("uniti").toArray()[1].toObject().value("date").toString().isEmpty());
+        QVERIFY(!after.value("uniti").toArray()[1].toObject().contains("date_from"));
+        QVERIFY(after.value("concetti").toObject().value("U3").toObject().value("date").toString().isEmpty());
+    }
+
     // Le modifiche dell'utente ai piani, nel motore: solo i campi e i valori che valgono; una scelta che cambia ciò che
     // «Avvia» farà rifà la stima, una nota no.
     void planEdits()

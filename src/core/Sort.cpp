@@ -272,8 +272,11 @@ Outcome plan(const Project &project, const Settings &settings, const QStringList
         for (const QString &id : u.items)
             if (what.isEmpty())
                 what = concepts.value(id).toObject().value("what").toString();
-        units.append(QJsonObject{{"id", u.id}, {"name", u.name}, {"items", QJsonArray::fromStringList(u.items)}, {"date", u.date}, {"note", u.note},
-                                 {"proposta", u.proposal}, {"valore", u.proposal.isEmpty() ? QString() : decidedUnit.value(sorted.join(','), u.proposal)}});
+        QJsonObject unit = u.toJson();                 // nel piano la proposta si chiama così, con la scelta accanto
+        unit.remove("proposal");
+        unit["proposta"] = u.proposal;
+        unit["valore"] = u.proposal.isEmpty() ? QString() : decidedUnit.value(sorted.join(','), u.proposal);
+        units.append(unit);
         concepts.insert(u.id, QJsonObject{{"title", u.name}, {"what", what}, {"date", u.date}, {"items", QJsonArray::fromStringList(u.items)}});
     }
     // le sigle dei concetti sono del modello: in ciò che legge l'utente diventano il nome della lezione o della fonte
@@ -941,12 +944,22 @@ bool setField(const Project &project, const QString &quality, const QString &id,
         const QJsonArray ids = value.toArray();
         return std::all_of(ids.begin(), ids.end(), [&](const QJsonValue &c) { return concepts.contains(c); });
     };
+    // una data dedotta si toglie (il concetto resta senza data)
+    const bool undated = list == "uniti" && key == "date" && value.toString().isEmpty() && items.at(index).toObject().contains("date_from");
     const bool allowed = (key == "valore" && values.value(list).contains(value.toString())) || (list == "destinazioni" && (key == "fare" || key == "nota"))
-                         || (list == "salta" && key == "tieni" && keeps());
+                         || (list == "salta" && key == "tieni" && keeps()) || undated;
     if (!allowed)
         return false;
     QJsonObject item = items.at(index).toObject();
     item[key] = value;
+    if (undated) {                                     // anche nei concetti del piano, che il piano legge per le lezioni
+        item.remove("date_from");
+        QJsonObject concepts = plan.value("concetti").toObject();
+        QJsonObject c = concepts.value(item.value("id").toString()).toObject();
+        c["date"] = QString();
+        concepts[item.value("id").toString()] = c;
+        plan["concetti"] = concepts;
+    }
     items[index] = item;
     plan[list] = items;
     if (key != "nota") {                               // ciò che «Avvia» farà è cambiato: la stima lo segue
