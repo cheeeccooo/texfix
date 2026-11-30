@@ -123,12 +123,7 @@ Rectangle {
         font.capitalization: Font.AllUppercase
         font.letterSpacing: 0.6
     }
-    function dateWords(text) {
-        const p = (text || "").split("/")
-        if (p.length !== 3)
-            return ""
-        return new Date(+p[2], +p[1] - 1, +p[0]).toLocaleDateString(Qt.locale("it_IT"), "d MMMM")
-    }
+    function dateWords(text) { return Workspace.dayWords(text || "") }
 
     // il grafo: quante volte due nomi compaiono nello stesso gruppo di concetti in comune
     readonly property var pairs: {
@@ -1147,13 +1142,13 @@ Rectangle {
                     color: Theme.textMuted
                     font.pixelSize: Theme.smallSize
                     readonly property var parts: root.plan.stima_parti || ({})
-                    function money(v) { return Number(v).toLocaleString(Qt.locale("it_IT"), "f", 2) + " $" }
+                    function money(v) { return Workspace.dollars(Number(v)) + " $" }
                     text: (root.plan.impostazioni || "") + (root.plan.stima >= 0.01 ? "\nCosto stimato di «Avvia»: circa " + money(root.plan.stima)
                           + (parts.lezioni !== undefined && parts.agente >= 0.01 && parts.lezioni >= 0.01
                              ? " (le lezioni nuove " + money(parts.lezioni) + ", il lavoro dell'agente " + money(parts.agente) + ")"
                              : parts.agente >= 0.01 ? ", tutto lavoro dell'agente" : "") + "; si corregge da ciò che sono costati i lavori di prima."
                              + (Workspace.windowsFor(root.plan.stima).known === true ? "\n" + Workspace.windowsFor(root.plan.stima).text : "") : "")
-                          + (root.plan.costo >= 0.01 ? "\nQuesta mappa è costata " + Number(root.plan.costo).toLocaleString(Qt.locale("it_IT"), "f", 2) + " $." : "")
+                          + (root.plan.costo >= 0.01 ? "\nQuesta mappa è costata " + Workspace.dollars(Number(root.plan.costo)) + " $." : "")
                 }
                 TxButton { text: "Cambia"; hint: "Le impostazioni del progetto (⌘,)"; onClicked: Workspace.askSettings() }
             }

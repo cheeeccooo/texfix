@@ -1,4 +1,5 @@
 #pragma once
+#include "core/Words.h"
 #include "core/Compiler.h"
 #include "core/Convert.h"
 #include "core/History.h"
@@ -165,6 +166,8 @@ public:
     Q_INVOKABLE QStringList builtinProfiles() const;
     Q_INVOKABLE QString styleForProfile(const QString &name) const;   // lo stile proposto con un profilo di Texfix
     Q_INVOKABLE QString paceWords(const QString &pace) const;          // «2 chiamate e un agente alla volta»
+    Q_INVOKABLE QString dayWords(const QString &date) const;           // «05/10/2026» → «5 ottobre»
+    Q_INVOKABLE QString dollars(double amount) const { return tx::words::dollars(amount); }   // «1,23»
     Q_INVOKABLE QStringList libraryProfiles() const;
     // La copia del profilo del progetto va nella libreria con quel nome (unico; replace per sostituirne uno dell'utente).
     Q_INVOKABLE QString saveProfile(const QString &name, bool replace = false);

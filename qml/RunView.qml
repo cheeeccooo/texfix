@@ -37,7 +37,7 @@ Rectangle {
             chosen = n > 0 ? n : calls[0].id
     }
 
-    function money(x) { return (x || 0).toFixed(2).replace(".", ",") + " $" }
+    function money(x) { return Workspace.dollars(x || 0) + " $" }
     function minutes(ms) {
         const m = Math.round(ms / 60000)
         return m < 1 ? "meno di un minuto" : m === 1 ? "un minuto" : m < 60 ? m + " minuti" : Math.floor(m / 60) + " h " + (m % 60) + " min"

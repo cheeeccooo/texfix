@@ -72,10 +72,9 @@ void dropAux(const QString &base)
 
 int sectionsIn(const QString &text)
 {
-    static const RE section(R"(\\section\s*[\[{])");                // quelle con l'asterisco non hanno numero
-    int n = 0;
+    int n = 0;                                         // quelle con l'asterisco non hanno numero
     for (QStringView line : QStringView(text).split('\n'))
-        for (auto it = section.globalMatchView(uncommented(line)); it.hasNext(); it.next())
+        if (const Heading h = headingIn(line); h.found && !h.starred)
             ++n;
     return n;
 }

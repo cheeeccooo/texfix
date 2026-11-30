@@ -93,6 +93,21 @@ qsizetype closingBrace(QStringView text, qsizetype open);
 // (\begin meno \end; solo quelli nominati, o tutti). Negativo se ne chiude di più. L'unico modo di contarli.
 int braceBalance(QStringView text);
 int environmentBalance(QStringView text, const QStringList &names = {});
+// I comandi di struttura di una riga, fuori dai commenti e a inizio riga: l'unica lettura di \lezione, \section,
+// \subsection e \approfondimento (Project, Course, Compiler, TexSource, NewLesson, Sort).
+struct LessonMark {                        // \lezione{N}{data}
+    bool found = false;
+    QString number, date;                  // come sono scritti: il numero può mancare, la data è «gg/mm/aaaa» o niente
+    qsizetype start = 0, length = 0;       // dove sta il comando nella riga (il rientro prima resta)
+};
+LessonMark lessonIn(QStringView line);
+struct Heading {                           // \section o \subsection, con o senza asterisco e titolo corto
+    bool found = false, starred = false;
+    QString title;                         // fra graffe bilanciate; vuoto se non si chiude sulla riga
+    qsizetype open = -1;                   // dove si apre la graffa del titolo
+};
+Heading headingIn(QStringView line, const QString &command = QStringLiteral("section"));
+QString deepeningIn(QStringView line);     // il titolo di un \approfondimento; nullo se la riga non lo è
 
 }
 

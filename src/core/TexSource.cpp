@@ -1,4 +1,6 @@
 #include "core/TexSource.h"
+#include "core/Project.h"
+#include "core/Course.h"
 
 #include <QRegularExpression>
 
@@ -36,15 +38,17 @@ QDate dateIn(const QString &heading)
 
 QList<Lesson> lessons(const QString &document)
 {
-    static const RE section(R"(^[ \t]*\\section\*?\s*\{([^}]*)\}[^\n]*$)", RE::MultilineOption);
     const QString text = body(document);
     QList<Lesson> out;
     QList<std::pair<qsizetype, qsizetype>> heads;      // inizio e fine della riga del \section
     QStringList titles;
-    for (auto it = section.globalMatch(text); it.hasNext();) {
-        const auto m = it.next();
-        heads.append({m.capturedStart(), m.capturedEnd()});
-        titles << m.captured(1).trimmed();
+    qsizetype at = 0;
+    for (QStringView line : QStringView(text).split(u'\n')) {
+        if (const Heading h = headingIn(line); h.found) {
+            heads.append({at, at + line.size()});
+            titles << h.title;
+        }
+        at += line.size() + 1;
     }
     for (qsizetype i = 0; i < heads.size(); ++i) {
         const QDate date = dateIn(titles[i]);
@@ -93,7 +97,7 @@ QString label(const Ref &ref)
     if (!ref.date.isValid())
         return {};
     const QString which = ref.nth < order.size() ? order[ref.nth] : QStringLiteral("%1ª ").arg(ref.nth);
-    return QStringLiteral("%1lezione del %2").arg(which, ref.date.toString("dd/MM/yyyy"));
+    return QStringLiteral("%1lezione del %2").arg(which, course::dateText(ref.date));
 }
 
 QString workerText(const QString &document, const QDate &date, int nth)

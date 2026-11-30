@@ -1,4 +1,5 @@
 #include "Chat.h"
+#include "core/Words.h"
 
 #include "Workspace.h"
 #include "core/AgentTools.h"
@@ -205,7 +206,7 @@ void Chat::send(const QString &typed, const QStringList &attachments)
     // il limite di utilizzo già raggiunto: il messaggio parte da sé alla ripresa
     if (workspace->limited(QStringLiteral("Il messaggio all'agente"), [this, typed, attachments] { send(typed, attachments); }, "chat:" + typed, false))
         return add("note", QStringLiteral("Limite di utilizzo di Claude raggiunto: il messaggio parte da sé %1 (in Attività: «Adesso» o «Lascia stare»).")
-                               .arg(Model::when(tx::usage::current().blockedUntil())));
+                               .arg(words::when(tx::usage::current().blockedUntil())));
     workspace->checkpoint(QStringLiteral("Modifiche a mano"));
     if (m_id.isEmpty())
         m_id = QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss");
@@ -329,7 +330,7 @@ void Chat::readOutput()
                 // non è stato eseguito: riparte da sé alla ripresa, in questa stessa chat
                 Workspace::instance()->later(QStringLiteral("Il messaggio all'agente"), [this, id = m_id, text = m_lastText] { resend(id, text); }, until);
                 add("note", QStringLiteral("Limite di utilizzo di Claude raggiunto: il messaggio non è stato eseguito, e riparte da sé %1 "
-                                           "(in Attività: «Adesso» o «Lascia stare»).").arg(Model::when(until)));
+                                           "(in Attività: «Adesso» o «Lascia stare»).").arg(words::when(until)));
             } else if (Model::offline(said)) {
                 add("note", QStringLiteral("Manca la connessione a internet: il messaggio non è stato eseguito. Rimandalo quando torna."));
             } else {
@@ -435,7 +436,7 @@ QVariantList Chat::chats() const
         const QString title = chat.value("titolo").toString();
         const QDateTime when = QDateTime::fromString(id, "yyyyMMdd-HHmmss");
         out << QVariantMap{{"id", id}, {"title", title.isEmpty() ? QStringLiteral("Chat") : title},
-                           {"when", QLocale(QLocale::Italian).toString(when, "d MMM, HH:mm")}, {"current", id == m_id}};
+                           {"when", words::stamp(when)}, {"current", id == m_id}};
     }
     return out;
 }

@@ -1,4 +1,5 @@
 #include "core/Course.h"
+#include "core/Words.h"
 
 #include "core/Files.h"
 
@@ -19,26 +20,10 @@ namespace {
 // gli argomenti nuovi nati da place, per titolo: anchor e chi riordina li ritrovano anche con titoli uguali ad altri
 constexpr const char *NEW_TOPICS = "salvataggi/procedure.json";
 
-const RE &lessonLine()
-{
-    static const RE re(R"(^(\s*)\\lezione\s*\{\s*(\d*)\s*\}\s*\{([^}]*)\})");
-    return re;
-}
-const RE &deepeningLine()
-{
-    static const RE re(R"(^\s*\\approfondimento\s*\{(.*)\}\s*$)");
-    return re;
-}
-bool isSection(const QString &line) { return line.trimmed().startsWith("\\section"); }
-bool isSubsection(const QString &line) { return line.trimmed().startsWith("\\subsection"); }
+bool isSection(const QString &line) { return headingIn(line).found; }
+bool isSubsection(const QString &line) { return headingIn(line, "subsection").found; }
+QString titleOf(const QString &line) { return headingIn(line, "subsection").title; }
 
-QString titleOf(const QString &line)
-{
-    static const RE re(R"(\\subsection\*?\s*(?:\[[^\]]*\])?\s*\{(.*)\}\s*$)");
-    return re.match(line.trimmed()).captured(1);
-}
-
-QDate dateOf(const QString &text) { return QDate::fromString(text.trimmed(), "dd/MM/yyyy"); }
 
 // Le sezioni di un file, seguendo i \lezione che incontra (in un argomento ce n'è più d'uno).
 QList<Section> sectionsOf(const QString &file, const QStringList &lines)
@@ -47,9 +32,9 @@ QList<Section> sectionsOf(const QString &file, const QStringList &lines)
     int lesson = 0, index = 0;
     QString date;
     for (const QString &line : lines) {               // ciò che sta prima del primo \lezione è già di quella lezione
-        if (const auto m = lessonLine().match(line); m.hasMatch()) {
-            lesson = m.captured(2).toInt();
-            date = m.captured(3).trimmed();
+        if (const LessonMark m = lessonIn(line); m.found) {
+            lesson = m.number.toInt();
+            date = m.date;
             break;
         }
     }
@@ -68,10 +53,10 @@ QList<Section> sectionsOf(const QString &file, const QStringList &lines)
     for (const QString &line : lines) {
         if (isSection(line))
             continue;
-        if (const auto m = lessonLine().match(line); m.hasMatch()) {
+        if (const LessonMark m = lessonIn(line); m.found) {
             close();                                   // una lezione nuova chiude la sezione di prima
-            lesson = m.captured(2).toInt();
-            date = m.captured(3).trimmed();
+            lesson = m.number.toInt();
+            date = m.date;
             continue;
         }
         if (isSubsection(line) || !open) {
@@ -110,12 +95,12 @@ QList<Piece> pieces(const QString &text)
     QList<Piece> out;
     const QStringList lines = text.split('\n');
     for (int i = 0; i < int(lines.size()); ++i) {
-        if (const auto m = lessonLine().match(lines[i]); m.hasMatch()) {
+        if (const LessonMark m = lessonIn(lines[i]); m.found) {
             if (!out.isEmpty())
                 out.last().last = i - 1;
-            out << Piece{m.captured(2).toInt(), m.captured(3).trimmed(), i, i, {}};
-        } else if (const auto d = deepeningLine().match(lines[i]); d.hasMatch() && !out.isEmpty()) {
-            out.last().deepenings << d.captured(1).trimmed();
+            out << Piece{m.number.toInt(), m.date, i, i, {}};
+        } else if (const QString d = deepeningIn(lines[i]); !d.isNull() && !out.isEmpty()) {
+            out.last().deepenings << d;
         }
     }
     if (!out.isEmpty())
@@ -126,12 +111,15 @@ QList<Piece> pieces(const QString &text)
     return out;
 }
 
+QDate dateOf(const QString &text) { return QDate::fromString(text.trimmed(), "dd/MM/yyyy"); }
+QString dateText(const QDate &date) { return date.toString("dd/MM/yyyy"); }
+
 QString nameOf(const Piece &piece)
 {
     const QDate date = dateOf(piece.date);
     if (!date.isValid())
         return piece.date.isEmpty() ? QStringLiteral("Senza data") : piece.date;
-    const QString when = QLocale(QLocale::Italian).toString(date, "d MMMM yyyy");
+    const QString when = words::day(date);
     return piece.number > 0 ? QStringLiteral("Lezione %1 · %2").arg(piece.number).arg(when) : when;
 }
 
@@ -157,12 +145,12 @@ QString place(const Project &project, const QString &lesson, const Where &where,
         lines.remove(0, head + 1);
     while (!lines.isEmpty() && lines.first().trimmed().isEmpty())
         lines.removeFirst();
-    if (lines.isEmpty() || !lessonLine().match(lines.first()).hasMatch())
+    if (lines.isEmpty() || !lessonIn(lines.first()).found)
         lines.prepend(QStringLiteral("\\lezione{%1}{%2}").arg(info.number > 0 ? QString::number(info.number) : QString(), info.date));
     trimEnd(lines);
-    const auto mine = lessonLine().match(lines.first());
-    const int number = mine.captured(2).toInt();
-    const QString date = mine.captured(3).trimmed();
+    const LessonMark mine = lessonIn(lines.first());
+    const int number = mine.number.toInt();
+    const QString date = mine.date;
     QStringList body = lines.mid(1);                   // senza il \lezione: ciò che si unisce a un pezzo che c'è
     while (!body.isEmpty() && body.first().trimmed().isEmpty())
         body.removeFirst();
@@ -229,7 +217,7 @@ QString place(const Project &project, const QString &lesson, const Where &where,
             } else {                                   // in fondo al pezzo, prima dei suoi approfondimenti
                 at = same->last + 1;
                 for (int i = same->first; i <= same->last; ++i)
-                    if (deepeningLine().match(all[i]).hasMatch()) {
+                    if (!deepeningIn(all[i]).isNull()) {
                         at = i;
                         while (at > same->first + 1 && all[at - 1].trimmed().isEmpty())
                             --at;
@@ -337,8 +325,8 @@ int renumber(const Project &project)
         const QStringList lines = files::read(project.path(file)).split('\n');
         textOf.insert(file, lines);
         for (const QString &line : lines)
-            if (const auto m = lessonLine().match(line); m.hasMatch())
-                if (const QDate d = dateOf(m.captured(3)); d.isValid())
+            if (const LessonMark m = lessonIn(line); m.found)
+                if (const QDate d = dateOf(m.date); d.isValid())
                     rank.insert(d, 0);
     }
     int n = 0;
@@ -349,14 +337,14 @@ int renumber(const Project &project)
         QStringList lines = textOf.value(file);
         bool touched = false;
         for (QString &line : lines) {
-            const auto m = lessonLine().match(line);
-            if (!m.hasMatch())
+            const LessonMark m = lessonIn(line);
+            if (!m.found)
                 continue;
-            const QDate d = dateOf(m.captured(3));
+            const QDate d = dateOf(m.date);
             const QString number = d.isValid() ? QString::number(rank.value(d)) : QString();
-            if (m.captured(2) == number)
+            if (m.number == number)
                 continue;
-            line.replace(m.capturedStart(), m.capturedLength(), QStringLiteral("%1\\lezione{%2}{%3}").arg(m.captured(1), number, m.captured(3)));
+            line.replace(m.start, m.length, QStringLiteral("\\lezione{%1}{%2}").arg(number, m.date));
             touched = true;
             ++changed;
         }

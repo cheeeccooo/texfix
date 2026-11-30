@@ -142,17 +142,6 @@ int Model::parallelAgents() { return g_agents.load(); }
 
 // «You've hit your 5-hour limit · resets 8:50pm (Europe/Rome)», «resets Nov 20, 7:30pm»: l'ora, nel fuso detto fra
 // parentesi (altrimenti quello del computer), più un minuto di margine. Se l'ora non si legge, fra mezz'ora.
-QString Model::when(const QDateTime &at)
-{
-    const QDateTime local = at.toLocalTime();
-    const QDate today = QDate::currentDate();
-    const QString time = local.toString("HH:mm");
-    if (local.date() == today)
-        return QStringLiteral("alle %1").arg(time);
-    if (local.date() == today.addDays(1))
-        return QStringLiteral("domani alle %1").arg(time);
-    return QStringLiteral("il %1 alle %2").arg(local.toString("dd/MM"), time);
-}
 
 bool Model::limit(const QString &text, QDateTime *until)
 {

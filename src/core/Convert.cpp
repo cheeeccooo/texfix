@@ -634,7 +634,7 @@ Convert::Result Convert::run(const QStringList &sources, const QHash<QString, Wa
                 work.lesson.date = writtenDate;
             }
             if (work.isTex && work.texDate.isValid() && wanted.value(work.source).number <= 0)
-                work.lesson.date = work.texDate.toString("dd/MM/yyyy");
+                work.lesson.date = course::dateText(work.texDate);
             if (m_settings.dates == "no")              // senza le date ogni pezzo è una lezione senza data
                 work.lesson.date.clear();
             lastNumber = qMax(lastNumber, work.lesson.number);

@@ -65,8 +65,6 @@ public:
     static void await(QProcess &process, JobControl *control, qint64 maxMs, const std::function<void()> &tick = {});
     // Un messaggio di limite di utilizzo raggiunto (della chiamata o dell'agente) e l'ora in cui riprende.
     static bool limit(const QString &text, QDateTime *until = nullptr);
-    // Quando, per chi legge: «alle 14:30», «domani alle 02:21», «il 21/11 alle 09:00».
-    static QString when(const QDateTime &at);
     // L'utilizzo di Claude adesso, con `/usage` del CLI: risponde senza modello e senza costo (usage::fromReport). Le
     // finestre sono di tutto l'account: ciò che si usa fuori da Texfix (un'altra chat, Claude Code) Texfix lo vede così.
     // Vero se il CLI l'ha detto. Se un CLI non lo conosce e lo manda al modello (costa), non lo si chiede più.

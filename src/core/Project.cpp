@@ -11,6 +11,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QHash>
+#include <QMutex>
 #include <QProcess>
 #include <QRegularExpression>
 
@@ -164,6 +166,47 @@ int environmentBalance(QStringView text, const QStringList &names)
             depth += int(line.count(QStringView(QString("\\begin{" + name + "}"))) - line.count(QStringView(QString("\\end{" + name + "}"))));
     }
     return depth;
+}
+
+LessonMark lessonIn(QStringView line)
+{
+    static const QRegularExpression re(R"(^(\s*)\\lezione\s*\{\s*(\d*)\s*\}\s*\{([^}]*)\})");
+    const auto m = re.matchView(uncommented(line));
+    if (!m.hasMatch())
+        return {};
+    return LessonMark{true, m.captured(2), m.captured(3).trimmed(), m.capturedLength(1), m.capturedLength(0) - m.capturedLength(1)};
+}
+
+Heading headingIn(QStringView line, const QString &command)
+{
+    static QHash<QString, QRegularExpression> cache;
+    static QMutex mutex;
+    QRegularExpression re;
+    {
+        QMutexLocker lock(&mutex);
+        if (!cache.contains(command))
+            cache.insert(command, QRegularExpression(QStringLiteral(R"(^\s*\\%1(\*?)\s*(?:\[[^\]]*\])?\s*\{)").arg(command)));
+        re = cache.value(command);
+    }
+    const QStringView code = uncommented(line);
+    const auto m = re.matchView(code);
+    if (!m.hasMatch())
+        return {};
+    Heading out{true, !m.captured(1).isEmpty(), {}, m.capturedEnd() - 1};
+    if (const qsizetype close = closingBrace(code, out.open); close > 0)
+        out.title = code.mid(out.open + 1, close - out.open - 1).toString().trimmed();
+    return out;
+}
+
+QString deepeningIn(QStringView line)
+{
+    static const QRegularExpression re(R"(^\s*\\approfondimento\s*\{)");
+    const QStringView code = uncommented(line);
+    const auto m = re.matchView(code);
+    if (!m.hasMatch())
+        return {};
+    const qsizetype close = closingBrace(code, m.capturedEnd() - 1);
+    return close < 0 ? QString("") : code.mid(m.capturedEnd(), close - m.capturedEnd()).toString().trimmed();
 }
 
 Project::Project(const QString &root) : m_root(QDir::cleanPath(QDir(root).absolutePath())) {}
@@ -373,17 +416,27 @@ QList<Lesson> Project::lessons() const
 
 Lesson Project::lessonOf(const QString &file, const QString &text)
 {
-    static const QRegularExpression mark(R"(\\lezione\s*\{\s*(\d*)\s*\}\s*\{([^}]*)\})");
-    static const QRegularExpression section(R"(\\section\*?\s*(?:\[[^\]]*\])?\s*\{)");
     Lesson lesson;
     lesson.file = file;
-    const QString clean = withoutComments(text);
-    if (const auto m = mark.match(clean); m.hasMatch()) {
-        lesson.number = m.captured(1).toInt();
-        lesson.date = m.captured(2).trimmed();
+    bool marked = false, titled = false;
+    qsizetype at = 0;
+    for (QStringView line : QStringView(text).split(u'\n')) {
+        if (!marked)
+            if (const LessonMark m = lessonIn(line); m.found) {
+                lesson.number = m.number.toInt();
+                lesson.date = m.date;
+                marked = true;
+            }
+        if (!titled)
+            if (const Heading h = headingIn(line); h.found) {
+                // il titolo può andare a capo: le graffe si chiudono più avanti
+                lesson.title = (h.title.isEmpty() ? braced(withoutComments(text.mid(at)), h.open) : h.title).simplified();
+                titled = true;
+            }
+        if (marked && titled)
+            break;
+        at += line.size() + 1;
     }
-    if (const auto m = section.match(clean); m.hasMatch())
-        lesson.title = braced(clean, m.capturedEnd() - 1).simplified();
     return lesson;
 }
 

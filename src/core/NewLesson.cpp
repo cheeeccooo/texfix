@@ -29,11 +29,13 @@ namespace tx::newlesson {
 int nextNumber(const Project &project)
 {
     // ogni \lezione di ogni file: in un progetto per argomento un file ne ha più d'una
-    static const RE mark(R"(\\lezione\s*\{\s*(\d+)\s*\})");
     int last = 0;
-    for (const QString &file : project.inputs())
-        for (auto it = mark.globalMatch(files::read(project.path(file))); it.hasNext();)
-            last = qMax(last, it.next().captured(1).toInt());
+    for (const QString &file : project.inputs()) {
+        const QString text = files::read(project.path(file));   // in una variabile: le viste di split guardano dentro di lei
+        for (QStringView line : QStringView(text).split(u'\n'))
+            if (const LessonMark m = lessonIn(line); m.found)
+                last = qMax(last, m.number.toInt());
+    }
     return last + 1;
 }
 
@@ -236,7 +238,7 @@ QList<TexLecture> texLectures(const Project &project, const QString &file)
         TexLecture t{lecture, texsource::spec(file, lecture.date, lecture.nth), {}, {}};
         QList<const Course *> sameDay, named;
         for (const Course &c : std::as_const(course))
-            if (c.info.date == lecture.date.toString("dd/MM/yyyy")) {
+            if (c.info.date == course::dateText(lecture.date)) {
                 sameDay << &c;
                 if (c.named.contains(bare))
                     named << &c;

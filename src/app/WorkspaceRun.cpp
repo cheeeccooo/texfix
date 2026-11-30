@@ -28,6 +28,7 @@
 #include "core/SyncTex.h"
 #include "core/Usage.h"
 #include "core/Worker.h"
+#include "core/Words.h"
 
 #include <QCoreApplication>
 #include <QClipboard>
@@ -50,10 +51,7 @@
 using namespace tx;
 
 namespace {
-QString plural(int n, const char *one, const char *many)
-{
-    return QStringLiteral("%1 %2").arg(n).arg(QString::fromUtf8(n == 1 ? one : many));
-}
+using words::plural;
 // una chiamata ancora in corso: lavora, si rifà, o aspetta che torni la connessione
 bool live(const QVariant &state) { return state == "in_corso" || state == "riprova" || state == "connessione"; }
 }
@@ -142,7 +140,6 @@ void Workspace::runFinished(const run::Result &result)
     m_runConnection = state.value("pausa_per").toString() == "connessione";
     m_runCap = state.value("pausa_per").toString() == "tetto";
     if (!m_runState.isEmpty()) {
-        const QLocale italian(QLocale::Italian);
         QStringList lines;
         for (const QJsonValue &v : state.value("fatto").toArray())
             lines << v.toString().left(1).toUpper() + v.toString().mid(1) + '.';
@@ -177,8 +174,8 @@ void Workspace::runFinished(const run::Result &result)
             lines << QStringLiteral("In pausa: ciò che è fatto resta, anche a metà, e si riprende da lì con «Riprendi».");
         if (!result.failure.isEmpty())
             lines << result.failure;
-        m_runOutcome = QVariantMap{{"lines", lines}, {"cost", italian.toString(state.value("costo").toDouble(), 'f', 2)},
-                                   {"minutes", italian.toString(result.minutes, 'f', 1)}};
+        m_runOutcome = QVariantMap{{"lines", lines}, {"cost", words::dollars(state.value("costo").toDouble())},
+                                   {"minutes", words::number(result.minutes, 1)}};
         if (!m_closing)
             say(result.stopped ? QStringLiteral("%1: in pausa. «Riprendi» continua da lì.").arg(runTitle(m_runId))
                 : plans::load(m_project, m_runId).value("formato").toString() != "concetti"
@@ -590,7 +587,7 @@ QVariantMap Workspace::run() const
         state = QStringLiteral("in_pausa");
     const QDateTime until = state == "in_pausa" ? m_pausedUntil : m_runUntil;
     return QVariantMap{{"id", m_runId}, {"title", runTitle(m_runId)}, {"state", state},
-                       {"until", until.isValid() ? Model::when(until) : QString()},
+                       {"until", until.isValid() ? words::when(until) : QString()},
                        {"untilPassed", until.isValid() && until <= QDateTime::currentDateTime()},
                        {"connection", state == "in_pausa" ? m_pauseConnection : m_runConnection}, {"offline", m_offline && state == "in_corso"},
                        {"cap", state == "in_pausa" ? m_pauseCap : m_runCap},

@@ -1,4 +1,5 @@
 #include "core/Review.h"
+#include "core/Words.h"
 #include "core/Blocks.h"
 #include "core/Sources.h"
 
@@ -429,7 +430,7 @@ Summary summarize(const Project &project, const Settings &settings, const QStrin
     out.movesOpen = layout::toReview(project, lesson);
     out.done = settings.isDone(lesson);
     out.paginate = !out.done && compiled == "good" && layout::needed(project, lesson);
-    auto plural = [](int n, const char *one, const char *many) { return QStringLiteral("%1 %2").arg(n).arg(QString::fromUtf8(n == 1 ? one : many)); };
+    using words::plural;
     // la compilazione, poi ciò che resta da rivedere
     if (out.done)
         out.status = QStringLiteral("Fatta.");

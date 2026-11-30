@@ -1,6 +1,7 @@
 #pragma once
 #include "core/Project.h"
 
+#include <QDate>
 #include <QList>
 
 // La struttura del corso: un file per argomento (il primo \section è il suo titolo). Dentro, i pezzi delle lezioni: un
@@ -19,6 +20,9 @@ struct Piece {
 };
 // I pezzi di un file, in ordine. Ciò che sta prima del primo \lezione non è un pezzo (il titolo, un'introduzione).
 QList<Piece> pieces(const QString &text);
+// La data di una lezione come dato, «05/10/2026»: letta (non valida se non è una data) e scritta. L'unico posto.
+QDate dateOf(const QString &text);
+QString dateText(const QDate &date);
 // Il nome di un pezzo per chi guarda: «Lezione 3 · 5 ottobre 2026», o «Senza data».
 QString nameOf(const Piece &piece);
 

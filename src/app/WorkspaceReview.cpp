@@ -28,6 +28,7 @@
 #include "core/SyncTex.h"
 #include "core/Usage.h"
 #include "core/Worker.h"
+#include "core/Words.h"
 
 #include <QCoreApplication>
 #include <QClipboard>
@@ -53,10 +54,7 @@ namespace {
 const char *const STATES = "build/stato-lezioni.json"; // lo stato dell'ultima compilazione di ogni lezione: si rifà
 const char *const UNRECOGNIZED = "build/lavori/smistamento/non-riconosciuti.json";   // in arrivo, non riconosciuti: il perché
 
-QString plural(int n, const char *one, const char *many)
-{
-    return QStringLiteral("%1 %2").arg(n).arg(QString::fromUtf8(n == 1 ? one : many));
-}
+using words::plural;
 
 // Il giro di un lavoro sui suoi elementi, con l'avanzamento: «Ferma» lo interrompe, un errore lo chiude. Il perché, da
 // mettere davanti all'esito («Lavoro fermato. »), o vuoto se è andato fino in fondo.
@@ -428,7 +426,7 @@ void Workspace::startFigureJob()
             loadSettings();
             refreshTree();
             emit filesChanged();
-            const QString paid = cost > 0 ? QStringLiteral(" Costo: %1 $.").arg(QLocale(QLocale::Italian).toString(cost, 'f', 2)) : QString();
+            const QString paid = cost > 0 ? QStringLiteral(" Costo: %1 $.").arg(words::dollars(cost)) : QString();
             if (stopped)
                 say(QStringLiteral("Lavoro fermato. Figure inserite: %1.").arg(done) + paid);
             else if (done + failed > 1 || failed == 0)
@@ -618,7 +616,7 @@ void Workspace::fixAll(const QString &only, bool errorsOnly)
             QString text = QStringLiteral("Sistemati %1 e %2").arg(plural(errors, "errore", "errori"), plural(rows, "riga fuori misura", "righe fuori misura"));
             if (errorsLeft + rowsLeft > 0)
                 text += QStringLiteral("; restano %1 e %2").arg(plural(errorsLeft, "errore", "errori"), plural(rowsLeft, "riga", "righe"));
-            text += QStringLiteral(". Costo: %1 $.").arg(QLocale(QLocale::Italian).toString(cost, 'f', 2));
+            text += QStringLiteral(". Costo: %1 $.").arg(words::dollars(cost));
             jobDone(QStringLiteral("Errori e righe sistemati"), failure + text);
             m_compiler.compileDocument();
         });
@@ -988,7 +986,7 @@ void Workspace::decideDoubts(const QString &lesson, const QStringList &ids)
         return std::function<void()>([=, this] {
             jobDone(QStringLiteral("Dubbi decisi dal modello"),
                     stopped + QStringLiteral("Il modello ha deciso %1: aspettano la tua conferma. Costo: %2 $.%3")
-                                  .arg(plural(done, "dubbio", "dubbi"), QLocale(QLocale::Italian).toString(cost, 'f', 2),
+                                  .arg(plural(done, "dubbio", "dubbi"), words::dollars(cost),
                                        failed.isEmpty() ? QString() : QStringLiteral(" Non decisi: %1.").arg(failed.size())));
         });
     });

@@ -28,6 +28,7 @@
 #include "core/Snippets.h"
 #include "core/Sort.h"
 #include "core/Sources.h"
+#include "core/Words.h"
 #include "core/Style.h"
 #include "core/StyleSwitch.h"
 #include "core/SyncTex.h"
@@ -2420,6 +2421,15 @@ private slots:
         files::write(p.path("src/arg1.tex"), "\\section{Limiti}\nIntroduzione.\n\n\\lezione{1}{01/10/2026}\nUno.\n\n\\lezione{2}{15/10/2026}\nTre.\n"
                                              "\n\\approfondimento{Storia}\nCauchy.\n");
         files::write(p.path("src/arg2.tex"), "\\section{Serie}\n\\lezione{3}{08/10/2026}\nSerie.\n");
+        // le letture dei comandi di struttura, una per comando
+        QCOMPARE(lessonIn(QString("  \\lezione{4}{08/10/2026} % x")).date, "08/10/2026");
+        QCOMPARE(lessonIn(QString("% \\lezione{4}{08/10/2026}")).found, false);                 // commentata
+        QCOMPARE(headingIn(QString("\\section[Corto]{Limiti {notevoli}}")).title, "Limiti {notevoli}");
+        QVERIFY(headingIn(QString("\\section*{Senza numero}")).starred);
+        QVERIFY(!headingIn(QString("\\subsection{Altro}")).found && headingIn(QString("\\subsection{Altro}"), "subsection").found);
+        QCOMPARE(deepeningIn(QString("\\approfondimento{La {storia}}")), "La {storia}");
+        QVERIFY(deepeningIn(QString("Testo.")).isNull());
+        QCOMPARE(Project::lessonOf("x.tex", "\\section{Un titolo\n che va a capo}\n\\lezione{2}{}\n").title, "Un titolo che va a capo");
         const QList<course::Piece> before = course::pieces(files::read(p.path("src/arg1.tex")));
         QCOMPARE(before.size(), 2);
         QCOMPARE(before[0].date, "01/10/2026");
@@ -3614,8 +3624,8 @@ private slots:
         QMutex mutex;
         control.onPause = [&](const QDateTime &at, bool) { paused = paused || at.isValid(); };
         control.onEvent = [&](const QJsonObject &e) { QMutexLocker lock(&mutex); events << e; };
-        QCOMPARE(Model::when(QDateTime::currentDateTime().addDays(1).toLocalTime()).left(11), "domani alle");
-        QVERIFY(Model::when(QDateTime(QDate::currentDate().addDays(3), QTime(9, 0))).startsWith("il "));
+        QCOMPARE(words::when(QDateTime::currentDateTime().addDays(1).toLocalTime()).left(11), "domani alle");
+        QVERIFY(words::when(QDateTime(QDate::currentDate().addDays(3), QTime(9, 0))).startsWith("il "));
         bool stopped = false;
         try {
             Site here("fonti/coda/a.md");

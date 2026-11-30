@@ -1,4 +1,6 @@
 #include "core/Concepts.h"
+#include "core/Course.h"
+#include "core/Words.h"
 #include "core/Blocks.h"
 
 #include "core/Files.h"
@@ -323,8 +325,8 @@ QList<Unit> unite(const Project &project, Model &model, const QList<Holder> &fre
         }
         if (unit.date.isEmpty())                       // la data più antica delle sue parti, se il modello non la dice
             for (const QString &id : std::as_const(unit.items)) {
-                const QDate d = QDate::fromString(dateOf.value(id), "dd/MM/yyyy");
-                if (d.isValid() && (unit.date.isEmpty() || d < QDate::fromString(unit.date, "dd/MM/yyyy")))
+                const QDate d = course::dateOf(dateOf.value(id));
+                if (d.isValid() && (unit.date.isEmpty() || d < course::dateOf(unit.date)))
                     unit.date = dateOf.value(id);
             }
         if (from.size() > 1) {                         // versioni di fonti diverse: che cosa le distingue, e che cosa farne
@@ -458,7 +460,6 @@ Survey survey(const Project &project, const QString &quality, const QStringList 
 {
     Survey out;
     Model model(quality, project.root(), control);
-    const QLocale italian(QLocale::Italian);
     // che cosa leggere: le lezioni del corso, e di ogni fonte ciò che il corso non contiene già tale e quale
     struct Job {
         QString key, name, source, text;
@@ -496,12 +497,12 @@ Survey survey(const Project &project, const QString &quality, const QStringList 
                     continue;
                 }
                 for (const newlesson::TexLecture &t : lectures) {
-                    const QString name = QStringLiteral("%1 · %2%3").arg(base, italian.toString(t.lesson.date, "d MMMM"),
+                    const QString name = QStringLiteral("%1 · %2%3").arg(base, words::day(t.lesson.date, false),
                                                                          t.lesson.nth > 1 ? QStringLiteral(" (la %1ª)").arg(t.lesson.nth) : QString());
                     if (!t.in.isEmpty())
                         out.known << QStringLiteral("%1: già nel corso, tale e quale (%2)").arg(name, lessonName.value(t.in));
                     else
-                        jobs << Job{nextKey(), name, t.spec, textOf(project, t.spec), {}, false, false, t.lesson.date.toString("dd/MM/yyyy")};
+                        jobs << Job{nextKey(), name, t.spec, textOf(project, t.spec), {}, false, false, course::dateText(t.lesson.date)};
                 }
             } else if (kind == "testo") {
                 jobs << Job{nextKey(), base, file, textOf(project, file), {}, false, false};
@@ -558,7 +559,7 @@ Survey survey(const Project &project, const QString &quality, const QStringList 
     auto limited = [control] {                         // il limite, o la rete che non torna: un motivo solo, non uno per file
         return control->pausedForConnection() ? QStringLiteral("Manca la connessione a internet: riprova quando torna. I concetti già letti restano.")
                                               : QStringLiteral("Limite di utilizzo di Claude raggiunto: si può riprendere %1. I concetti già letti restano.")
-                                                    .arg(Model::when(control->pausedUntil()));
+                                                    .arg(words::when(control->pausedUntil()));
     };
     if (control && control->pausedUntil().isValid())
         out.failure = limited();

@@ -1,4 +1,5 @@
 #include "core/Job.h"
+#include "core/Words.h"
 #include "core/Model.h"
 #include "core/Tools.h"
 #include "core/Usage.h"
@@ -57,10 +58,10 @@ void JobControl::pause(const QDateTime &until, const QString &message, bool conn
                 .arg(Model::OFFLINE_WAIT / 60000).arg(message.simplified()));
     else if (m_pauseCap.load())
         log(QStringLiteral("L'utilizzo di Claude è arrivato al tetto dei lavori: finisco ciò che è in corso e mi fermo; riprendo %1 (%2)")
-                .arg(Model::when(QDateTime::fromMSecsSinceEpoch(at)), message.simplified()));
+                .arg(words::when(QDateTime::fromMSecsSinceEpoch(at)), message.simplified()));
     else
         log(QStringLiteral("Limite di utilizzo raggiunto: finisco ciò che è in corso e mi fermo; si può riprendere %1 (%2)")
-                .arg(Model::when(QDateTime::fromMSecsSinceEpoch(at)), message.simplified()));
+                .arg(words::when(QDateTime::fromMSecsSinceEpoch(at)), message.simplified()));
     if (onPause)
         onPause(QDateTime::fromMSecsSinceEpoch(at), connection);
 }

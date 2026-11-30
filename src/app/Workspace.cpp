@@ -26,6 +26,7 @@
 #include "core/SyncTex.h"
 #include "core/Usage.h"
 #include "core/Worker.h"
+#include "core/Words.h"
 
 #include <QCoreApplication>
 #include <QClipboard>
@@ -51,10 +52,7 @@ namespace {
 const char *const STATES = "build/stato-lezioni.json"; // lo stato dell'ultima compilazione di ogni lezione: si rifà
 const char *const UNRECOGNIZED = "build/lavori/smistamento/non-riconosciuti.json";   // in arrivo, non riconosciuti: il perché
 
-QString plural(int n, const char *one, const char *many)
-{
-    return QStringLiteral("%1 %2").arg(n).arg(QString::fromUtf8(n == 1 ? one : many));
-}
+using words::plural;
 }
 
 Workspace::Workspace()
@@ -222,6 +220,11 @@ QStringList Workspace::profiles() const { return profiles::builtin() + profiles:
 QStringList Workspace::builtinProfiles() const { return profiles::builtin(); }
 QString Workspace::styleForProfile(const QString &name) const { return profiles::styleOf(name); }
 QString Workspace::paceWords(const QString &pace) const { return Model::paceWords(pace); }
+QString Workspace::dayWords(const QString &date) const
+{
+    const QDate day = course::dateOf(date);
+    return day.isValid() ? words::day(day, false) : QString();
+}
 QStringList Workspace::libraryProfiles() const { return profiles::library(); }
 
 QString Workspace::useProfile(const QString &name)
@@ -821,7 +824,7 @@ void Workspace::onBuildFinished(const BuildResult &result)
         }
     }
     const QString what = result.lesson.isEmpty() ? QStringLiteral("Documento compilato") : QStringLiteral("Lezione compilata");
-    const QString seconds = QLocale(QLocale::Italian).toString(result.ms / 1000.0, 'f', 1);
+    const QString seconds = words::number(result.ms / 1000.0, 1);
     if (errors)
         say(QStringLiteral("%1 con %2.").arg(what, plural(errors, "errore", "errori")));
     else if (rows)
@@ -1570,7 +1573,7 @@ void Workspace::sortJob(const QStringList &sources, const QJsonObject &previous,
             plans::discard(project, replaces);         // il piano rifatto prende il posto di quello di prima
             saveUnrecognized();
             refreshTree();
-            say(QStringLiteral("Piano del materiale pronto. Costo: %1 $.").arg(QLocale(QLocale::Italian).toString(outcome.cost, 'f', 2)));
+            say(QStringLiteral("Piano del materiale pronto. Costo: %1 $.").arg(words::dollars(outcome.cost)));
             emit planReady(outcome.plan);
         });
     });
@@ -1598,7 +1601,7 @@ void Workspace::saveUnrecognized()
     files::writeObject(m_project.path(UNRECOGNIZED), saved);
 }
 
-QString Workspace::pausedUntil() const { return m_pausedUntil.isValid() ? Model::when(m_pausedUntil) : QString(); }
+QString Workspace::pausedUntil() const { return m_pausedUntil.isValid() ? words::when(m_pausedUntil) : QString(); }
 
 void Workspace::restartJob(const QString &title, std::function<std::function<void()>(JobControl *)> work, bool forRun)
 {
@@ -1707,7 +1710,7 @@ QVariantMap Workspace::planCost(const QString &id) const
     if (plan.isEmpty())
         return {};
     const double dollars = plan.contains("stima") ? plan.value("stima").toDouble() : sort::estimate(m_project, plan, m_settings.quality).total();
-    return {{"dollars", QLocale(QLocale::Italian).toString(dollars, 'f', 2)}, {"windows", windowsFor(dollars)}};
+    return {{"dollars", words::dollars(dollars)}, {"windows", windowsFor(dollars)}};
 }
 
 void Workspace::later(const QString &title, std::function<void()> again, const QDateTime &until, const QString &key, bool byCap)
@@ -1715,11 +1718,11 @@ void Workspace::later(const QString &title, std::function<void()> again, const Q
     const QString same = key.isEmpty() ? title : key;
     for (const Later &l : std::as_const(m_later))      // la stessa azione chiesta due volte aspetta una volta sola
         if (l.key == same)
-            return say(QStringLiteral("«%1» aspetta già la ripresa: riparte da sé %2.").arg(title, Model::when(l.until)));
+            return say(QStringLiteral("«%1» aspetta già la ripresa: riparte da sé %2.").arg(title, words::when(l.until)));
     const QDateTime at = until.isValid() ? until : QDateTime::currentDateTime().addSecs(30 * 60);
     m_later.append({title, std::move(again), at, same, byCap});
-    say(byCap ? QStringLiteral("L'utilizzo di Claude è al tetto dei lavori (%1%): «%2» riparte da sé %3.").arg(m_capPercent).arg(title, Model::when(at))
-              : QStringLiteral("Limite di utilizzo di Claude raggiunto: «%1» riparte da sé %2.").arg(title, Model::when(at)));
+    say(byCap ? QStringLiteral("L'utilizzo di Claude è al tetto dei lavori (%1%): «%2» riparte da sé %3.").arg(m_capPercent).arg(title, words::when(at))
+              : QStringLiteral("Limite di utilizzo di Claude raggiunto: «%1» riparte da sé %2.").arg(title, words::when(at)));
     emit waitingLimitChanged();
 }
 
@@ -1727,7 +1730,7 @@ QVariantList Workspace::waitingLimit() const
 {
     QVariantList out;
     for (const Later &l : m_later)
-        out << QVariantMap{{"title", l.title}, {"until", Model::when(l.until)}, {"cap", l.cap}, {"key", l.key}};
+        out << QVariantMap{{"title", l.title}, {"until", words::when(l.until)}, {"cap", l.cap}, {"key", l.key}};
     return out;
 }
 
@@ -1792,19 +1795,19 @@ QVariantMap Workspace::usage() const
     auto window = [&](const tx::usage::Window &w) {
         // passata l'ora in cui si azzera, ciò che diceva l'ultima chiamata non vale più
         const bool reset = w.resets.isValid() && w.resets <= now;
-        return QVariantMap{{"known", w.known()}, {"used", reset ? 0 : qRound(w.used * 100)}, {"resets", w.resets.isValid() && !reset ? Model::when(w.resets) : QString()},
+        return QVariantMap{{"known", w.known()}, {"used", reset ? 0 : qRound(w.used * 100)}, {"resets", w.resets.isValid() && !reset ? words::when(w.resets) : QString()},
                            {"status", reset ? QStringLiteral("allowed") : w.status}};
     };
     QVariantMap out{{"known", true}, {"hours", window(s.hours)}, {"week", window(s.week)},
                     {"ago", s.seen.isValid() ? int(s.seen.secsTo(now) / 60) : -1}};
     if (const QDateTime until = s.blockedUntil(); until.isValid())
-        out["blocked"] = Model::when(until);
+        out["blocked"] = words::when(until);
     // mentre si lavora: a questo ritmo, quando si arriva al limite (se prima che la finestra si azzeri)
     if (m_workStarted.isValid()) {
         const QDateTime end = tx::usage::runsOutAt(m_workStarted);
         if (end.isValid() && (!s.hours.resets.isValid() || end < s.hours.resets)) {
             const qint64 minutes = qMax<qint64>(1, now.secsTo(end) / 60);
-            out["runsOut"] = minutes < 90 ? QStringLiteral("fra circa %1 minuti").arg(minutes) : Model::when(end);
+            out["runsOut"] = minutes < 90 ? QStringLiteral("fra circa %1 minuti").arg(minutes) : words::when(end);
             out["runsOutMinutes"] = double(minutes);
         }
     }
