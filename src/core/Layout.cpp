@@ -26,6 +26,23 @@
 namespace tx::layout {
 
 namespace {
+// Una prova sulla lezione: scrive `candidate` e chiede a `judge` se regge (di solito compila e guarda dove cadono le cose);
+// se no, o se qualcosa si rompe (anche «Ferma»), la lezione torna `previous`. Vero se la prova resta.
+bool attempt(const QString &path, const QString &previous, const QString &candidate, const std::function<bool()> &judge)
+{
+    files::write(path, candidate);
+    bool good = false;
+    try {
+        good = judge();
+    } catch (...) {
+        files::write(path, previous);
+        throw;
+    }
+    if (!good)
+        files::write(path, previous);
+    return good;
+}
+
 const char *const REGISTRY = "salvataggi/impaginazione.json";
 
 QJsonObject registry(const Project &project) { return files::readObject(project.path(REGISTRY)); }
@@ -357,7 +374,7 @@ bool breakInside(const Project &project, const Style &style, const QString &file
     }
     // dall'ultima cucitura all'indietro: se quella non regge (ciò che segue non passa oltre) si prova quella prima
     const QStringList original = lines;
-    for (int attempt = 0; attempt < 3 && !seams.isEmpty(); ++attempt) {
+    for (int tries = 0; tries < 3 && !seams.isEmpty(); ++tries) {
         const int seam = seams.takeLast();
         lines = original;
         int last = seam - 1;                           // l'ultima riga piena prima della cucitura
@@ -367,25 +384,19 @@ bool breakInside(const Project &project, const Style &style, const QString &file
         const QString sign = lead.match(lines[last - 1]).captured(0) + style.breakCommand + " % impaginazione";
         lines.insert(seam, sign);                      // fra due righe vuote
         lines.insert(seam + 1, QString());
-        files::write(path, lines.join('\n'));
-        bool good = false;
         double hole = 1;
-        try {
-            if (!Compiler::compileSync(project, file, control).hasErrors()) {
-                const Geometry after = geometryOf(project, style, file);
-                const Where tail = whereIs(project, after, file, last);
-                Where head;
-                for (int line = seam + 3; line <= seam + 6 && line <= lines.size() && !head.ok; ++line)
-                    head = whereIs(project, after, file, line);
-                hole = tail.ok ? 1 - tail.bottom : 1;
-                good = tail.ok && head.ok && head.slot > tail.slot && hole <= HOLE_OK;
-            }
-        } catch (...) {
-            files::write(path, before);
-            throw;
-        }
+        const bool good = attempt(path, before, lines.join('\n'), [&] {
+            if (Compiler::compileSync(project, file, control).hasErrors())
+                return false;
+            const Geometry after = geometryOf(project, style, file);
+            const Where tail = whereIs(project, after, file, last);
+            Where head;
+            for (int line = seam + 3; line <= seam + 6 && line <= lines.size() && !head.ok; ++line)
+                head = whereIs(project, after, file, line);
+            hole = tail.ok ? 1 - tail.bottom : 1;
+            return tail.ok && head.ok && head.slot > tail.slot && hole <= HOLE_OK;
+        });
         if (!good) {
-            files::write(path, before);
             if (hole > HOLE_OK && hole < 1)
                 break;                                 // già troppo vuoto: più indietro è peggio
             continue;
@@ -565,21 +576,16 @@ bool shrink(const Project &project, const Style &style, const QString &file, con
         const QString open = indent + QStringLiteral("\\scalebox{%1}{% impaginazione").arg(scale);
         lines.insert(last + 1, indent + QString::fromUtf8(CLOSE_SIGN));
         lines.insert(first, open);
-        files::write(path, lines.join('\n'));
-        bool good = false;
-        try {
-            if (!Compiler::compileSync(project, file, control).hasErrors()) {
-                const Geometry g = geometryOf(project, style, file);
-                const Where start = unitWhere(project, style, g, file, block.kind, block.line, block.endLine + 2);   // due righe in più
-                Where end;
-                for (int line = previous.endLine; line >= previous.line && !end.ok; --line)
-                    end = whereIs(project, g, file, line);
-                good = start.ok && end.ok && start.slot == end.slot && wideLines(project, file) <= wideBefore;
-            }
-        } catch (...) {
-            files::write(path, before);
-            throw;
-        }
+        const bool good = attempt(path, before, lines.join('\n'), [&] {
+            if (Compiler::compileSync(project, file, control).hasErrors())
+                return false;
+            const Geometry g = geometryOf(project, style, file);
+            const Where start = unitWhere(project, style, g, file, block.kind, block.line, block.endLine + 2);   // due righe in più
+            Where end;
+            for (int line = previous.endLine; line >= previous.line && !end.ok; --line)
+                end = whereIs(project, g, file, line);
+            return start.ok && end.ok && start.slot == end.slot && wideLines(project, file) <= wideBefore;
+        });
         if (good) {
             Placed p;
             p.kind = block.kind;
@@ -670,20 +676,11 @@ bool breakBefore(const Project &project, const Style &style, const QString &file
         lines.insert(index + 1, QString());
         added = 2;
     }
-    files::write(path, lines.join('\n'));
-    bool good = false;
-    try {
-        if (!Compiler::compileSync(project, file, control).hasErrors())
-            good = wideLines(project, file) <= wideBefore
+    if (!attempt(path, before, lines.join('\n'), [&] {
+            return !Compiler::compileSync(project, file, control).hasErrors() && wideLines(project, file) <= wideBefore
                    && holds(geometryOf(project, style, file), [&](int old) { return old > index ? old + added : old; });
-    } catch (...) {
-        files::write(path, before);
-        throw;
-    }
-    if (!good) {
-        files::write(path, before);
+        }))
         return false;
-    }
     move->hole = hole;
     move->sign = sign;
     move->after = after;
@@ -822,25 +819,20 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
             if (block && tail.ok && tail.bottom <= 0.07) {
                 const QString sign = QStringLiteral("\\enlargethispage{3\\baselineskip} % impaginazione");
                 lines.insert(groupStart(lines, *block), sign);
-                files::write(path, lines.join('\n'));
-                bool whole = false;
-                try {
-                    QString failure;
-                    for (const Placed &p : measure(project, style, file, control, &failure))
-                        if (p.block == problem->block)
-                            whole = !p.split();
-                } catch (...) {
-                    files::write(path, start);
-                    throw;
-                }
-                if (whole) {
+                if (attempt(path, start, lines.join('\n'), [&] {
+                        bool whole = false;
+                        QString failure;
+                        for (const Placed &p : measure(project, style, file, control, &failure))
+                            if (p.block == problem->block)
+                                whole = !p.split();
+                        return whole;
+                    })) {
                     Move move{file, problem->block, QStringLiteral("%1 finiva con poche righe sulla pagina dopo: la pagina è stata allungata di quel poco, e ora sta intero.").arg(name), 0, "fatta", 0};
                     move.sign = sign;
                     fresh << move;
                     ++result.done;
                     continue;
                 }
-                files::write(path, start);
             }
         }
         // la mossa: a capo pagina prima del blocco; resta se, ricompilata, il blocco è intero
@@ -852,22 +844,17 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
             lines.insert(groupStart(lines, block), QString::fromUtf8(SIGN));
             break;
         }
-        files::write(path, lines.join('\n'));
         bool whole = false;
-        try {
-            QString failure;
-            for (const Placed &p : measure(project, style, file, control, &failure))
-                if (p.block == problem->block)
-                    whole = !p.split();
-        } catch (...) {
-            files::write(path, before);
-            throw;
-        }
-        if (whole && hole <= HOLE_OK) {
+        if (attempt(path, before, lines.join('\n'), [&] {
+                QString failure;
+                for (const Placed &p : measure(project, style, file, control, &failure))
+                    if (p.block == problem->block)
+                        whole = !p.split();
+                return whole && hole <= HOLE_OK;
+            })) {
             fresh << Move{file, problem->block, QStringLiteral("%1 cadeva a cavallo di %3: ora comincia %4 (vuoto lasciato: %2%).").arg(name).arg(percent).arg(two, fresh1), hole, "fatta", 0};
             ++result.done;
         } else {
-            files::write(path, before);
             if (!whole && hole <= HOLE_OK) {          // più lungo di una colonna, e cominciava in fondo
                 freshColumn();
                 continue;
@@ -940,27 +927,22 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
         const int percent = qRound(hole * 100);
         const QString where = style.twoColumns() ? QStringLiteral("alla colonna") : QStringLiteral("alla pagina");
         lines.insert(groupStart(lines, *owner), QString::fromUtf8(SIGN));
-        files::write(path, lines.join('\n'));
         bool together = false;
-        try {
-            if (!Compiler::compileSync(project, file, control).hasErrors()) {
+        if (attempt(path, before, lines.join('\n'), [&] {
+                if (Compiler::compileSync(project, file, control).hasErrors())
+                    return false;
                 const Geometry after = geometryOf(project, style, file);
                 const Where wt = whereIs(project, after, file, title + 2);
                 Where wc;
                 for (int k = content + 1; k < content + 4 && k < lines.size() && !wc.ok; ++k)
                     wc = whereIs(project, after, file, k + 1);
                 together = wt.ok && wc.ok && wt.slot == wc.slot && wt.slot > top.slot;
-            }
-        } catch (...) {
-            files::write(path, before);
-            throw;
-        }
-        if (together && hole <= HOLE_OK) {
+                return together && hole <= HOLE_OK;
+            })) {
             fresh << Move{file, id, (near ? QStringLiteral("Un titolo cominciava troppo vicino alla fine: ora passa %1 dopo con il suo testo (vuoto lasciato: %2%).")
                                           : QStringLiteral("Un titolo restava in fondo senza il suo testo: ora passa %1 dopo con lui (vuoto lasciato: %2%).")).arg(where).arg(percent), hole, "fatta", 0};
             ++result.done;
         } else {
-            files::write(path, before);
             fresh << Move{file, id,
                           together ? QStringLiteral("Un titolo resta in fondo senza il suo testo. Portarlo %1 dopo lascerebbe vuoto il %2%.").arg(where).arg(percent)
                                    : QStringLiteral("Un titolo resta in fondo senza il suo testo e un a capo non basta: va sistemato a mano."),
@@ -1130,25 +1112,17 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
             auto pin = [&](const QString &what) {
                 QStringList lines = text.split('\n');
                 lines.insert(groupStart(lines, b), QString::fromUtf8(SIGN));
-                files::write(path, lines.join('\n'));
-                bool good = false;
-                try {
-                    if (!Compiler::compileSync(project, file, control).hasErrors()) {
+                if (!attempt(path, text, lines.join('\n'), [&] {
+                        if (Compiler::compileSync(project, file, control).hasErrors())
+                            return false;
                         const Geometry after = geometryOf(project, style, file);
                         const Where now = unitWhere(project, style, after, file, b.kind, b.line + 1, b.endLine + 1);
                         Where before;
                         for (int line = parsed[i - 1].endLine; line >= parsed[i - 1].line && !before.ok; --line)
                             before = whereIs(project, after, file, line);
-                        good = now.ok && before.ok && now.slot == start.slot && before.slot == end.slot;
-                    }
-                } catch (...) {
-                    files::write(path, text);
-                    throw;
-                }
-                if (!good) {
-                    files::write(path, text);
+                        return now.ok && before.ok && now.slot == start.slot && before.slot == end.slot;
+                    }))
                     return false;
-                }
                 Move move{file, b.id, what, hole, "fatta", 0};
                 snap(project, style, file, b.id, "dopo");
                 move.same = sameShots(project, file, b.id);
