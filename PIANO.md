@@ -473,4 +473,7 @@ più, si rimette a posto prima del passo 8, con le misure (`./build.sh misure`) 
     `LESSON_BASE`) va rifatta su questi numeri, e `learn` alla fine del lavoro la corregge solo per la qualità usata.
   - La finestra del lavoro dice per ciò che resta (6,48 $) «circa 3 finestre di 5 ore, il 150%»: misurato qui è il 3,7–4,5%
     della finestra per dollaro, cioè circa il 25–30%. Da guardare `usage::perDollar` (come impara) e `Workspace::windowsFor`.
+  - I 9 compiti «fondi» (argomenti nuovi fusi dall'agente) partono solo quando la conversione ha finito (`core/Run`, «con
+    i nomi che restano liberi»), ma i loro file hanno già il nome (`src16`–`src24` nel piano): potrebbero girare insieme
+    alla conversione, e il lavoro durerebbe meno. Da vedere se la regola serve ancora.
 - Poi l'utente crea il progetto vero. Texfix non prova mai sul documento vero: quello lo fa l'utente.
