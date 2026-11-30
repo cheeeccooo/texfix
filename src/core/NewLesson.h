@@ -1,6 +1,7 @@
 #pragma once
 #include "core/Job.h"
 #include "core/Project.h"
+#include "core/Style.h"
 #include "core/TexSource.h"
 
 #include <QHash>
@@ -34,7 +35,7 @@ bool addToMain(const Project &project, const QString &lesson);
 // Chiude una lezione scritta dall'agente: la mette nel documento se manca, aggiunge i marcatori dei blocchi che
 // mancano, porta le fonti fra quelle usate e, se ha una collocazione, la mette nel suo argomento
 // (course::place). Restituisce che cosa ha fatto.
-QStringList settle(const Project &project, const QStringList &boxes, const QString &figureEnv, const QString &lesson, const QStringList &sources);
+QStringList settle(const Project &project, const Style &style, const QString &lesson, const QStringList &sources);
 // La lezione del corso i cui marcatori dei blocchi nominano un file (con files::bare): un file in arrivo che è già
 // diventato quella lezione (rimasto in coda da un lavoro di prima). Vuoto se nessuna.
 Lesson namedBy(const Project &project, const QString &file);

@@ -690,16 +690,17 @@ private slots:
         const Style style = Style::classic();
         const QString drawn = "\\begin{tikzpicture}\n\\draw (0,0) -- (1,1);\n\\end{tikzpicture}";
         files::write(p.path("src/src1.tex"), "\\section{S}\n\\begin{figure}\n    \\centering\n    " + QString(drawn).replace("\n", "\n    ")
-                                                 + "\n    \\caption{Una retta,\n    $y = x$.}\n\\end{figure}\nTesto.\n\\begin{center}\nSolo testo.\n\\end{center}\n");
-        QCOMPARE(figures::unadopted(p, style), 1);                                     // il testo centrato non è una figura
-        QCOMPARE(figures::adopt(p, style), 1);
+                                                 + "\n    \\caption{Una retta,\n    $y = x$.}\n\\end{figure}\nTesto.\n\\begin{center}\nSolo testo.\n\\end{center}\n"
+                                                 "\\begin{center}\n" + drawn + "\n\\end{center}\n");
+        QCOMPARE(figures::unadopted(p, style), 2);              // il testo centrato non è una figura; un disegno centrato sì (F13)
+        QCOMPARE(figures::adopt(p, style), 2);
         QCOMPARE(figures::adopt(p, style), 0);                                         // una volta sola
         QVERIFY(files::read(p.path("src/src1.tex")).contains("\\begin{figure} % img src1-01\n"));
         QCOMPARE(figures::find(p, "src1-01").state, "scritta");
         QCOMPARE(figures::caption(p, style, "src1-01"), "Una retta, $y = x$.");
         QVERIFY(figures::code(p, "src1-01").startsWith("\\centering\n\\begin{tikzpicture}"));   // senza il rientro
         QVERIFY(figures::origin(p, figures::find(p, "src1-01")).isEmpty());
-        QCOMPARE(figures::pending(p, "src/src1.tex"), 1);   // scritta, da rivedere
+        QCOMPARE(figures::pending(p, "src/src1.tex"), 2);   // scritte, da rivedere
         // la resa: un pacchetto chiesto da un altro disegno, o texfix.sty riscritto uguale, non la fa rifare; lo stile sì
         QVERIFY(figures::render(p, "src1-01"));
         const QString resa = figures::rendered(p, "src1-01");
@@ -718,6 +719,7 @@ private slots:
         QVERIFY(figures::rendered(p, "src1-01").isEmpty());
         files::write(p.path("texfix.sty"), sty);
         figures::decide(p, "src1-01", true);
+        figures::decide(p, "src1-02", true);
         QCOMPARE(figures::find(p, "src1-01").decision, "accettata");
         QCOMPARE(figures::pending(p, "src/src1.tex"), 0);
         figures::Figure other;                                                          // «src1-0» non è «src1-01»
@@ -2525,7 +2527,7 @@ private slots:
         QVERIFY(fused.tasks.first().message.contains("ciò che non è fra questi concetti va in «Successioni», e qui non si scrive"));
         newlesson::addPlacements(p, fused.placements);
         files::write(p.path(written), "\\section{Serie di potenze}\n\\lezione{4}{}\n\\subsection{Raggio}\nIl raggio di convergenza.\n");
-        const QStringList closed = newlesson::settle(p, Style::classic().boxes(), Style::classic().figureWrapper(), written, {"fonti/coda/insieme · Serie di potenze.tex"});
+        const QStringList closed = newlesson::settle(p, Style::classic(), written, {"fonti/coda/insieme · Serie di potenze.tex"});
         QVERIFY2(closed.join(";").contains("è diventata l'argomento «Serie di potenze»"), qPrintable(closed.join(";")));
         QVERIFY(!QFileInfo::exists(p.path(written)));
         QCOMPARE(p.inputs().size(), 3);
@@ -2585,11 +2587,11 @@ private slots:
             QVERIFY(!s.file.contains("G.tex") && !s.file.contains("D.tex") && !s.file.endsWith("C.tex@2026-10-01"));
         QFile::remove(p.path("fonti/coda/G.tex"));
         // l'agente chiude una lezione con il .tex: il file resta finché il corso non ha tutte le sue lezioni
-        const QStringList did = newlesson::settle(p, Style::classic().boxes(), Style::classic().figureWrapper(), "src/src1.tex", {"fonti/coda/C.tex"});
+        const QStringList did = newlesson::settle(p, Style::classic(), "src/src1.tex", {"fonti/coda/C.tex"});
         QVERIFY(did.join(";").contains("C.tex resta in arrivo: ha altre lezioni"));
         QVERIFY(QFileInfo::exists(p.path("fonti/coda/C.tex")));
         files::write(p.path("fonti/coda/E.tex"), "\\begin{document}\n\\section{Lezione del 1 ottobre 2026}\nx\n\\section{Lezione del 1 ottobre 2026}\ny\n\\end{document}\n");
-        newlesson::settle(p, Style::classic().boxes(), Style::classic().figureWrapper(), "src/src1.tex", {"fonti/coda/E.tex@2026-10-01.2"});
+        newlesson::settle(p, Style::classic(), "src/src1.tex", {"fonti/coda/E.tex@2026-10-01.2"});
         QVERIFY(QFileInfo::exists(p.path("fonti/coda/E.tex")));                       // il corso ha una lezione del 1/10, non due
     }
 

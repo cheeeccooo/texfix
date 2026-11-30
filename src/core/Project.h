@@ -68,6 +68,12 @@ public:
     // ordine, sempre con «.tex». Anche quelli che mancano su disco: chi li usa decide.
     QStringList inputs() const;
     static QStringList inputsOf(const QString &mainText);
+    // La stessa regola per una riga: la lezione che mette (con «.tex»), o vuoto; i commenti non contano.
+    static QString inputIn(QStringView line);
+    // La riga di main.tex (dopo \begin{document}) con l'\input di una lezione, o -1.
+    static qsizetype inputAt(const QStringList &main, const QString &lesson);
+    // Toglie la riga `at` di main.tex e il \clearpage che la segue.
+    static void dropInput(QStringList &main, qsizetype at);
     // Le lezioni che ci sono su disco, con numero, data e titolo letti dal file.
     QList<Lesson> lessons() const;
     static Lesson lessonOf(const QString &file, const QString &text);

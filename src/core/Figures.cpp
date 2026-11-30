@@ -20,6 +20,17 @@ using RE = QRegularExpression;
 namespace tx::figures {
 
 namespace {
+// Gli ambienti in cui sta una figura: quello dello stile, `figure` e `center` (dove stanno spesso i disegni degli autori).
+// L'unica lista: per le figure dell'autore e per quelle da mettere nel registro.
+QStringList wrappers(const Style &style)
+{
+    QStringList out{style.figureWrapper(), "figure", "center"};
+    out.removeDuplicates();
+    return out;
+}
+}
+
+namespace {
 const char *const REGISTRY = "salvataggi/figure.json";
 QMutex g_lock;                                         // il registro e le lezioni si scrivono uno alla volta
 
@@ -505,7 +516,7 @@ Authored authored(const Project &project, const Settings &settings, const Style 
 {
     Authored out;
     const QString path = project.path(lesson), stem = QFileInfo(lesson).completeBaseName();
-    const QStringList wrappers{style.figureWrapper(), "figure", "center"};
+    const QStringList wrappers = tx::figures::wrappers(style);
     static const RE drawing(R"(\\begin\{(tikzpicture|circuitikz)\})");
     int from = 0;
     for (int guard = 0; guard < 200; ++guard) {
@@ -632,13 +643,6 @@ Authored authored(const Project &project, const Settings &settings, const Style 
 namespace tx::figures {
 
 namespace {
-// Gli ambienti in cui sta una figura, e ciò che dice che dentro c'è davvero una figura.
-QStringList wrappers(const Style &style)
-{
-    QStringList out{style.figureWrapper(), "figure"};
-    out.removeDuplicates();
-    return out;
-}
 // Le figure di una lezione senza segno: le righe del loro \begin.
 QList<int> unmarked(const QStringList &lines, const Style &style)
 {

@@ -1,4 +1,6 @@
 #pragma once
+#include "core/Blocks.h"
+
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -66,6 +68,7 @@ struct Style {
     const Environment *environment(const QString &name) const;
     QStringList boxes() const;                                         // gli ambienti che sono unità di una lezione
     QString figureWrapper() const;                                     // l'ambiente in cui sta una figura
+    blocks::Units units() const { return {boxes(), {figureWrapper(), "figure"}}; }   // quali ambienti sono blocchi
     QString environmentFor(const QString &role) const;                  // vuoto se lo stile non ne ha
     QString prefixOf(const Environment &e) const;                       // il suo, o quello del suo ruolo; vuoto se nessuno
     QStringList prefixes() const;                                       // i prefissi delle unità, più fig ed eq

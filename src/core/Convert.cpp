@@ -354,7 +354,7 @@ void Convert::assemble(Work &work) const
     work.figures.clear();
     static const RE slot(R"(\\imgslot(?:\[[^\]]*\])?\{(F\d+)\})");
     static const RE mathSplit(R"(\$[^$]*\$|\\\[.*?\\\])", RE::DotMatchesEverythingOption);
-    const blocks::Units units{m_style.boxes(), {m_style.figureWrapper(), "figure"}};
+    const blocks::Units units = m_style.units();
     const QString sourceName = QFileInfo(work.path).fileName();
     QStringList body;
     QJsonArray doubts;

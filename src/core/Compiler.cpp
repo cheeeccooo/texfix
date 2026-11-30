@@ -178,18 +178,14 @@ QString Compiler::reducedMain(const Project &project, const QString &lesson, QSt
     for (qsizetype i = 0; i < at; ++i)
         sections += sectionsIn(files::read(project.path(inputs[i])));
 
-    static const RE input(R"(\\input\{\s*(src/[^}\s]+)\s*\})");
     static const RE clearpage(R"(^\s*\\clearpage\s*$)");
     QStringList out;
     bool body = false, dropped = false;                // dropped: la riga prima era un \input tolto
     for (const QString &line : main.split('\n')) {
         const QStringView code = uncommented(line);
         body = body || code.contains(QLatin1String("\\begin{document}"));
-        const auto m = body ? input.matchView(code) : QRegularExpressionMatch();
-        if (m.hasMatch()) {
-            QString name = m.captured(1);
-            if (!name.endsWith(".tex"))
-                name += ".tex";
+        const QString name = body ? Project::inputIn(line) : QString();
+        if (!name.isEmpty()) {
             dropped = name != lesson;
             if (!dropped)
                 out << QStringLiteral("\\setcounter{section}{%1}").arg(sections) << line;

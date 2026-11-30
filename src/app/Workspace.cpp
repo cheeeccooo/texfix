@@ -2091,7 +2091,7 @@ QVariantList Workspace::layoutItems(const QString &only) const
         // la lezione è cambiata da quando è stata misurata: le mosse dal punto cambiato in giù guardavano una pagina che non
         // c'è più. Restano visibili, «da rifare», senza pagine in piccolo, finché la rimpaginazione non le rifà.
         QHash<QString, QString> nameOfBlock;           // il nome di ogni blocco, per la scheda (R11)
-        for (const blocks::Block &b : blocks::parse(files::read(m_project.path(lesson.file)), blocks::Units{m_style.boxes(), {m_style.figureWrapper(), "figure"}}))
+        for (const blocks::Block &b : blocks::parse(files::read(m_project.path(lesson.file)), m_style.units()))
             nameOfBlock.insert(b.id, layout::blockName(m_style, b.kind, b.title));
         const QStringList stale = layout::changedBlocks(m_project, lesson.file);
         const QStringList oldShots = layout::oldShots(m_project, lesson.file);   // le pagine del dopo non sono più vere

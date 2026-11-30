@@ -268,9 +268,43 @@ QString Project::packageText(const QString &style, const QStringList &packages, 
 
 QStringList Project::inputs() const { return inputsOf(files::read(path(MAIN))); }
 
+namespace {
+const QRegularExpression &inputRe()
+{
+    static const QRegularExpression re(R"(\\input\{\s*(src/[^}\s]+)\s*\})");
+    return re;
+}
+QString withTex(const QString &name) { return name.endsWith(".tex") ? name : name + ".tex"; }
+}
+
+QString Project::inputIn(QStringView line)
+{
+    const auto m = inputRe().matchView(uncommented(line));
+    return m.hasMatch() ? withTex(m.captured(1)) : QString();
+}
+
+qsizetype Project::inputAt(const QStringList &main, const QString &lesson)
+{
+    bool body = false;
+    for (qsizetype i = 0; i < main.size(); ++i) {
+        body = body || uncommented(main[i]).contains(QLatin1String("\\begin{document}"));
+        if (body && inputIn(main[i]) == withTex(lesson))
+            return i;
+    }
+    return -1;
+}
+
+void Project::dropInput(QStringList &main, qsizetype at)
+{
+    if (at < 0 || at >= main.size())
+        return;
+    main.removeAt(at);
+    if (at < main.size() && main[at].trimmed() == "\\clearpage")
+        main.removeAt(at);
+}
+
 QStringList Project::inputsOf(const QString &mainText)
 {
-    static const QRegularExpression input(R"(\\input\{\s*(src/[^}\s]+)\s*\})");
     QStringList names;
     bool body = false;
     for (QStringView raw : QStringView(mainText).split('\n')) {
@@ -282,10 +316,8 @@ QStringList Project::inputsOf(const QString &mainText)
             body = true;
             line = line.mid(at);
         }
-        for (auto it = input.globalMatchView(line); it.hasNext();) {
-            const QString name = it.next().captured(1);
-            names << (name.endsWith(".tex") ? name : name + ".tex");
-        }
+        for (auto it = inputRe().globalMatchView(line); it.hasNext();)
+            names << withTex(it.next().captured(1));
     }
     return names;
 }
@@ -337,20 +369,14 @@ namespace {
 void updateMain(const Project &project, const QString &lesson, const QString &replacement)
 {
     QStringList lines = files::read(project.path(Project::MAIN)).split('\n');
-    const QString stem = lesson.chopped(4);
-    static const QRegularExpression input(R"(\\input\{\s*(src/[^}\s]+)\s*\})");
-    for (int i = 0; i < lines.size(); ++i) {
-        const auto m = input.match(uncommented(lines[i]).toString());
-        if (!m.hasMatch() || (m.captured(1) != lesson && m.captured(1) != stem))
-            continue;
-        if (!replacement.isEmpty()) {
-            lines[i].replace(m.captured(0), QStringLiteral("\\input{%1}").arg(replacement));
+    for (qsizetype at = Project::inputAt(lines, lesson); at >= 0; at = Project::inputAt(lines, lesson)) {
+        if (replacement.isEmpty()) {
+            Project::dropInput(lines, at);
             continue;
         }
-        lines.removeAt(i);
-        if (i < lines.size() && lines[i].trimmed() == "\\clearpage")
-            lines.removeAt(i);
-        --i;
+        lines[at].replace(inputRe().match(lines[at]).captured(0), QStringLiteral("\\input{%1}").arg(replacement));
+        if (withTex(replacement) == withTex(lesson))
+            break;
     }
     files::write(project.path(Project::MAIN), lines.join('\n'));
 }

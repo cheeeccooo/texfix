@@ -6,6 +6,12 @@
 
 namespace tx::snippets {
 
+const QStringList &displayEnvironments()
+{
+    static const QStringList names{"equation", "align", "gather", "multline", "eqnarray", "displaymath", "flalign", "alignat"};
+    return names;
+}
+
 namespace {
 using RE = QRegularExpression;
 
@@ -116,10 +122,14 @@ QString plain(const QString &text)
     return merged;
 }
 
-const QSet<QString> &mathEnvironments()
+const QSet<QString> &mathEnvironments()            // in display, con e senza asterisco, e `math`
 {
-    static const QSet<QString> names{"equation", "equation*", "align", "align*", "gather", "gather*", "multline", "multline*",
-                                     "eqnarray", "eqnarray*", "displaymath", "flalign", "flalign*", "alignat", "alignat*", "math"};
+    static const QSet<QString> names = [] {
+        QSet<QString> out{"math"};
+        for (const QString &name : displayEnvironments())
+            out << name << name + '*';
+        return out;
+    }();
     return names;
 }
 

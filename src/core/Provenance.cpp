@@ -22,7 +22,6 @@ QString markOf(int index)
 {
     return index < 26 ? QString(QChar('A' + index)) : QStringLiteral("%1%2").arg(QChar('A' + index / 26 - 1)).arg(QChar('A' + index % 26));
 }
-blocks::Units unitsOf(const Style &style) { return {style.boxes(), {style.figureWrapper(), "figure"}}; }
 }
 
 QList<Source> sources(const Project &project, const Style &style)
@@ -30,7 +29,7 @@ QList<Source> sources(const Project &project, const Style &style)
     QList<Source> out;
     QStringList seen;
     for (const QString &lesson : project.inputs()) {
-        for (const blocks::Block &block : blocks::parse(files::read(project.path(lesson)), unitsOf(style))) {
+        for (const blocks::Block &block : blocks::parse(files::read(project.path(lesson)), style.units())) {
             const QString name = sourceName(block.source);
             if (name.isEmpty() || seen.contains(name))
                 continue;
@@ -53,7 +52,7 @@ QList<Tag> tags(const Project &project, const Style &style, const QString &pdf, 
         if (pdf == Compiler::pdfOf(project, lesson))
             lessons = {lesson};
     for (const QString &lesson : std::as_const(lessons)) {
-        for (const blocks::Block &block : blocks::parse(files::read(project.path(lesson)), unitsOf(style))) {
+        for (const blocks::Block &block : blocks::parse(files::read(project.path(lesson)), style.units())) {
             const QString name = sourceName(block.source);
             if (name.isEmpty())
                 continue;

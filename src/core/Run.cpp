@@ -346,7 +346,7 @@ Result execute(const Project &project, const Settings &settings, const Style &st
             && std::any_of(sources.begin(), sources.end(), [&](const QString &s) { return QFileInfo::exists(project.path(s)); }))
         {
             Step closing(control, QStringLiteral("Chiudo %1: marcatori dei blocchi, fonti fra le usate").arg(lesson));
-            newlesson::settle(project, style.boxes(), style.figureWrapper(), lesson, sources);
+            newlesson::settle(project, style, lesson, sources);
             closing.done();
         }
         change([&](QJsonObject &s) {

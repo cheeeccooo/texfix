@@ -18,6 +18,8 @@ QString prose(const QString &text);
 // Le unità di siunitx come formula: «\kilo\hertz» → «\mathrm{kHz}». La usano la prosa e le formule disegnate
 // (app/Formulas: \SI, \qty, \si, \unit dentro una formula).
 QString unitLatex(const QString &unit);
+// Gli ambienti delle formule in display (senza l'asterisco): l'unica lista, per i pezzi disegnati e per core/Fix.
+const QStringList &displayEnvironments();
 
 // Un pezzo di testo: una parola (con grassetto e corsivo), uno spazio, una formula in linea o a sé, un a capo, un
 // capoverso, uno stacco, una voce d'elenco con la sua etichetta, l'inizio e la fine di un elenco.

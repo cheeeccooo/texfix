@@ -28,11 +28,6 @@ const RE &deepeningLine()
     static const RE re(R"(^\s*\\approfondimento\s*\{(.*)\}\s*$)");
     return re;
 }
-const RE &inputLine()
-{
-    static const RE re(R"(\\input\{\s*(src/[^}\s]+)\s*\})");
-    return re;
-}
 bool isSection(const QString &line) { return line.trimmed().startsWith("\\section"); }
 bool isSubsection(const QString &line) { return line.trimmed().startsWith("\\subsection"); }
 
@@ -92,16 +87,6 @@ QList<Section> sectionsOf(const QString &file, const QStringList &lines)
     return out;
 }
 
-// La riga \input di un file in main.tex, o -1.
-qsizetype inputAt(const QStringList &main, const QString &file)
-{
-    for (qsizetype i = 0; i < main.size(); ++i) {
-        const auto m = inputLine().match(uncommented(main[i]).toString());
-        if (m.hasMatch() && (m.captured(1) == file || m.captured(1) + ".tex" == file))
-            return i;
-    }
-    return -1;
-}
 
 void rememberTopic(const Project &project, const QString &title, const QString &file)
 {
@@ -199,7 +184,7 @@ QString place(const Project &project, const QString &lesson, const Where &where,
         if (!files::write(project.path(target), QStringLiteral("\\section{%1}\n\n%2\n").arg(title, written.join('\n'))))
             return QStringLiteral("Non riesco a scrivere %1.").arg(target);
         const QStringList inputs = project.inputs();
-        qsizetype at = where.after.isEmpty() ? -1 : where.after == "^" ? (inputs.isEmpty() ? -1 : inputAt(main, inputs.first())) : inputAt(main, where.after);
+        qsizetype at = where.after.isEmpty() ? -1 : where.after == "^" ? (inputs.isEmpty() ? -1 : Project::inputAt(main, inputs.first())) : Project::inputAt(main, where.after);
         if (where.after == "^" && at >= 0) {
             // in testa: prima del primo argomento
         } else if (at >= 0) {
@@ -271,11 +256,7 @@ QString place(const Project &project, const QString &lesson, const Where &where,
             return QStringLiteral("Non riesco a scrivere %1.").arg(target);
     }
     // via la lezione dal documento
-    if (const qsizetype at = inputAt(main, lesson); at >= 0) {
-        main.removeAt(at);
-        if (at < main.size() && main[at].trimmed() == "\\clearpage")
-            main.removeAt(at);
-    }
+    Project::dropInput(main, Project::inputAt(main, lesson));
     files::write(project.path(Project::MAIN), main.join('\n'));
     if (target != lesson)
         QFile::remove(project.path(lesson));
@@ -298,14 +279,10 @@ bool reorder(const Project &project, const QStringList &files)
     QHash<QString, QString> lineOf;                    // file → la sua riga \input
     bool body = false;
     for (qsizetype i = 0; i < main.size(); ++i) {
-        const QStringView code = uncommented(main[i]);
-        body = body || code.contains(QLatin1String("\\begin{document}"));
-        const auto m = body ? inputLine().matchView(code) : QRegularExpressionMatch();
-        if (!m.hasMatch())
+        body = body || uncommented(main[i]).contains(QLatin1String("\\begin{document}"));
+        const QString file = body ? Project::inputIn(main[i]) : QString();
+        if (file.isEmpty())
             continue;
-        QString file = m.captured(1);
-        if (!file.endsWith(".tex"))
-            file += ".tex";
         if (files.contains(file) && !lineOf.contains(file)) {
             places << i;
             lineOf.insert(file, main[i]);

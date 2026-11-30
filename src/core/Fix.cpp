@@ -4,6 +4,7 @@
 #include "core/Files.h"
 #include "core/Job.h"
 #include "core/Rules.h"
+#include "core/Snippets.h"
 
 #include <QFileInfo>
 #include <QJsonArray>
@@ -68,7 +69,8 @@ bool titled(const QString &line)
 // La formula in display che contiene le righe first..last (da 1), dall'apertura alla chiusura; {0, 0} se non c'è.
 std::pair<int, int> display(const QStringList &lines, int first, int last)
 {
-    static const RE open(R"(\\\[|\\begin\{(equation|align|gather|multline|eqnarray)\*?\})"), close(R"(\\\]|\\end\{(equation|align|gather|multline|eqnarray)\*?\})");
+    static const QString names = snippets::displayEnvironments().join('|');
+    static const RE open(QStringLiteral(R"(\\\[|\\begin\{(%1)\*?\})").arg(names)), close(QStringLiteral(R"(\\\]|\\end\{(%1)\*?\})").arg(names));
     first = qBound(1, first, int(lines.size()));
     last = qBound(first, last, int(lines.size()));
     int o = 0;
@@ -162,7 +164,8 @@ QString applyReplacements(QString text, const QJsonArray &list)
 std::pair<int, int> paragraph(const QStringList &allLines, int first, int last)
 {
     // ciò che sta dentro una formula in display non è testo: per questa ricerca vale come una riga vuota
-    static const RE open(R"(\\\[|\\begin\{(equation|align|gather|multline|eqnarray|cases|tikzpicture)\*?\})"), close(R"(\\\]|\\end\{(equation|align|gather|multline|eqnarray|cases|tikzpicture)\*?\})");
+    static const QString names = (snippets::displayEnvironments() + QStringList{"cases", "tikzpicture"}).join('|');
+    static const RE open(QStringLiteral(R"(\\\[|\\begin\{(%1)\*?\})").arg(names)), close(QStringLiteral(R"(\\\]|\\end\{(%1)\*?\})").arg(names));
     QStringList lines = allLines;
     bool inside = false;
     for (QString &line : lines) {

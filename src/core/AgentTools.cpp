@@ -217,7 +217,7 @@ QString call(const Project &project, const Style &style, const QString &name, co
         QStringList sources;
         for (const QJsonValue &v : arguments.value("fonti").toArray())
             sources << v.toString();
-        return newlesson::settle(project, style.boxes(), style.figureWrapper(), arguments.value("lezione").toString(), sources).join("; ") + '.';
+        return newlesson::settle(project, style, arguments.value("lezione").toString(), sources).join("; ") + '.';
     }
     if (name == "avvisi") {
         // l'ultima compilazione: della lezione da sola se c'è, se no del documento

@@ -75,7 +75,6 @@ QString textHash(const QString &text)
     return QString::fromLatin1(files::sha1(text.toUtf8()).left(16));
 }
 
-blocks::Units unitsOf(const Style &style) { return {style.boxes(), {style.figureWrapper(), "figure"}}; }
 
 // La riga in cui mettere l'a capo pagina per portare il blocco in cima: prima del suo marcatore e dei titoli che lo aprono.
 int groupStart(const QStringList &lines, const blocks::Block &block)
@@ -241,7 +240,7 @@ QList<Placed> measure(const Project &project, const Style &style, const QString 
     };
     QList<Raw> raw;
     double textTop = pageHeight, textBottom = 0;
-    for (const blocks::Block &block : blocks::parse(lines.join('\n'), unitsOf(style))) {
+    for (const blocks::Block &block : blocks::parse(lines.join('\n'), style.units())) {
         const bool unit = block.kind != "testo";
         const synctex::Spot first = spot(block.line, +1, block.endLine);
         const synctex::Spot last = spot(unit && block.endLine > block.line ? block.endLine - 1 : block.endLine, -1, block.line);
@@ -316,7 +315,7 @@ bool breakInside(const Project &project, const Style &style, const QString &file
     const QString path = project.path(file), before = files::read(path);
     QStringList lines = before.split('\n');
     blocks::Block block;
-    for (const blocks::Block &b : blocks::parse(before, unitsOf(style)))
+    for (const blocks::Block &b : blocks::parse(before, style.units()))
         if (b.id == blockId)
             block = b;
     const Style::Environment *env = style.environment(block.kind);
@@ -430,7 +429,7 @@ void snap(const Project &project, const Style &style, const QString &file, const
     struct Piece { int page, column; double x, top, bottom; };
     QList<Piece> pieces;
     double margin = g.pageWidth;
-    for (const blocks::Block &b : blocks::parse(files::read(project.path(file)), unitsOf(style))) {
+    for (const blocks::Block &b : blocks::parse(files::read(project.path(file)), style.units())) {
         if (b.id != blockId)
             continue;
         const int step = qMax(1, (b.endLine - b.line + 1) / 150);
@@ -720,7 +719,7 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
     dropChanged(project, file);                        // cambiata dall'ultima volta: ciò che sta dal punto cambiato in giù si rifà
     {   // i blocchi senza marcatore (lezioni scritte a mano, o portate da fuori) lo prendono ora: senza, non si misurano
         const QString text = files::read(path);
-        const QString marked = blocks::mark(text, Project::lessonOf(file, text).number, unitsOf(style));
+        const QString marked = blocks::mark(text, Project::lessonOf(file, text).number, style.units());
         if (marked != text)
             files::write(path, marked);
     }
@@ -783,7 +782,7 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
         auto freshColumn = [&] {
             const QString start = files::read(path);
             QStringList lines = start.split('\n');
-            for (const blocks::Block &block : blocks::parse(start, unitsOf(style)))
+            for (const blocks::Block &block : blocks::parse(start, style.units()))
                 if (block.id == problem->block) {
                     lines.insert(groupStart(lines, block), QString::fromUtf8(SIGN));
                     break;
@@ -810,7 +809,7 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
             const QString start = files::read(path);
             QStringList lines = start.split('\n');
             const blocks::Block *block = nullptr;
-            const QList<blocks::Block> parsed = blocks::parse(start, unitsOf(style));
+            const QList<blocks::Block> parsed = blocks::parse(start, style.units());
             for (const blocks::Block &b : parsed)
                 if (b.id == problem->block)
                     block = &b;
@@ -847,7 +846,7 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
         // la mossa: a capo pagina prima del blocco; resta se, ricompilata, il blocco è intero
         const QString before = files::read(path);
         QStringList lines = before.split('\n');
-        for (const blocks::Block &block : blocks::parse(before, unitsOf(style))) {
+        for (const blocks::Block &block : blocks::parse(before, style.units())) {
             if (block.id != problem->block)
                 continue;
             lines.insert(groupStart(lines, block), QString::fromUtf8(SIGN));
@@ -895,7 +894,7 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
             control->check();
         const QString before = files::read(path);
         QStringList lines = before.split('\n');
-        const QList<blocks::Block> parsed = blocks::parse(before, unitsOf(style));
+        const QList<blocks::Block> parsed = blocks::parse(before, style.units());
         Compiler::compileSync(project, file, control);  // una prova tolta lascia il PDF com'era con la prova
         const Geometry g = geometryOf(project, style, file);
         bool near = false;                             // non è rimasto solo, ma comincia troppo vicino alla fine
@@ -977,7 +976,7 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
         // resto non c'è una mossa sicura: si segnala.
         Compiler::compileSync(project, file, control);
         const QString text = files::read(path);
-        const QList<blocks::Block> parsed = blocks::parse(text, unitsOf(style));
+        const QList<blocks::Block> parsed = blocks::parse(text, style.units());
         const Geometry g = geometryOf(project, style, file);
         // una formula in fondo, separata dalla frase che la commenta; un elenco che lascia una voce sola dall'altra parte
         {
@@ -1206,7 +1205,7 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
     bool dropped = false;
     if (sweep + 1 < SWEEPS) {
         QHash<QString, int> lineOf;
-        for (const blocks::Block &b : blocks::parse(files::read(path), unitsOf(style)))
+        for (const blocks::Block &b : blocks::parse(files::read(path), style.units()))
             lineOf.insert(b.id, b.line);
         QList<qsizetype> stale;
         for (qsizetype i = 0; i < fresh.size(); ++i)

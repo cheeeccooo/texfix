@@ -140,14 +140,14 @@ bool addToMain(const Project &project, const QString &lesson)
     return files::write(project.path(Project::MAIN), at < 0 ? main + '\n' + input : main.left(at) + input + main.mid(at));
 }
 
-QStringList settle(const Project &project, const QStringList &boxes, const QString &figureEnv, const QString &lesson, const QStringList &sources)
+QStringList settle(const Project &project, const Style &style, const QString &lesson, const QStringList &sources)
 {
     QStringList did;
     const QString text = files::read(project.path(lesson));
     if (text.isEmpty())
         return {QStringLiteral("«%1» non esiste ancora: scrivila prima.").arg(lesson)};
     const Lesson info = Project::lessonOf(lesson, text);
-    const QString marked = blocks::mark(text, info.number, blocks::Units{boxes, {figureEnv, "figure"}});
+    const QString marked = blocks::mark(text, info.number, style.units());
     if (marked != text && files::write(project.path(lesson), marked))
         did << QStringLiteral("aggiunti i marcatori dei blocchi che mancavano");
     QJsonObject saved = QJsonDocument::fromJson(files::read(project.path(PROCEDURES)).toUtf8()).object();
