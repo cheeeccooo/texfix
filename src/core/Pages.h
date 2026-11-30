@@ -15,6 +15,9 @@ struct Pages {
     int count() const { return isText ? 1 : int(full.size()); }
     // Che cos'è una fonte dal suo nome: pagine | testo | tex | altro (non si converte).
     static QString kindOf(const QString &file);
+    // le estensioni (in minuscolo) delle immagini e dei documenti che Texfix legge: l'unica lista
+    static const QStringList &images();
+    static const QStringList &documents();
     // Rende la fonte nella cartella `dir` (ciò che c'è già e non è più vecchio della fonte si riusa). Lancia
     // std::runtime_error se non riesce. Con `root` (la cartella del progetto) un documento si legge con pandoc, con
     // tabelle, formule e figure (in build/lavori/documenti/<impronta>/, i riferimenti relativi al progetto); senza, o

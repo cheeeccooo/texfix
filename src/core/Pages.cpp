@@ -20,9 +20,15 @@
 namespace tx {
 
 namespace {
-const QStringList IMAGES{"png", "jpg", "jpeg", "heic", "tif", "tiff"};
+const QStringList IMAGES{"png", "jpg", "jpeg", "heic", "heif", "tif", "tiff"};
 const QStringList DOCUMENTS{"docx", "doc", "rtf", "odt"};
 const QStringList TEXTS{"md", "txt", "markdown"};
+}
+
+const QStringList &Pages::images() { return IMAGES; }
+const QStringList &Pages::documents() { return DOCUMENTS; }
+
+namespace {
 
 QStringList rendered(const QString &dir, const QString &prefix)
 {
@@ -130,7 +136,7 @@ Pages Pages::read(const QString &source, const QString &dir, const QString &root
         pages.text = media.isEmpty() ? QString() : tools::documentMarkdown(source, root, media);
         if (!pages.text.trimmed().isEmpty()) {
             // le immagini: quelle che LaTeX e il modello leggono restano; le altre diventano PNG; emf e wmf no
-            static const QStringList kept{"png", "jpg", "jpeg", "pdf"}, convertible{"gif", "bmp", "tif", "tiff", "webp", "heic"};
+            static const QStringList kept{"png", "jpg", "jpeg", "pdf"}, convertible{"gif", "bmp", "tif", "tiff", "webp", "heic", "heif"};
             static const QRegularExpression image(R"(!\[[^\]]*\]\(([^)\s]+)[^)]*\))");
             QStringList unread;
             for (auto it = image.globalMatch(pages.text); it.hasNext();) {

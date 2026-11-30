@@ -154,13 +154,12 @@ void record(const QJsonObject &line)
         callback();
 }
 
-namespace {
-// «resets Nov 25 at 4:20am (Europe/Rome)», «resets 4:20am (Europe/Rome)», «resets Nov 30 at 12pm»
-QDateTime resetOf(const QString &rest, const QDateTime &now)
+// «resets Nov 25 at 4:20am (Europe/Rome)», «resets 4:20am (Europe/Rome)», «resets Nov 30 at 12pm», «resets Nov 20, 7:30pm»
+QDateTime resetIn(const QString &text, const QDateTime &now)
 {
-    static const QRegularExpression at(R"(resets\s+(?:([A-Z][a-z]{2})\w*\s+(\d{1,2})(?:,\s*\d{4})?\s+at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)(?:\s*\(([^)]+)\))?)",
+    static const QRegularExpression at(R"(resets?\s+(?:(?:on\s+)?([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})(?:,\s*\d{4})?,?\s+(?:at\s+)?)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)(?:\s*\(([^)]+)\))?)",
                                        QRegularExpression::CaseInsensitiveOption);
-    const auto m = at.match(rest);
+    const auto m = at.match(text);
     if (!m.hasMatch())
         return {};
     static const QStringList months{"jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"};
@@ -179,10 +178,9 @@ QDateTime resetOf(const QString &rest, const QDateTime &now)
             day = day.addYears(1);
     }
     QDateTime when(day, QTime(hour, m.captured(4).toInt()), here.timeZone());
-    if (m.captured(1).isEmpty() && when < here)                // solo l'ora: oggi, o domani se è già passata
+    if (m.captured(1).isEmpty() && when <= here)               // solo l'ora: oggi, o domani se è già passata
         when = when.addDays(1);
     return when.isValid() ? when.toLocalTime() : QDateTime();
-}
 }
 
 QJsonObject fromReport(const QString &text, const QDateTime &now)
@@ -200,7 +198,7 @@ QJsonObject fromReport(const QString &text, const QDateTime &now)
             continue;
         const double fraction = qBound(0, m.captured(1).toInt(), 100) / 100.0;
         QJsonObject w{{"utilization", fraction}, {"status", fraction >= 1 ? "rejected" : "allowed"}};
-        if (const QDateTime reset = resetOf(line.mid(m.capturedEnd()), now); reset.isValid())
+        if (const QDateTime reset = resetIn(line.mid(m.capturedEnd()), now); reset.isValid())
             w["resetsAt"] = double(reset.toSecsSinceEpoch());
         windows[QLatin1String(key)] = w;
     }

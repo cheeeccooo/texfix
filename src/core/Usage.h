@@ -30,6 +30,10 @@ struct State {
 
 // Una riga dell'uscita del CLI: se è un rate_limit_event, aggiorna lo stato. Sicura fra i thread.
 void record(const QJsonObject &line);
+// L'ora di azzeramento detta in un testo del CLI («resets Nov 25 at 4:20am (Europe/Rome)», «resets 8:50pm», «resets
+// Nov 20, 7:30pm»), nel fuso detto fra parentesi o in quello del computer; non valida se non c'è. L'unica lettura: la usano
+// fromReport e Model::limit.
+QDateTime resetIn(const QString &text, const QDateTime &now = QDateTime::currentDateTime());
 // Il testo di `/usage` del CLI (che risponde senza modello: «Current session: 17% used · resets Nov 25 at 4:20am
 // (Europe/Rome)», «Current week (all models): 29% used · resets Nov 30 at 12pm (Europe/Rome)») come una riga
 // rate_limit_event da dare a record; vuota se non vi si legge niente. `now` per l'anno e per un'ora senza giorno.

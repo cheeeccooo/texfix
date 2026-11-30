@@ -252,30 +252,8 @@ bool Model::limit(const QString &text, QDateTime *until)
         return false;
     if (!until)
         return true;
-    static const QRegularExpression when(R"(resets?\s+(?:(?:on\s+)?([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(?:at\s+)?)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)(?:\s*\(([A-Za-z_]+(?:/[A-Za-z_+-]+)+)\))?)",
-                                         QRegularExpression::CaseInsensitiveOption);
-    const QRegularExpressionMatch m = when.match(text);
-    const QDateTime now = QDateTime::currentDateTime();
-    if (!m.hasMatch()) {
-        *until = now.addSecs(30 * 60);
-        return true;
-    }
-    const QTimeZone zone = m.captured(6).isEmpty() ? QTimeZone::systemTimeZone() : QTimeZone(m.captured(6).toUtf8());
-    const QDateTime here = now.toTimeZone(zone.isValid() ? zone : QTimeZone::systemTimeZone());
-    int hour = m.captured(3).toInt() % 12;
-    if (m.captured(5).toLower() == "pm")
-        hour += 12;
-    QDate day = here.date();
-    if (!m.captured(1).isEmpty()) {
-        static const QStringList months{"jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"};
-        const int month = int(months.indexOf(m.captured(1).toLower())) + 1;
-        if (month > 0)
-            day = QDate(day.year(), month, m.captured(2).toInt());
-    }
-    QDateTime at(day, QTime(hour, m.captured(4).toInt()), here.timeZone());
-    if (at <= here)
-        at = m.captured(1).isEmpty() ? at.addDays(1) : at.addYears(1);
-    *until = at.addSecs(60).toLocalTime();
+    const QDateTime now = QDateTime::currentDateTime(), reset = usage::resetIn(text, now);
+    *until = reset.isValid() ? reset.addSecs(60) : now.addSecs(30 * 60);     // un minuto di margine; senza l'ora, mezz'ora
     return true;
 }
 

@@ -260,7 +260,13 @@ QList<TexLecture> texLectures(const Project &project, const QString &file)
 
 QString readable(const Project &project, const QString &file)
 {
-    static const QStringList documents{"docx", "doc", "odt", "rtf"}, images{"heic", "heif", "tif", "tiff"};
+    // ciò che l'agente non apre da sé: i documenti (una copia in markdown) e le immagini che non sono png o jpeg
+    const QStringList &documents = Pages::documents();
+    static const QStringList images = [] {
+        QStringList out = Pages::images();
+        out.removeIf([](const QString &e) { return e == "png" || e == "jpg" || e == "jpeg"; });
+        return out;
+    }();
     const QFileInfo source(project.path(file));
     const QString ext = source.suffix().toLower();
     if (!documents.contains(ext) && !images.contains(ext))

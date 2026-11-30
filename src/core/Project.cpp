@@ -1,4 +1,5 @@
 #include "core/Project.h"
+#include "core/Git.h"
 
 #include "core/Files.h"
 #include "core/Pages.h"
@@ -238,13 +239,11 @@ QStringList Project::complete() const
     if (files::read(path(PACKAGE)) != package && files::write(path(PACKAGE), package))
         added << QString::fromUtf8(PACKAGE);
 
+    // un repository suo solo se non è già dentro uno (allora il version control di Texfix non c'è: git::hasRepository
+    // guarda la cartella del progetto, perché i comandi non tocchino il repository di sopra)
     if (!hasRepository()) {
         ensure(".gitignore", QString::fromUtf8(GITIGNORE));
-        QProcess git;
-        git.setProcessEnvironment(tools::environment());
-        git.setWorkingDirectory(m_root);
-        tools::start(git, "git", {"init", "--quiet"});
-        if (git.waitForFinished(10000) && git.exitStatus() == QProcess::NormalExit && git.exitCode() == 0)
+        if (git::init(*this))
             added << QStringLiteral("il repository");
     }
     return added;
