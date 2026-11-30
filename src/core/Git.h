@@ -12,6 +12,9 @@ struct Change {
 struct Entry {
     QString hash, when, subject;
 };
+// La cartella del repository che contiene `dir` (lei o una sopra); vuota se nessuno. L'unica regola: Texfix fa un
+// repository suo solo dove non c'è (Project::complete), e il version control lavora solo con quello del progetto.
+QString repositoryOf(const QString &dir);
 bool hasRepository(const Project &project);
 bool init(const Project &project);
 QList<Change> changes(const Project &project);

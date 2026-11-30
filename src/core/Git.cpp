@@ -2,6 +2,7 @@
 
 #include "core/Tools.h"
 
+#include <QDir>
 #include <QFileInfo>
 
 namespace tx::git {
@@ -10,7 +11,17 @@ namespace {
 tools::Output run(const Project &project, const QStringList &arguments) { return tools::run("git", arguments, project.root(), 30000); }
 }
 
-bool hasRepository(const Project &project) { return QFileInfo::exists(project.path(".git")); }
+QString repositoryOf(const QString &dir)
+{
+    QDir d(dir);
+    do {
+        if (QFileInfo::exists(d.filePath(".git")))
+            return d.absolutePath();
+    } while (d.cdUp());
+    return {};
+}
+
+bool hasRepository(const Project &project) { return repositoryOf(project.root()) == QDir(project.root()).absolutePath(); }
 
 bool init(const Project &project) { return run(project, {"init", "--quiet"}).ok; }
 

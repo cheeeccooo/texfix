@@ -440,15 +440,7 @@ Lesson Project::lessonOf(const QString &file, const QString &text)
     return lesson;
 }
 
-bool Project::hasRepository() const
-{
-    QDir d(m_root);
-    do {
-        if (QFileInfo::exists(d.filePath(".git")))
-            return true;
-    } while (d.cdUp());
-    return false;
-}
+bool Project::hasRepository() const { return !git::repositoryOf(m_root).isEmpty(); }
 
 }
 
