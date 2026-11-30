@@ -245,7 +245,7 @@ struct SignAt {
     int at = -1, end = 0, sign = -1;
     bool above = false, wraps = false;
 };
-SignAt findSign(const QStringList &lines, const QString &block, const QString &written)
+SignAt findSign(const QStringList &lines, const QString &block, const QString &written, bool inside = false)
 {
     SignAt out;
     for (int k = 0; k < lines.size() && out.at < 0; ++k)
@@ -253,7 +253,7 @@ SignAt findSign(const QStringList &lines, const QString &block, const QString &w
             out.at = k;
     if (out.at < 0)
         return out;
-    out.above = written.trimmed().startsWith("\\newpage") || written.trimmed().startsWith("\\enlargethispage");
+    out.above = !inside && (written.trimmed().startsWith("\\newpage") || written.trimmed().startsWith("\\enlargethispage"));
     out.wraps = written.contains("\\scalebox");
     out.end = out.at + 1;
     while (out.end < lines.size() && !blocks::markerOf(lines[out.end]))
@@ -276,6 +276,91 @@ void removeSign(QStringList &lines, const SignAt &at)
         }
     if (!at.above && at.sign < lines.size() && at.sign > 0 && lines[at.sign].trimmed().isEmpty() && lines[at.sign - 1].trimmed().isEmpty())
         lines.removeAt(at.sign);
+}
+
+// Le mosse di più righe o che spostano un blocco:
+// - lo spazio verticale, `\vspace{-1mm} % impaginazione` prima di alcune formule di un riquadro: la stessa riga più volte;
+// - lo spostamento di una figura vicino a dove se ne parla: al suo posto resta una riga per rimetterla (placeholder).
+// Dove vanno le righe di una mossa dentro il blocco lo dice `after`: il testo della riga dopo cui va (uno spezzamento),
+// o «+N» per riga, la riga (contata dal marcatore, nel testo senza la mossa) prima della quale va.
+QString placeholder(const QString &block) { return QStringLiteral("% qui stava %1, spostato vicino a dove se ne parla % impaginazione").arg(block); }
+bool relocation(const QString &written) { return written.startsWith(QLatin1String("% qui stava ")); }
+
+// Il blocco dal suo marcatore all'ultima riga sua, [first, end) da 0: senza le righe vuote, i titoli e le mosse che
+// aprono il blocco dopo.
+std::pair<int, int> spanOf(const QStringList &lines, const QString &block)
+{
+    int at = -1;
+    for (int k = 0; k < lines.size() && at < 0; ++k)
+        if (const auto m = blocks::markerOf(lines[k]); m && m->id == block)
+            at = k;
+    if (at < 0)
+        return {-1, -1};
+    int end = at + 1;
+    while (end < lines.size() && !blocks::markerOf(lines[end]))
+        ++end;
+    auto opensNext = [](const QString &line) { return blocks::opens(line) && !line.trimmed().startsWith(QLatin1String("\\label")); };
+    while (end - 1 > at && (lines[end - 1].trimmed().isEmpty() || opensNext(lines[end - 1])
+                            || lines[end - 1].trimmed().endsWith(QLatin1String("% impaginazione"))))
+        --end;
+    return {at, end};
+}
+
+// Toglie un blocco dalle righe (e una delle due righe vuote che restano attorno); restituisce le sue righe.
+QStringList cut(QStringList &lines, int at, int end, const QString &leave = {})
+{
+    const QStringList body = lines.mid(at, end - at);
+    lines.remove(at, end - at);
+    if (!leave.isEmpty())
+        lines.insert(at, leave);
+    else if (at > 0 && at < lines.size() && lines[at].trimmed().isEmpty() && lines[at - 1].trimmed().isEmpty())
+        lines.removeAt(at);
+    return body;
+}
+
+// Mette le righe dopo la riga `after` (da 0), fra righe vuote.
+void paste(QStringList &lines, int after, const QStringList &body)
+{
+    QStringList put = body;
+    if (after + 1 >= lines.size() || !lines[after + 1].trimmed().isEmpty())
+        put << QString();
+    if (!lines[after].trimmed().isEmpty())
+        put.prepend(QString());
+    for (qsizetype i = put.size() - 1; i >= 0; --i)
+        lines.insert(after + 1, put[i]);
+}
+
+// Toglie la mossa dalle righe: la riga (o le righe) che ha scritto, o rimette il blocco spostato. Falso se non c'era.
+bool unapply(QStringList &lines, const QString &block, const QString &written, const QString &after)
+{
+    if (relocation(written)) {
+        if (lines.indexOf(written) < 0)
+            return false;
+        const auto [at, end] = spanOf(lines, block);
+        if (at < 0)
+            return false;
+        const QStringList body = cut(lines, at, end);
+        const int p = int(lines.indexOf(written));
+        lines.removeAt(p);
+        for (qsizetype i = body.size() - 1; i >= 0; --i)   // dov'era, con le righe vuote che aveva attorno
+            lines.insert(p, body[i]);
+        return true;
+    }
+    if (after.startsWith('+')) {                           // le righe dentro il blocco, anche più di una
+        const auto [at, end] = spanOf(lines, block);
+        bool any = false;
+        for (int k = end - 1; at >= 0 && k > at; --k)
+            if (lines[k].trimmed() == written.trimmed()) {
+                lines.removeAt(k);
+                any = true;
+            }
+        return any;
+    }
+    const SignAt found = findSign(lines, block, written, !after.isEmpty());
+    if (found.sign < 0)
+        return false;
+    removeSign(lines, found);
+    return true;
 }
 }
 
@@ -1237,10 +1322,8 @@ bool Pass::dropStale(bool last)
             if (m.state != "fatta" || m.sign.isEmpty())
                 continue;
             QStringList lines = files::read(path).split('\n');
-            const SignAt found = findSign(lines, m.block, m.sign);
-            if (found.sign < 0)
+            if (!unapply(lines, m.block, m.sign, m.after))
                 continue;
-            removeSign(lines, found);
             files::write(path, lines.join('\n'));
             dropped = true;
         }
@@ -1336,6 +1419,75 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
     return result;
 }
 
+// Rimette la mossa nelle righe (accettata dopo «lascia com'era», o rifatta da «annulla la scelta»). Vuoto se è andata.
+QString apply(QStringList &lines, const QString &block, const QString &written, const QString &after, const QString &until)
+{
+    if (relocation(written)) {
+        if (lines.contains(written))
+            return {};
+        const auto [at, end] = spanOf(lines, block);
+        if (at < 0 || lines.indexOf(after) < 0 || (lines.indexOf(after) >= at && lines.indexOf(after) < end))
+            return QStringLiteral("Non trovo più il punto in cui se ne parla: la lezione è cambiata.");
+        const QStringList moved = cut(lines, at, end, written);
+        paste(lines, int(lines.indexOf(after)), moved);
+        return {};
+    }
+    if (after.startsWith('+')) {                           // le righe dentro il blocco, dal basso: gli indici restano giusti
+        const int at = spanOf(lines, block).first;
+        if (at < 0)
+            return QStringLiteral("Il blocco non è più nella lezione.");
+        if (lines.mid(at).contains(written))
+            return {};
+        QList<int> offsets;
+        for (const QString &o : after.split('\n', Qt::SkipEmptyParts))
+            offsets << o.mid(1).toInt();
+        std::sort(offsets.begin(), offsets.end(), std::greater<int>());
+        for (int o : offsets)
+            if (at + o <= lines.size())
+                lines.insert(at + o, written);
+        return {};
+    }
+    const SignAt found = findSign(lines, block, written, !after.isEmpty());
+    if (found.at < 0)
+        return QStringLiteral("Il blocco non è più nella lezione.");
+    if (found.sign >= 0)
+        return {};
+    const int at = found.at, end = found.end;
+    const bool above = found.above, wraps = found.wraps;
+    if (above) {
+        blocks::Block b;
+        b.marker = at + 1;
+        b.line = at + 2;
+        lines.insert(groupStart(lines, b), written);
+    } else if (wraps) {
+        int from = -1, to = -1;                // dalla riga dopo cui apriva a quella dopo cui chiudeva
+        for (int k = at; k < end && from < 0; ++k)
+            if (lines[k] == after)
+                from = k;
+        for (int k = from + 1; from >= 0 && k < end && to < 0; ++k)
+            if (lines[k] == until)
+                to = k;
+        if (to < 0)
+            return QStringLiteral("Non trovo più il disegno da rimpicciolire: la figura è cambiata.");
+        lines.insert(to + 1, QString(CLOSE_SIGN));
+        lines.insert(from + 1, written);
+    } else {
+        int from = -1;                         // la riga dopo cui stava
+        for (int k = at; k < end && from < 0; ++k)
+            if (lines[k] == after)
+                from = k;
+        if (from < 0)
+            return QStringLiteral("Non trovo più il punto in cui spezzare: il riquadro è cambiato.");
+        if (from + 1 < lines.size() && !lines[from + 1].trimmed().isEmpty()) {
+            lines.insert(from + 1, written);   // in mezzo a righe piene (fra due voci di un elenco): la riga sola
+        } else {
+            lines.insert(from + 1, QString());
+            lines.insert(from + 2, written);
+        }
+    }
+    return {};
+}
+
 QString decide(const Project &project, const QString &file, const QString &block, const QString &state)
 {
     QJsonObject all = registry(project);
@@ -1362,45 +1514,14 @@ QString decide(const Project &project, const QString &file, const QString &block
         const bool measured = entry.value("impronta").toString() == contentHash(lines.join('\n'));
         // la riga di questa mossa, se c'è: un a capo sopra il blocco (prima dei titoli che lo aprono), o uno spezzamento dentro
         const QString written = move.value("segno").toString(QString::fromUtf8(SIGN));
-        const SignAt found = findSign(lines, block, written);
-        if (found.at < 0)
+        if (spanOf(lines, block).first < 0)
             return QStringLiteral("Il blocco non è più nella lezione.");
-        const int at = found.at, end = found.end, sign = found.sign;
-        const bool above = found.above, wraps = found.wraps;
-        if (state == "accettata" && sign < 0) {
-            if (above) {
-                blocks::Block b;
-                b.marker = at + 1;
-                b.line = at + 2;
-                lines.insert(groupStart(lines, b), written);
-            } else if (wraps) {
-                int after = -1, until = -1;            // dalla riga dopo cui apriva a quella dopo cui chiudeva
-                for (int k = at; k < end && after < 0; ++k)
-                    if (lines[k] == move.value("dopo").toString())
-                        after = k;
-                for (int k = after + 1; after >= 0 && k < end && until < 0; ++k)
-                    if (lines[k] == move.value("fino").toString())
-                        until = k;
-                if (until < 0)
-                    return QStringLiteral("Non trovo più il disegno da rimpicciolire: la figura è cambiata.");
-                lines.insert(until + 1, QString(CLOSE_SIGN));
-                lines.insert(after + 1, written);
-            } else {
-                int after = -1;                        // la riga dopo cui stava
-                for (int k = at; k < end && after < 0; ++k)
-                    if (lines[k] == move.value("dopo").toString())
-                        after = k;
-                if (after < 0)
-                    return QStringLiteral("Non trovo più il punto in cui spezzare: il riquadro è cambiato.");
-                if (after + 1 < lines.size() && !lines[after + 1].trimmed().isEmpty()) {
-                    lines.insert(after + 1, written);  // in mezzo a righe piene (fra due voci di un elenco): la riga sola
-                } else {
-                    lines.insert(after + 1, QString());
-                    lines.insert(after + 2, written);
-                }
-            }
-        } else if (state == "lasciata" && sign >= 0) {
-            removeSign(lines, found);
+        const QString after = move.value("dopo").toString();
+        if (state == "accettata") {
+            if (const QString error = apply(lines, block, written, after, move.value("fino").toString()); !error.isEmpty())
+                return error;
+        } else if (state == "lasciata") {
+            unapply(lines, block, written, after);
         }
         if (!files::write(path, lines.join('\n')))
             return QStringLiteral("Non riesco a scrivere la lezione.");
@@ -1568,6 +1689,9 @@ int reset(const Project &project, const QString &file)
     const QString path = project.path(file);
     QStringList lines = files::read(path).split('\n');
     int removed = 0;
+    for (const Move &m : moves(project, file))         // i blocchi spostati tornano dov'erano
+        if (relocation(m.sign) && unapply(lines, m.block, m.sign, m.after))
+            ++removed;
     for (int i = int(lines.size()) - 1; i >= 0; --i) {
         if (!lines[i].trimmed().endsWith(QLatin1String("% impaginazione")))
             continue;
