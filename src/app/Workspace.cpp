@@ -363,15 +363,7 @@ void Workspace::closeProject()
         m_watcher.removePaths(m_watcher.directories());
     m_runId.clear();                                   // il lavoro di «Avvia» resta nei file del progetto
     m_runState.clear();
-    m_runSites.clear();
-    m_runCalls.clear();
-    m_runSiteAt.clear();
-    m_runCallAt.clear();
-    m_runLessonSite.clear();
-    m_runStreams.clear();
-    m_runSteps.clear();
-    m_runStepAt.clear();
-    m_runOutcome.clear();
+    clearRunView();
     emit runChanged();
     m_unrecognized.clear();
     m_sortWaiting.clear();
@@ -745,7 +737,7 @@ void Workspace::compileDocument()
 void Workspace::stop()
 {
     if (m_jobControl)
-        m_jobControl->stop();                          // il lavoro si chiude da sé, subito: convertFinished
+        m_jobControl->stop();                          // il lavoro si chiude da sé, subito
     m_compiler.stop();
 }
 

@@ -54,7 +54,23 @@ QString plural(int n, const char *one, const char *many)
 {
     return QStringLiteral("%1 %2").arg(n).arg(QString::fromUtf8(n == 1 ? one : many));
 }
+// una chiamata ancora in corso: lavora, si rifà, o aspetta che torni la connessione
+bool live(const QVariant &state) { return state == "in_corso" || state == "riprova" || state == "connessione"; }
 }
+// la finestra del lavoro vuota: cantieri, chiamate, passi, flussi, esito
+void Workspace::clearRunView()
+{
+    m_runSites.clear();
+    m_runCalls.clear();
+    m_runSiteAt.clear();
+    m_runCallAt.clear();
+    m_runLessonSite.clear();
+    m_runStreams.clear();
+    m_runSteps.clear();
+    m_runStepAt.clear();
+    m_runOutcome.clear();
+}
+
 void Workspace::startSortPlan(const QString &id)
 {
     if (busy())
@@ -66,15 +82,7 @@ void Workspace::startSortPlan(const QString &id)
     if (!m_runId.isEmpty() && m_runId != id && m_runState == "finito")
         archivePlan(m_runId);
     m_runId = id;
-    m_runSites.clear();
-    m_runCalls.clear();
-    m_runSiteAt.clear();
-    m_runCallAt.clear();
-    m_runLessonSite.clear();
-    m_runStreams.clear();
-    m_runSteps.clear();
-    m_runStepAt.clear();
-    m_runOutcome.clear();
+    clearRunView();
     m_runWorked = 0;
     QJsonObject plan = plans::load(m_project, id);
     if (plan.value("formato").toString() != "concetti") {     // un piano dell'agente: la stima dei suoi compiti
@@ -270,7 +278,7 @@ void Workspace::loadRun()
     }
     for (const QJsonValue &v : view.value("chiamate").toArray()) {
         QVariantMap call = v.toObject().toVariantMap();
-        if (call.value("state") == "in_corso" || call.value("state") == "riprova")
+        if (live(call.value("state")))
             call["state"] = "interrotta";
         m_runCallAt.insert(call.value("id").toInt(), int(m_runCalls.size()));
         m_runCalls << call;
@@ -304,7 +312,7 @@ void Workspace::stillRun()
         site["phases"] = phases;
     }
     for (QVariantMap &call : m_runCalls)
-        if (call.value("state") == "in_corso" || call.value("state") == "riprova")
+        if (live(call.value("state")))
             call["state"] = "interrotta";
     for (QVariantMap &step : m_runSteps)
         if (step.value("state") == "in_corso")
@@ -437,7 +445,7 @@ void Workspace::runEvent(const QJsonObject &e)
             call["cost"] = e.value("costo").toDouble();
         call["error"] = e.value("motivo").toString();
         call["connection"] = e.value("connessione").toBool();
-        if (e.value("stato").toString() != "in_corso" && e.value("stato").toString() != "riprova" && e.value("stato").toString() != "connessione")
+        if (!live(e.value("stato").toString()))
             m_runStreams.remove(id);                   // finita: il flusso intero sta nel suo registro
     } else if (type == "passo") {
         const int id = e.value("id").toInt();
@@ -494,7 +502,7 @@ QVariantMap Workspace::run() const
         if (step.value("state") == "in_corso")
             running << QVariantMap{{"site", step.value("site")}, {"started", step.value("started")}, {"text", step.value("text")}};
     for (const QVariantMap &call : m_runCalls) {
-        if (call.value("state") != "in_corso" && call.value("state") != "riprova" && call.value("state") != "connessione")
+        if (!live(call.value("state")))
             continue;
         const QString what = call.value("role").toString() + (call.value("what").toString().isEmpty() ? QString() : " · " + call.value("what").toString());
         const QString text = call.value("state") == "connessione" ? what + QStringLiteral(": aspetta che torni la connessione")
@@ -536,15 +544,15 @@ QVariantMap Workspace::run() const
     // le chiamate: quelle in corso in cima, poi le altre dalla più recente
     QList<QVariantMap> ordered = m_runCalls;
     std::stable_sort(ordered.begin(), ordered.end(), [](const QVariantMap &a, const QVariantMap &b) {
-        const bool ra = a.value("state") == "in_corso" || a.value("state") == "riprova" || a.value("state") == "connessione",
-                   rb = b.value("state") == "in_corso" || b.value("state") == "riprova" || b.value("state") == "connessione";
+        const bool ra = live(a.value("state")),
+                   rb = live(b.value("state"));
         if (ra != rb)
             return ra;
         return a.value("id").toInt() > b.value("id").toInt();
     });
     for (QVariantMap call : std::as_const(ordered)) {
         cost += call.value("cost").toDouble();
-        active += call.value("state") == "in_corso" || call.value("state") == "riprova" || call.value("state") == "connessione";
+        active += live(call.value("state"));
         call["siteTitle"] = titles.value(call.value("site").toString());
         calls << call;
     }
@@ -561,8 +569,8 @@ QVariantMap Workspace::run() const
         together << step;
     }
     std::stable_sort(together.begin(), together.end(), [](const QVariantMap &a, const QVariantMap &b) {
-        const bool ra = a.value("state") == "in_corso" || a.value("state") == "riprova" || a.value("state") == "connessione",
-                   rb = b.value("state") == "in_corso" || b.value("state") == "riprova" || b.value("state") == "connessione";
+        const bool ra = live(a.value("state")),
+                   rb = live(b.value("state"));
         if (ra != rb)
             return ra;
         return a.value("started").toDouble() > b.value("started").toDouble();

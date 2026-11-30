@@ -597,6 +597,7 @@ private:
     };
     QHash<QString, LessonCounts> m_lessonCounts;
     QVariantMap lessonRow(const tx::Lesson &lesson, const QString &text, const QVariantList &sources, LessonCounts &counts) const;
+    void clearRunView();
     bool m_usageAsking = false;                        // la chiamata che legge l'utilizzo è in corso
     QTimer m_usageTick;                                // la barra dell'utilizzo: «di N minuti fa», il ritmo
     QDateTime m_workStarted;                           // da quando si lavora (un lavoro, l'agente): il ritmo dell'utilizzo
