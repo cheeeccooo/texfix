@@ -1034,6 +1034,132 @@ private slots:
         QCOMPARE(files::read(p.path("src/src1.tex")), after);
     }
 
+    // Lo spazio verticale, su due colonne (dove la pagina non si allunga): un riquadro che sfora di una o due righe prende
+    // uno o due millimetri prima di alcune sue formule, il meno che basta; «lascia com'era» e «accetta» li tolgono e rimettono.
+    void layoutSpacing()
+    {
+        if (!hasLatexmk())
+            QSKIP("latexmk non c'è");
+        QTemporaryDir dir;
+        const QString root = dir.filePath("prova");
+        QCOMPARE(Project::create(root), QString());
+        const Project p(root);
+        QString main = files::read(p.path("main.tex"));
+        main.replace("\\end{document}", "\\input{src/src1.tex}\n\\end{document}");
+        main.replace(QRegularExpression(R"(\\documentclass(\[[^\]]*\])?\{)"), "\\documentclass[twocolumn]{");
+        files::write(p.path("main.tex"), main);
+        Style style = Style::classic();
+        style.classOptions = "twocolumn";
+        bool seen = false;
+        for (int pad = 0; pad <= 300 && !seen; pad += 3) {
+            QString tex = QStringLiteral("\\section{S}\n\\vspace*{%1pt}\n\n").arg(pad);
+            for (int i = 0; i < 30; ++i)
+                tex += QStringLiteral("Riga %1 di testo.\n\n").arg(i + 1);
+            tex += "\\begin{theorem}[Con formule]\nVale\n\\[ a = b \\]\ne poi\n\\[ c = d \\]\ne infine\n\\[ e = f \\]\nche chiude.\n\\end{theorem}\nFine.\n";
+            files::write(p.path("src/src1.tex"), blocks::mark(tex, 1, {style.boxes(), {"center", "figure"}}));
+            const QString before = files::read(p.path("src/src1.tex"));
+            QFile::remove(p.path("salvataggi/impaginazione.json"));
+            layout::lesson(p, style, "src/src1.tex");
+            const QList<layout::Move> moves = layout::moves(p, "src/src1.tex");
+            if (moves.size() != 1 || !moves[0].sign.contains("vspace"))
+                continue;
+            seen = true;
+            QCOMPARE(moves[0].state, "fatta");
+            QVERIFY(moves[0].after.startsWith('+'));
+            const QString after = files::read(p.path("src/src1.tex"));
+            QVERIFY(after.contains(moves[0].sign + "\n\\[ a = b \\]"));                // prima della formula, la prima
+            for (const layout::Placed &placed : layout::measure(p, style, "src/src1.tex"))
+                QVERIFY(placed.kind != "theorem" || !placed.split());
+            QCOMPARE(layout::decide(p, "src/src1.tex", moves[0].block, "lasciata"), QString());
+            QCOMPARE(files::read(p.path("src/src1.tex")), before);
+            QCOMPARE(layout::decide(p, "src/src1.tex", moves[0].block, "accettata"), QString());
+            QCOMPARE(files::read(p.path("src/src1.tex")), after);
+            layout::reset(p, "src/src1.tex");
+            QCOMPARE(files::read(p.path("src/src1.tex")), before);
+        }
+        QVERIFY2(seen, "nessun caso che sfora di una o due righe con le formule");
+    }
+
+    // Una figura citata tre pagine dopo va subito dopo il capoverso che la cita; «lascia com'era» la rimette dov'era, ed
+    // «Elimina le impaginazioni» anche.
+    void layoutFarFigure()
+    {
+        if (!hasLatexmk())
+            QSKIP("latexmk non c'è");
+        QTemporaryDir dir;
+        const QString root = dir.filePath("prova");
+        QCOMPARE(Project::create(root), QString());
+        const Project p(root);
+        QString main = files::read(p.path("main.tex"));
+        files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/src1.tex}\n\\end{document}"));
+        const Style style = Style::classic();
+        QString tex = "\\section{S}\nUn'introduzione.\n\n\\begin{center}\n\\begin{tikzpicture}\\draw (0,0) rectangle (3,2);\\end{tikzpicture}\n\\label{fig:quadro}\n\\end{center}\n\n";
+        for (int i = 0; i < 140; ++i)
+            tex += QStringLiteral("Riga %1 di testo.\n\n").arg(i + 1);
+        tex += "Come si vede nel disegno \\ref{fig:quadro}, il rettangolo\nè più largo che alto.\n\nAltro testo.\n";
+        files::write(p.path("src/src1.tex"), blocks::mark(tex, 1, {style.boxes(), {"center", "figure"}}));
+        const QString before = files::read(p.path("src/src1.tex"));
+        const layout::Result r = layout::lesson(p, style, "src/src1.tex");
+        QCOMPARE(r.failure, QString());
+        const QList<layout::Move> moves = layout::moves(p, "src/src1.tex");
+        const auto it = std::find_if(moves.cbegin(), moves.cend(), [](const layout::Move &m) { return m.sign.startsWith("% qui stava"); });
+        QVERIFY(it != moves.cend());
+        QCOMPARE(it->state, "fatta");
+        QVERIFY2(it->what.contains("da dove se ne parla"), qPrintable(it->what));
+        const QString after = files::read(p.path("src/src1.tex"));
+        QVERIFY(after.indexOf("\\label{fig:quadro}") > after.indexOf("è più largo che alto."));   // dopo il capoverso che la cita
+        QVERIFY(after.indexOf(it->sign) < after.indexOf("Riga 1 di testo."));                     // al suo posto, la riga per rimetterla
+        QVERIFY(!Compiler::compileSync(p, "src/src1.tex").hasErrors());
+        QCOMPARE(layout::decide(p, "src/src1.tex", it->block, "lasciata"), QString());
+        QCOMPARE(files::read(p.path("src/src1.tex")), before);
+        QCOMPARE(layout::decide(p, "src/src1.tex", it->block, "accettata"), QString());
+        QCOMPARE(files::read(p.path("src/src1.tex")), after);
+        layout::reset(p, "src/src1.tex");
+        QCOMPARE(files::read(p.path("src/src1.tex")), before);
+    }
+
+    // Su una colonna sola, un capoverso che finisce con una riga o due sulla pagina dopo resta intero allungando la pagina:
+    // la riga va subito prima del capoverso, dentro il blocco di testo.
+    void layoutParagraph()
+    {
+        if (!hasLatexmk())
+            QSKIP("latexmk non c'è");
+        QTemporaryDir dir;
+        const QString root = dir.filePath("prova");
+        QCOMPARE(Project::create(root), QString());
+        const Project p(root);
+        QString main = files::read(p.path("main.tex"));
+        files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/src1.tex}\n\\end{document}"));
+        const Style style = Style::classic();
+        bool seen = false;
+        for (int pad = 0; pad <= 240 && !seen; pad += 4) {
+            QString tex = QStringLiteral("\\section{S}\n\\vspace*{%1pt}\n\n").arg(pad);
+            for (int i = 0; i < 30; ++i)
+                tex += QStringLiteral("Riga %1 di testo.\n\n").arg(i + 1);
+            tex += "Un capoverso lungo";
+            for (int i = 0; i < 40; ++i)
+                tex += " che continua";
+            tex += " e finisce qui.\n\nFine.\n";
+            files::write(p.path("src/src1.tex"), blocks::mark(tex, 1, {style.boxes(), {"center", "figure"}}));
+            const QString before = files::read(p.path("src/src1.tex"));
+            QFile::remove(p.path("salvataggi/impaginazione.json"));
+            layout::lesson(p, style, "src/src1.tex");
+            const QList<layout::Move> moves = layout::moves(p, "src/src1.tex");
+            if (moves.size() != 1 || !moves[0].sign.contains("enlargethispage{2"))
+                continue;
+            seen = true;
+            QCOMPARE(moves[0].state, "fatta");
+            QVERIFY(moves[0].after.startsWith('+'));
+            const QString after = files::read(p.path("src/src1.tex"));
+            QVERIFY(after.contains(moves[0].sign + "\nUn capoverso lungo"));
+            QCOMPARE(layout::decide(p, "src/src1.tex", moves[0].block, "lasciata"), QString());
+            QCOMPARE(files::read(p.path("src/src1.tex")), before);
+            QCOMPARE(layout::decide(p, "src/src1.tex", moves[0].block, "accettata"), QString());
+            QCOMPARE(files::read(p.path("src/src1.tex")), after);
+        }
+        QVERIFY2(seen, "nessun capoverso con una riga o due sulla pagina dopo");
+    }
+
     // Lo spazio: un teorema che finisce con una riga sola sulla pagina dopo resta intero allungando la pagina di poco.
     void layoutEnlarge()
     {

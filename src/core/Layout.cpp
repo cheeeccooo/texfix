@@ -306,6 +306,32 @@ std::pair<int, int> spanOf(const QStringList &lines, const QString &block)
     return {at, end};
 }
 
+// Un blocco che si sposta (una figura): dal marcatore a dove si chiude il suo ambiente, con la didascalia e l'etichetta
+// che lo seguono. Il testo dopo, anche senza un marcatore suo, resta dov'è.
+std::pair<int, int> unitSpan(const QStringList &lines, const QString &block)
+{
+    const auto [at, end] = spanOf(lines, block);
+    int k = at + 1;
+    while (at >= 0 && k < end && lines[k].trimmed().isEmpty())
+        ++k;
+    if (at < 0 || k >= end || !lines[k].trimmed().startsWith(QLatin1String("\\begin")))
+        return {at, end};
+    int depth = 0, j = k;
+    for (; j < lines.size(); ++j) {
+        depth += environmentBalance(lines[j]);
+        if (depth <= 0)
+            break;
+    }
+    int last = qMin(j + 1, int(lines.size()));
+    while (last < lines.size() && (lines[last].trimmed().startsWith(QLatin1String("\\caption")) || lines[last].trimmed().startsWith(QLatin1String("\\label")))) {
+        int open = braceBalance(lines[last]);
+        ++last;
+        while (open > 0 && last < lines.size())
+            open += braceBalance(lines[last++]);
+    }
+    return {at, last};
+}
+
 // Toglie un blocco dalle righe (e una delle due righe vuote che restano attorno); restituisce le sue righe.
 QStringList cut(QStringList &lines, int at, int end, const QString &leave = {})
 {
@@ -336,7 +362,7 @@ bool unapply(QStringList &lines, const QString &block, const QString &written, c
     if (relocation(written)) {
         if (lines.indexOf(written) < 0)
             return false;
-        const auto [at, end] = spanOf(lines, block);
+        const auto [at, end] = unitSpan(lines, block);
         if (at < 0)
             return false;
         const QStringList body = cut(lines, at, end);
@@ -838,6 +864,8 @@ struct Trying {
 // Un giro dell'impaginazione di una lezione, con ciò che i giri hanno in comune: le mosse fatte in questo giro (fresh),
 // quelle di prima che restano (kept), i blocchi già provati (tried) e quelli che i titoli e i vuoti non riguardano più
 // (settled). Ogni mossa sposta ciò che segue: si va dall'alto in basso, una alla volta.
+QString apply(QStringList &lines, const QString &block, const QString &written, const QString &after, const QString &until);
+
 struct Pass {
     const Project &project;
     const Style &style;
@@ -850,6 +878,8 @@ struct Pass {
     QStringList &tried, &settled;
 
     bool units();                                      // le unità a cavallo di due pagine o colonne; falso se non si misura
+    void farFigures();                                 // le figure lontane da dove se ne parla
+    void paragraphs();                                 // i capoversi che finiscono con una riga o due sulla pagina dopo
     void headings();                                   // i titoli, le formule e gli elenchi rimasti in fondo
     void holes();                                      // i grandi vuoti prima di ciò che non ci stava
     bool dropStale(bool last);                         // le mosse superate da una fatta più in alto; vero se ha tolto
@@ -920,40 +950,72 @@ bool Pass::units()
                 fresh << Move{file, problem->block, QStringLiteral("%1 è più lungo di %2: resta spezzato.").arg(name, style.twoColumns() ? QStringLiteral("una colonna") : QStringLiteral("una pagina")), hole, "segnalata", 0};
             continue;
         }
-        // prima lo spazio: se dall'altra parte finiscono solo poche righe, la pagina si allunga di quel poco e l'unità resta
-        // intera senza lasciare vuoti (su una colonna sola: su due l'altra colonna si allungherebbe con lei)
-        if (!style.twoColumns()) {
-            const QString start = files::read(path);
+        // dall'altra parte finiscono solo poche righe (al più due): si prova a farle stare senza lasciare vuoti
+        const QString start = files::read(path);
+        const QList<blocks::Block> parsed = blocks::parse(start, style.units());
+        const blocks::Block *block = nullptr;
+        for (const blocks::Block &b : parsed)
+            if (b.id == problem->block)
+                block = &b;
+        Where tail;                                    // dove finisce l'unità, nella colonna dopo
+        if (block) {
+            const Geometry g = geometryOf(project, style, file);
+            for (int line = block->endLine - 1; line >= block->line && !tail.ok; --line)
+                tail = whereIs(project, g, file, line);
+        }
+        const bool little = block && tail.ok && tail.bottom <= 0.07 && problem->lastPage == problem->firstPage + 1;
+        auto intact = [&] {
+            QString failure;
+            for (const Placed &p : measure(project, style, file, control, &failure))
+                if (p.block == problem->block)
+                    return !p.split();
+            return false;
+        };
+        // prima la pagina, che si allunga di quel poco (su una colonna sola: su due l'altra colonna si allungherebbe con lei)
+        if (little && !style.twoColumns()) {
             QStringList lines = start.split('\n');
-            const blocks::Block *block = nullptr;
-            const QList<blocks::Block> parsed = blocks::parse(start, style.units());
-            for (const blocks::Block &b : parsed)
-                if (b.id == problem->block)
-                    block = &b;
-            Where tail;
-            if (block) {
-                const Geometry g = geometryOf(project, style, file);
-                for (int line = block->endLine - 1; line >= block->line && !tail.ok; --line)
-                    tail = whereIs(project, g, file, line);
+            const QString sign = QStringLiteral("\\enlargethispage{3\\baselineskip} % impaginazione");
+            lines.insert(groupStart(lines, *block), sign);
+            if (attempt(path, start, lines.join('\n'), intact)) {
+                Move move{file, problem->block, QStringLiteral("%1 finiva con poche righe sulla pagina dopo: la pagina è stata allungata di quel poco, e ora sta intero.").arg(name), 0, "fatta", 0};
+                move.sign = sign;
+                fresh << move;
+                ++result.done;
+                continue;
             }
-            if (block && tail.ok && tail.bottom <= 0.07) {
-                const QString sign = QStringLiteral("\\enlargethispage{3\\baselineskip} % impaginazione");
-                lines.insert(groupStart(lines, *block), sign);
-                if (attempt(path, start, lines.join('\n'), [&] {
-                        bool whole = false;
-                        QString failure;
-                        for (const Placed &p : measure(project, style, file, control, &failure))
-                            if (p.block == problem->block)
-                                whole = !p.split();
-                        return whole;
-                    })) {
-                    Move move{file, problem->block, QStringLiteral("%1 finiva con poche righe sulla pagina dopo: la pagina è stata allungata di quel poco, e ora sta intero.").arg(name), 0, "fatta", 0};
-                    move.sign = sign;
-                    fresh << move;
-                    ++result.done;
+        }
+        // poi lo spazio verticale: un riquadro con delle formule in display prende da ognuna (al più tre) uno o due
+        // millimetri dello spazio che la precede, il meno che basta (come nella vecchia Texfix: mai più di 2 mm per formula)
+        if (little && problem->kind != "figura" && block->marker > 0) {
+            const QStringList lines = start.split('\n');
+            static const QRegularExpression display = snippets::displayEdge(true);
+            QList<int> displays;                       // le righe (da 0) che aprono una formula, dentro l'unità
+            for (int k = block->line; k < block->endLine - 1; ++k)
+                if (display.match(lines[k].trimmed()).capturedStart() == 0)
+                    displays << k;
+            bool done = false;
+            for (const auto &[n, mm] : QList<std::pair<int, int>>{{1, 1}, {1, 2}, {2, 1}, {3, 1}, {2, 2}, {3, 2}}) {
+                if (n > displays.size() || done)
                     continue;
+                const QString sign = QStringLiteral("\\vspace{-%1mm} % impaginazione").arg(mm);
+                QStringList next = lines;
+                QStringList offsets;
+                for (int i = n - 1; i >= 0; --i) {     // le prime formule: è sopra il punto in cui sfora che lo spazio serve
+                    next.insert(displays[i], sign);
+                    offsets.prepend(QStringLiteral("+%1").arg(displays[i] - (block->marker - 1)));
                 }
+                if (!attempt(path, start, next.join('\n'), intact))
+                    continue;
+                Move move{file, problem->block, QStringLiteral("%1 sforava di una o due righe: %2 un po' meno spazio sopra (%3 mm), e ora sta intero.")
+                              .arg(name, n == 1 ? QStringLiteral("una sua formula ha") : QStringLiteral("%1 sue formule hanno").arg(n)).arg(mm), 0, "fatta", 0};
+                move.sign = sign;
+                move.after = offsets.join('\n');
+                fresh << move;
+                ++result.done;
+                done = true;
             }
+            if (done)
+                continue;
         }
         // la mossa: a capo pagina prima del blocco; resta se, ricompilata, il blocco è intero
         const QString before = files::read(path);
@@ -989,6 +1051,198 @@ bool Pass::units()
         }
     }
     return true;
+}
+
+// Una figura citata (\cref, \ref… alla sua etichetta) da un capoverso lontano almeno due colonne o pagine va subito dopo il
+// capoverso (o il riquadro) della prima citazione: al suo posto resta una riga per rimetterla. Resta se, compilata, la
+// figura sta al più a una colonna o pagina da dove la si cita; se no si segnala.
+void Pass::farFigures()
+{
+    const Trying looking(control, QStringLiteral("Impagino: figure lontane da dove se ne parla"), fresh);
+    static const QRegularExpression label(R"(\\label\{([^}]+)\})"), cited(R"(\\(?:[cC]ref|ref|autoref|vref|pageref)\*?\{([^}]*)\})");
+    // la distanza, in colonne o pagine, fra la figura e la citazione più vicina; le righe (da 0) delle citazioni in `refs`
+    auto distance = [&](const QStringList &lines, const QList<blocks::Block> &parsed, const QString &id, const Geometry &g, QList<int> *refs) {
+        const blocks::Block *figure = nullptr;
+        for (const blocks::Block &b : parsed)
+            if (b.id == id)
+                figure = &b;
+        if (!figure)
+            return -1;
+        QStringList labels;
+        for (int k = figure->line - 1; k < figure->endLine && k < lines.size(); ++k)
+            for (auto it = label.globalMatch(lines[k]); it.hasNext();)
+                labels << it.next().captured(1).trimmed();
+        QList<int> found;
+        for (int k = 0; k < lines.size() && !labels.isEmpty(); ++k) {
+            if (k >= figure->line - 1 && k < figure->endLine)
+                continue;
+            for (auto it = cited.globalMatch(uncommented(lines[k]).toString()); it.hasNext();) {
+                const QStringList named = it.next().captured(1).split(',');
+                if (std::any_of(named.cbegin(), named.cend(), [&](const QString &n) { return labels.contains(n.trimmed()); })) {
+                    found << k;
+                    break;
+                }
+            }
+        }
+        if (refs)
+            *refs = found;
+        const synctex::Spot spot = tallest(project, g, file, figure->line, figure->endLine);
+        int nearest = -1;
+        for (int k : std::as_const(found))
+            if (const Where w = whereStarts(project, g, file, k + 1); w.ok && spot.ok)
+                nearest = nearest < 0 ? qAbs(w.slot - whereOf(g, spot).slot) : qMin(nearest, qAbs(w.slot - whereOf(g, spot).slot));
+        return nearest;
+    };
+    const QString unit = style.twoColumns() ? QStringLiteral("colonne") : QStringLiteral("pagine");
+    {   // senza un'etichetta citata non c'è niente da misurare: niente compilazione
+        const QString text = files::read(path);
+        bool any = false;
+        for (auto it = label.globalMatch(text); it.hasNext() && !any;) {
+            const QString name = QRegularExpression::escape(it.next().captured(1).trimmed());
+            any = QRegularExpression(R"(\\(?:[cC]ref|ref|autoref|vref|pageref)\*?\{[^}]*)" + name).match(text).hasMatch();
+        }
+        if (!any)
+            return;
+    }
+    for (int round = 0; round < 20; ++round) {
+        if (control)
+            control->check();
+        const QString before = files::read(path);
+        const QStringList lines = before.split('\n');
+        const QList<blocks::Block> parsed = blocks::parse(before, style.units());
+        if (Compiler::compileSync(project, file, control).hasErrors())
+            return;
+        const Geometry g = geometryOf(project, style, file);
+        bool moved = false;
+        for (const blocks::Block &b : parsed) {
+            if (moved || b.kind != "figura" || b.id.isEmpty() || settled.contains(b.id) || tried.contains(b.id))
+                continue;
+            QList<int> refs;
+            const int far = distance(lines, parsed, b.id, g, &refs);
+            if (far < 2)
+                continue;
+            settled << b.id;
+            // dove va: dopo il capoverso della prima citazione, o dopo il riquadro che la contiene
+            const int first = refs.first();
+            const blocks::Block *holder = nullptr;
+            for (const blocks::Block &p : parsed)
+                if (first + 1 >= p.line && first + 1 <= p.endLine)
+                    holder = &p;
+            QString after;
+            if (holder && holder->kind != "testo" && !holder->id.isEmpty()) {
+                after = '@' + holder->id;
+            } else {
+                int end = first;
+                while (end + 1 < lines.size() && (!holder || end + 1 < holder->endLine) && !blocks::endsParagraph(lines[end + 1]))
+                    ++end;
+                if (lines.count(lines[end]) == 1)
+                    after = lines[end];
+                else if (holder && !holder->id.isEmpty())
+                    after = '@' + holder->id;
+            }
+            if (after.isEmpty())
+                continue;
+            ++result.found;
+            snap(project, style, file, b.id, "prima");
+            const QString name = blockName(style, b.kind, b.title);
+            const QString sign = placeholder(b.id);
+            QStringList next = lines;
+            int now = -1;
+            if (apply(next, b.id, sign, after, {}).isEmpty() && attempt(path, before, next.join('\n'), [&] {
+                    if (Compiler::compileSync(project, file, control).hasErrors())
+                        return false;
+                    const QString text = files::read(path);
+                    now = distance(text.split('\n'), blocks::parse(text, style.units()), b.id, geometryOf(project, style, file), nullptr);
+                    return now >= 0 && now <= 1;
+                })) {
+                Move move{file, b.id, QStringLiteral("%1 stava a %2 %3 da dove se ne parla: ora è subito dopo %4 che la cita.")
+                              .arg(name).arg(far).arg(unit, after.startsWith('@') ? QStringLiteral("il riquadro") : QStringLiteral("il capoverso")), 0, "fatta", 0};
+                move.sign = sign;
+                move.after = after;
+                fresh << move;
+                ++result.done;
+                moved = true;
+            } else {
+                fresh << Move{file, b.id, QStringLiteral("%1 sta a %2 %3 da dove se ne parla, e spostarla dopo il capoverso che la cita non basta: va sistemata a mano.")
+                                  .arg(name).arg(far).arg(unit), 0, "segnalata", 0};
+                ++result.proposed;
+            }
+        }
+        if (!moved)
+            return;
+    }
+}
+
+// Su una colonna sola: un capoverso che finisce con una riga o due sulla pagina dopo (una frase spezzata al cambio di
+// pagina) resta intero allungando la pagina di quel poco. Una mossa per blocco, come le altre.
+void Pass::paragraphs()
+{
+    if (style.twoColumns())
+        return;
+    const Trying looking(control, QStringLiteral("Impagino: capoversi che finiscono con una riga o due sulla pagina dopo"), fresh);
+    const QString sign = QStringLiteral("\\enlargethispage{2\\baselineskip} % impaginazione");
+    for (int round = 0; round < 20; ++round) {
+        if (control)
+            control->check();
+        const QString before = files::read(path);
+        const QStringList lines = before.split('\n');
+        const QList<blocks::Block> parsed = blocks::parse(before, style.units());
+        QSet<QString> across;                          // i blocchi di testo a cavallo: solo lì un capoverso può esserlo
+        QString failure;
+        for (const Placed &p : measure(project, style, file, control, &failure))
+            if (p.kind == "testo" && p.split() && !settled.contains(p.block) && !tried.contains(p.block))
+                across.insert(p.block);
+        if (!failure.isEmpty() || across.isEmpty())
+            return;
+        const Geometry g = geometryOf(project, style, file);
+        bool changed = false;
+        for (const blocks::Block &b : parsed) {
+            if (changed || !across.contains(b.id) || b.marker <= 0)
+                continue;
+            for (int a = b.line - 1; a < b.endLine && a < lines.size() && !changed;) {
+                if (blocks::endsParagraph(lines[a])) {
+                    ++a;
+                    continue;
+                }
+                int z = a;                             // il capoverso: le righe [a, z], da 0
+                while (z + 1 < b.endLine && z + 1 < lines.size() && !blocks::endsParagraph(lines[z + 1]))
+                    ++z;
+                // prima la fine (una domanda a SyncTeX): solo un capoverso che finisce in cima a una colonna può essere a cavallo
+                const Where e = whereEnds(project, g, file, z + 1);
+                const Where s = e.ok && e.bottom <= 0.07 ? whereStarts(project, g, file, a + 1) : Where();
+                if (s.ok && e.slot == s.slot + 1) {
+                    settled << b.id;
+                    snap(project, style, file, b.id, "prima");
+                    QStringList next = lines;
+                    QString after;
+                    if (a == b.line - 1) {             // il primo capoverso del blocco: sopra il blocco, con i suoi titoli
+                        next.insert(groupStart(next, b), sign);
+                    } else {                           // dentro: subito prima del capoverso
+                        next.insert(a, sign);
+                        after = QStringLiteral("+%1").arg(a - (b.marker - 1));
+                    }
+                    if (attempt(path, before, next.join('\n'), [&] {
+                            if (Compiler::compileSync(project, file, control).hasErrors())
+                                return false;
+                            const Geometry now = geometryOf(project, style, file);
+                            const Where s2 = whereStarts(project, now, file, a + 2), e2 = whereEnds(project, now, file, z + 2);
+                            return s2.ok && e2.ok && s2.slot == e2.slot;
+                        })) {
+                        Move move{file, b.id, QStringLiteral("Un capoverso finiva con una riga o due sulla pagina dopo: la pagina si allunga di quel poco e la frase resta intera."), 0, "fatta", 0};
+                        move.sign = sign;
+                        move.after = after;
+                        fresh << move;
+                        ++result.found;
+                        ++result.done;
+                    }
+                    changed = true;                    // riuscita o no, il blocco ha avuto la sua prova
+                }
+                a = z + 1;
+            }
+        }
+        if (!changed)
+            return;
+    }
 }
 
 void Pass::headings()
@@ -1384,7 +1638,9 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
         settled += tried;
         for (const Move &m : kept + fresh)
             settled << m.block;
+        pass.farFigures();
         pass.headings();
+        pass.paragraphs();
         pass.holes();
         const bool dropped = pass.dropStale(sweep + 1 == SWEEPS);
         if (!dropped && files::read(path) == afterUnits)
@@ -1422,14 +1678,15 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
 // Rimette la mossa nelle righe (accettata dopo «lascia com'era», o rifatta da «annulla la scelta»). Vuoto se è andata.
 QString apply(QStringList &lines, const QString &block, const QString &written, const QString &after, const QString &until)
 {
-    if (relocation(written)) {
+    if (relocation(written)) {                             // `after`: la riga dopo cui va, o «@L3.4»: dopo quel blocco
         if (lines.contains(written))
             return {};
-        const auto [at, end] = spanOf(lines, block);
-        if (at < 0 || lines.indexOf(after) < 0 || (lines.indexOf(after) >= at && lines.indexOf(after) < end))
+        auto anchor = [&] { return after.startsWith('@') ? spanOf(lines, after.mid(1)).second - 1 : int(lines.indexOf(after)); };
+        const auto [at, end] = unitSpan(lines, block);
+        if (at < 0 || anchor() < 0 || (anchor() >= at && anchor() < end))
             return QStringLiteral("Non trovo più il punto in cui se ne parla: la lezione è cambiata.");
         const QStringList moved = cut(lines, at, end, written);
-        paste(lines, int(lines.indexOf(after)), moved);
+        paste(lines, anchor(), moved);
         return {};
     }
     if (after.startsWith('+')) {                           // le righe dentro il blocco, dal basso: gli indici restano giusti

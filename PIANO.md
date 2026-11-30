@@ -317,6 +317,13 @@ del passo 8, con le prove e le foto.
 - **L'impaginazione** (§3.9) non ha ancora: una figura lontana da dove se ne parla (spostarla verso il richiamo), una
   frase spezzata al cambio di pagina in un punto brutto, lo spazio verticale e la misura esatta come mosse. Le righe
   sole in cima o in fondo le evita `texfix.sty`. Servono prima del passo 8, o dopo, viste sul documento vero?
+  **Fatto (decisione dell'utente del 30/11/2026: «implementale»):** la figura citata da lontano va dopo il capoverso che
+  la cita (`Pass::farFigures`), il capoverso che finisce con una riga o due sulla pagina dopo resta intero
+  (`Pass::paragraphs`), lo spazio verticale prima delle formule di un riquadro che sfora di poco, il meno che basta
+  (nel giro delle unità), e nessuna parola spezzata fra due pagine (`\brokenpenalty`); prove `layoutFarFigure`,
+  `layoutParagraph`, `layoutSpacing`; provate anche dalla finestra. I due giri nuovi costano: le prove
+  dell'impaginazione che c'erano passano da 183 a 195 secondi (una misura dei blocchi in più a ogni giro). Al passo 8
+  va guardato quanto pesa su una lezione vera con molte figure.
 
 Trovato nel giro di controllo del 30/11/2026 (il censimento voce per voce, i documenti, i messaggi di prima, il codice):
 - **M9, mai fatto** (era del passo 7 e non l'ho elencato): `fix::lesson` con `Q_UNUSED(style)`; `Workspace::isLesson` e
