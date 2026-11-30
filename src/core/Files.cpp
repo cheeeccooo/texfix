@@ -73,6 +73,17 @@ QByteArray sha1(const QByteArray &data)
     return hash.result().toHex();
 }
 
+QString sha1File(const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    thread_local QCryptographicHash hash(QCryptographicHash::Sha1);
+    hash.reset();
+    hash.addData(&file);
+    return QString::fromLatin1(hash.result().toHex());
+}
+
 QJsonObject readObject(const QString &path, bool *ok) { return QJsonDocument::fromJson(read(path, ok).toUtf8()).object(); }
 bool writeObject(const QString &path, const QJsonObject &object) { return write(path, QString::fromUtf8(QJsonDocument(object).toJson())); }
 

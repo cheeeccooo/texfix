@@ -1,4 +1,5 @@
 #include "core/History.h"
+#include "core/Files.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -18,15 +19,28 @@ const char *const HOME = "build/cronologia";
 const char *const FIRST = "Com'era all'apertura";
 const char *const BY_HAND = "Modifiche a mano";
 
-QString hashFile(const QString &path)
+QString hashFile(const QString &path) { return files::sha1File(path); }
+
+// Un contenuto nel deposito degli oggetti, se non c'è già (copiato a parte e poi rinominato: mai a metà).
+bool keep(const QString &file, const QString &object)
 {
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly))
-        return {};
-    thread_local QCryptographicHash hash(QCryptographicHash::Sha1);   // riusato: crearlo ogni volta costa millisecondi
-    hash.reset();
-    hash.addData(&file);
-    return QString::fromLatin1(hash.result().toHex());
+    if (QFileInfo::exists(object))
+        return true;
+    QDir().mkpath(QFileInfo(object).absolutePath());
+    return QFile::copy(file, object + ".tmp") && QFile::rename(object + ".tmp", object);
+}
+// Un file rimesso com'era nel deposito (scritto a parte e poi al posto suo). Vero se l'ha rimesso.
+bool putBack(const QString &object, const QString &file)
+{
+    if (!QFileInfo::exists(object))
+        return false;                                  // un contenuto perso: il file resta com'è
+    QDir().mkpath(QFileInfo(file).absolutePath());
+    const QString temp = file + ".texfix-tmp";
+    QFile::remove(temp);
+    if (!QFile::copy(object, temp))
+        return false;
+    QFile::remove(file);
+    return QFile::rename(temp, file);
 }
 
 QStringList trackedFiles(const QString &root)
@@ -85,14 +99,8 @@ History::State History::scan()
 
 void History::store(const State &state) const
 {
-    for (auto it = state.begin(); it != state.end(); ++it) {
-        const QString object = objectPath(it.value());
-        if (QFileInfo::exists(object))
-            continue;
-        QDir().mkpath(QFileInfo(object).absolutePath());
-        QFile::copy(m_root + '/' + it.key(), object + ".tmp");
-        QFile::rename(object + ".tmp", object);
-    }
+    for (auto it = state.begin(); it != state.end(); ++it)
+        keep(m_root + '/' + it.key(), objectPath(it.value()));
 }
 
 // I file come nel passo: si scrive solo ciò che è diverso, si tolgono i file seguiti che lì non c'erano.
@@ -108,17 +116,8 @@ QStringList History::restore(const State &target, const State &now) const
     for (auto it = target.begin(); it != target.end(); ++it) {
         if (now.value(it.key()) == it.value())
             continue;
-        const QString file = m_root + '/' + it.key(), object = objectPath(it.value());
-        if (!QFileInfo::exists(object))
-            continue;                                  // un contenuto perso: il file resta com'è
-        QDir().mkpath(QFileInfo(file).absolutePath());
-        const QString temp = file + ".texfix-tmp";
-        QFile::remove(temp);
-        if (QFile::copy(object, temp)) {
-            QFile::remove(file);
-            QFile::rename(temp, file);
+        if (putBack(objectPath(it.value()), m_root + '/' + it.key()))
             changed << it.key();
-        }
     }
     changed.sort();
     return changed;
@@ -255,12 +254,8 @@ bool History::saveCopy(const QString &root, const QString &dir)
         const QString hash = hashFile(root + '/' + file);
         if (hash.isEmpty())
             continue;
-        const QString object = QStringLiteral("%1/oggetti/%2/%3").arg(dir, hash.left(2), hash);
-        if (!QFileInfo::exists(object)) {
-            QDir().mkpath(QFileInfo(object).absolutePath());
-            if (!QFile::copy(root + '/' + file, object + ".tmp") || !QFile::rename(object + ".tmp", object))
-                return false;
-        }
+        if (!keep(root + '/' + file, QStringLiteral("%1/oggetti/%2/%3").arg(dir, hash.left(2), hash)))
+            return false;
         files.insert(file, hash);
     }
     QFile out(dir + "/stato.json");
@@ -284,15 +279,8 @@ QStringList History::restoreCopy(const QString &root, const QString &dir, const 
         const QString file = root + '/' + it.key(), hash = it.value().toString();
         if (hashFile(file) == hash)
             continue;
-        const QString object = QStringLiteral("%1/oggetti/%2/%3").arg(dir, hash.left(2), hash);
-        QDir().mkpath(QFileInfo(file).absolutePath());
-        const QString temp = file + ".texfix-tmp";
-        QFile::remove(temp);
-        if (QFile::copy(object, temp)) {
-            QFile::remove(file);
-            QFile::rename(temp, file);
+        if (putBack(QStringLiteral("%1/oggetti/%2/%3").arg(dir, hash.left(2), hash), file))
             changed << it.key();
-        }
     }
     // le cartelle rimaste vuote in fonti/usate (tolte le fonti che c'erano) si tolgono
     {

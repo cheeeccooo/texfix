@@ -24,5 +24,7 @@ bool writeObject(const QString &path, const QJsonObject &object);
 // L'impronta SHA-1 in esadecimale. Un oggetto per thread: QCryptographicHash::hash, con OpenSSL, ricarica il fornitore a
 // ogni chiamata e costa cento volte di più (SPEC §3.7 [C]).
 QByteArray sha1(const QByteArray &data);
+// La stessa impronta di un file, letto a pezzi (non tutto in memoria); vuota se non si apre.
+QString sha1File(const QString &path);
 
 }
