@@ -12,6 +12,7 @@
 #include "core/Review.h"
 #include "core/TexLog.h"
 #include "core/Rules.h"
+#include "core/Profiles.h"
 #include "core/StyleSwitch.h"
 
 #include <QDir>
@@ -581,6 +582,71 @@ bool outside(const QString &root, const QJsonObject &input)
             return true;
     }
     return false;
+}
+
+QList<Proposal> proposals(const Project &project)
+{
+    QList<Proposal> out;
+    const QString dir = project.path(PROPOSALS);
+    if (QFileInfo::exists(dir + "/profilo.md")) {
+        const rules::Profile proposed = rules::Profile::parse(files::read(dir + "/profilo.md"));
+        out << Proposal{"profilo", proposed.name, Settings::load(project).profile.markdown(), proposed.markdown(),
+                        files::readObject(dir + "/profilo.json").value("nuovo").toBool()};
+    }
+    if (const QJsonObject style = files::readObject(dir + "/stile.json"); !style.isEmpty()) {
+        const QString name = style.value("nome").toString();
+        out << Proposal{"stile", name, files::read(project.path(name + ".sty")), files::read(dir + '/' + name + ".sty"), style.value("nuovo").toBool()};
+    }
+    return out;
+}
+
+QString acceptProfile(const Project &project, QString *note)
+{
+    const QString dir = project.path(PROPOSALS);
+    const rules::Profile p = rules::Profile::parse(files::read(dir + "/profilo.md"));
+    const bool fresh = files::readObject(dir + "/profilo.json").value("nuovo").toBool();
+    if (const QString error = profiles::saveToProject(project, p); !error.isEmpty())
+        return error;
+    if (fresh) {                                       // un profilo nuovo va anche nella libreria, con un nome libero
+        QString name = p.name;
+        for (int n = 2; profiles::exists(name); ++n)
+            name = QStringLiteral("%1 (%2)").arg(p.name).arg(n);
+        *note = profiles::saveToLibrary(project, name);
+    }
+    discardProposal(project, "profilo");
+    return {};
+}
+
+QString acceptStyle(const Project &project, QString *name, QString *note)
+{
+    const QString dir = project.path(PROPOSALS);
+    const QJsonObject style = files::readObject(dir + "/stile.json");
+    *name = style.value("nome").toString();
+    const QString sty = dir + '/' + *name + ".sty", description = dir + '/' + Style::descriptionFile(*name);
+    if (!QFileInfo::exists(sty))
+        return QStringLiteral("La proposta non c'è più.");
+    for (const QString &file : {sty, description}) {
+        QFile::remove(project.path(QFileInfo(file).fileName()));
+        QFile::copy(file, project.path(QFileInfo(file).fileName()));
+    }
+    if (style.value("nuovo").toBool())
+        *note = styleswitch::addToLibrary(project.path(*name + ".sty"));
+    discardProposal(project, "stile");
+    return {};
+}
+
+void discardProposal(const Project &project, const QString &kind)
+{
+    const QString dir = project.path(PROPOSALS);
+    if (kind == "profilo") {
+        QFile::remove(dir + "/profilo.md");
+        QFile::remove(dir + "/profilo.json");
+    } else {
+        const QString name = files::readObject(dir + "/stile.json").value("nome").toString();
+        QFile::remove(dir + '/' + name + ".sty");
+        QFile::remove(dir + '/' + Style::descriptionFile(name));
+        QFile::remove(dir + "/stile.json");
+    }
 }
 
 QJsonObject Permission::reply(const QJsonObject &input) const

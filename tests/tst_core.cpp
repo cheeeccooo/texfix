@@ -2944,6 +2944,22 @@ private slots:
                                                                                   {"descrizione", description}}, nullptr, &error);
         QVERIFY2(error && broken.contains("non compila"), qPrintable(broken));
         QVERIFY(!QFileInfo::exists(p.path("salvataggi/proposte/rotto.sty")));
+        // le proposte che aspettano; accettata, il profilo nuovo è del progetto e della libreria; scartata, lo stile se ne va
+        const QList<agent::Proposal> waiting = agent::proposals(p);
+        QCOMPARE(waiting.size(), 2);
+        QCOMPARE(waiting[0].kind, "profilo");
+        QVERIFY(waiting[0].fresh && waiting[0].now.contains("Neutro"));
+        QCOMPARE(waiting[1].name, "diritto");
+        {
+            const DataDir data(dir.filePath("dati"));
+            QString note;
+            QCOMPARE(agent::acceptProfile(p, &note), QString());
+            QCOMPARE(profiles::ofProject(p).name, "Filosofia");
+            QVERIFY(profiles::library().contains("Filosofia"));
+        }
+        agent::discardProposal(p, "stile");
+        QVERIFY(agent::proposals(p).isEmpty());
+        QVERIFY(!QFileInfo::exists(p.path("salvataggi/proposte/diritto.sty")));
     }
 
     // «Correggo io» e «Decidi tu»: la modifica resta da confermare, con il prima e il dopo o con il perché.

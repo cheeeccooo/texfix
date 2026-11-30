@@ -53,6 +53,18 @@ Permission permission(const QString &root, const QString &tool, const QJsonObjec
 QString procedureMessage(const Project &project, const QString &kind);
 // Le proposte che l'agente ha consegnato e che l'utente non ha ancora deciso (in salvataggi/proposte/).
 constexpr const char *PROPOSALS = "salvataggi/proposte";
+// Le proposte che aspettano l'utente (al più una di profilo e una di stile): com'è ora e come diventa.
+struct Proposal {
+    QString kind;                          // «profilo» | «stile»
+    QString name, now, proposed;
+    bool fresh = false;                    // nuovo: va anche nella libreria
+};
+QList<Proposal> proposals(const Project &project);
+// Accetta una proposta: i file al loro posto nel progetto, se è nuova anche nella libreria (con un nome libero), la proposta
+// tolta. `note`: che cosa dire all'utente (la libreria); per lo stile `name` è il suo nome. Vuoto se è andata.
+QString acceptProfile(const Project &project, QString *note);
+QString acceptStyle(const Project &project, QString *name, QString *note);
+void discardProposal(const Project &project, const QString &kind);
 
 // Gli strumenti senza la finestra: `Texfix --strumenti-progetto <cartella>` legge le richieste da stdin e risponde su
 // stdout, sul progetto su disco. Li usa l'agente di un lavoro: solo WORKER_TOOLS, e alle richieste di permesso risponde

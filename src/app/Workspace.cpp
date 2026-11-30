@@ -409,17 +409,8 @@ void Workspace::watch()
 void Workspace::readProposals()
 {
     QVariantList out;
-    const QString dir = m_project.path(agent::PROPOSALS);
-    if (QFileInfo::exists(dir + "/profilo.md")) {
-        const rules::Profile proposed = rules::Profile::parse(files::read(dir + "/profilo.md"));
-        out << QVariantMap{{"kind", "profilo"}, {"name", proposed.name}, {"now", m_settings.profile.markdown()}, {"proposed", proposed.markdown()},
-                           {"fresh", files::readObject(dir + "/profilo.json").value("nuovo").toBool()}};
-    }
-    if (const QJsonObject style = files::readObject(dir + "/stile.json"); !style.isEmpty()) {
-        const QString name = style.value("nome").toString();
-        out << QVariantMap{{"kind", "stile"}, {"name", name}, {"now", files::read(m_project.path(name + ".sty"))},
-                           {"proposed", files::read(dir + '/' + name + ".sty")}, {"fresh", style.value("nuovo").toBool()}};
-    }
+    for (const agent::Proposal &p : agent::proposals(m_project))
+        out << QVariantMap{{"kind", p.kind}, {"name", p.name}, {"now", p.now}, {"proposed", p.proposed}, {"fresh", p.fresh}};
     if (out != m_proposals) {
         m_proposals = out;
         emit proposalsChanged();
@@ -436,42 +427,21 @@ void Workspace::askAgent(const QString &kind)
 
 QString Workspace::acceptProposal(const QString &kind)
 {
-    const QString dir = m_project.path(agent::PROPOSALS);
     QString note;
     if (kind == "profilo") {
-        rules::Profile p = rules::Profile::parse(files::read(dir + "/profilo.md"));
-        const bool fresh = files::readObject(dir + "/profilo.json").value("nuovo").toBool();
         checkpoint(QStringLiteral("Modifiche a mano"));
-        if (const QString error = profiles::saveToProject(m_project, p); !error.isEmpty())
+        if (const QString error = agent::acceptProfile(m_project, &note); !error.isEmpty())
             return error;
-        if (fresh) {                                   // un profilo nuovo va anche nella libreria, con un nome libero
-            QString name = p.name;
-            for (int n = 2; profiles::exists(name); ++n)
-                name = QStringLiteral("%1 (%2)").arg(p.name).arg(n);
-            note = profiles::saveToLibrary(m_project, name);
-        }
-        QFile::remove(dir + "/profilo.md");
-        QFile::remove(dir + "/profilo.json");
         checkpoint(QStringLiteral("Profilo «%1»").arg(profiles::ofProject(m_project).name));
         loadSettings();
         emit settingsChanged();
     } else if (kind == "stile") {
-        const QJsonObject style = files::readObject(dir + "/stile.json");
-        const QString name = style.value("nome").toString();
-        const QString sty = dir + '/' + name + ".sty", description = dir + '/' + Style::descriptionFile(name);
-        if (!QFileInfo::exists(sty))
-            return QStringLiteral("La proposta non c'è più.");
-        const bool same = name == m_settings.style;
+        const QString before = m_settings.style;
         checkpoint(QStringLiteral("Modifiche a mano"));
-        for (const QString &file : {sty, description}) {
-            QFile::remove(m_project.path(QFileInfo(file).fileName()));
-            QFile::copy(file, m_project.path(QFileInfo(file).fileName()));
-        }
-        if (style.value("nuovo").toBool())
-            note = styleswitch::addToLibrary(m_project.path(name + ".sty"));
-        for (const QString &file : {sty, description, dir + "/stile.json"})
-            QFile::remove(file);
-        if (same) {                                    // lo stesso stile, cambiato: la descrizione è quella proposta
+        QString name;
+        if (const QString error = agent::acceptStyle(m_project, &name, &note); !error.isEmpty())
+            return error;
+        if (name == before) {                          // lo stesso stile, cambiato: la descrizione è quella proposta
             m_project.complete();
             checkpoint(QStringLiteral("Stile «%1» cambiato").arg(name));
             loadSettings();
@@ -489,16 +459,7 @@ QString Workspace::acceptProposal(const QString &kind)
 
 void Workspace::discardProposal(const QString &kind)
 {
-    const QString dir = m_project.path(agent::PROPOSALS);
-    if (kind == "profilo") {
-        QFile::remove(dir + "/profilo.md");
-        QFile::remove(dir + "/profilo.json");
-    } else {
-        const QString name = files::readObject(dir + "/stile.json").value("nome").toString();
-        QFile::remove(dir + '/' + name + ".sty");
-        QFile::remove(dir + '/' + Style::descriptionFile(name));
-        QFile::remove(dir + "/stile.json");
-    }
+    agent::discardProposal(m_project, kind);
     readProposals();
 }
 
