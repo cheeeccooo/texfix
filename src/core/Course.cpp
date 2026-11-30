@@ -8,6 +8,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMap>
+#include <QLocale>
 #include <QRegularExpression>
 
 using RE = QRegularExpression;
@@ -123,6 +124,15 @@ QList<Piece> pieces(const QString &text)
         while (p.last > p.first && lines[p.last].trimmed().isEmpty())
             --p.last;
     return out;
+}
+
+QString nameOf(const Piece &piece)
+{
+    const QDate date = dateOf(piece.date);
+    if (!date.isValid())
+        return piece.date.isEmpty() ? QStringLiteral("Senza data") : piece.date;
+    const QString when = QLocale(QLocale::Italian).toString(date, "d MMMM yyyy");
+    return piece.number > 0 ? QStringLiteral("Lezione %1 · %2").arg(piece.number).arg(when) : when;
 }
 
 QList<Section> sections(const Project &project)

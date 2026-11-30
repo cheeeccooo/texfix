@@ -19,6 +19,8 @@ struct Piece {
 };
 // I pezzi di un file, in ordine. Ciò che sta prima del primo \lezione non è un pezzo (il titolo, un'introduzione).
 QList<Piece> pieces(const QString &text);
+// Il nome di un pezzo per chi guarda: «Lezione 3 · 5 ottobre 2026», o «Senza data».
+QString nameOf(const Piece &piece);
 
 struct Section {
     QString id;                            // «src/src3.tex#2»: il file e il posto nel file

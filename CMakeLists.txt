@@ -152,7 +152,7 @@ qt_add_qml_module(texfix
         qml/MarkdownView.qml
     SOURCES
         src/app/Theme.h src/app/Theme.cpp
-        src/app/Workspace.h src/app/Workspace.cpp
+        src/app/Workspace.h src/app/Workspace.cpp src/app/WorkspaceRun.cpp src/app/WorkspaceReview.cpp
         src/app/EditorBackend.h src/app/EditorBackend.cpp
         src/app/LatexHighlighter.h src/app/LatexHighlighter.cpp
         src/app/LineGutter.h src/app/LineGutter.cpp
