@@ -2,10 +2,13 @@
 
 #include "core/Tools.h"
 
+#include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
+#include <QHash>
 #include <QList>
 #include <QMap>
+#include <QMutex>
 
 namespace tx::synctex {
 
@@ -34,11 +37,31 @@ bool available(const QString &pdf)
     return info.exists() && QFileInfo::exists(info.absolutePath() + '/' + info.completeBaseName() + ".synctex.gz");
 }
 
+// Le risposte già avute, per lo stesso .synctex.gz (data e dimensione): l'impaginazione chiede le stesse righe a ogni giro
+// e a ogni prova misurata, e ogni domanda è un processo.
+namespace {
+QMutex answersLock;
+QHash<QString, QList<Spot>> &answers()
+{
+    static QHash<QString, QList<Spot>> all;
+    return all;
+}
+}
+
 QList<Spot> allToPdf(const QString &root, const QString &pdf, const QString &file, int line)
 {
     QList<Spot> out;
-    if (!available(pdf))
+    const QFileInfo info(pdf);
+    const QFileInfo sync(info.absolutePath() + '/' + info.completeBaseName() + ".synctex.gz");
+    if (!info.exists() || !sync.exists())
         return out;
+    const QString key = QStringLiteral("%1\n%2 %3 %4 %5\n%6\n%7\n%8").arg(sync.absoluteFilePath()).arg(sync.lastModified().toMSecsSinceEpoch())
+                            .arg(sync.size()).arg(info.lastModified().toMSecsSinceEpoch()).arg(info.size()).arg(root, file).arg(line);
+    {
+        const QMutexLocker lock(&answersLock);
+        if (const auto it = answers().constFind(key); it != answers().cend())
+            return *it;
+    }
     // il nome com'è scritto nell'\input (relativo alla radice), poi quello assoluto
     for (const QString &name : {file, QDir(root).absoluteFilePath(file)}) {
         const tools::Output run = tools::run("synctex", {"view", "-i", QStringLiteral("%1:0:%2").arg(line).arg(name), "-o", pdf}, root);
@@ -58,6 +81,10 @@ QList<Spot> allToPdf(const QString &root, const QString &pdf, const QString &fil
         if (!out.isEmpty())
             break;
     }
+    const QMutexLocker lock(&answersLock);
+    if (answers().size() > 50000)                    // le risposte di PDF ormai rifatti: si ricomincia
+        answers().clear();
+    answers().insert(key, out);
     return out;
 }
 

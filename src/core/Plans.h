@@ -16,7 +16,13 @@ namespace tx::plans {
 
 constexpr const char *FOLDER = "salvataggi/lavori";    // un lavoro con un piano: <FOLDER>/<nome>/piano.json
 constexpr const char *OUTCOMES = "salvataggi/esiti";   // i lavori chiusi, un file ciascuno
-inline bool isOutcome(const QString &rel) { return rel.startsWith(QString::fromLatin1(OUTCOMES) + '/'); }
+// Un percorso relativo dentro una delle due cartelle (senza allocare: lo chiede la cronologia per ogni file)
+inline bool isIn(const QString &rel, const char *folder)
+{
+    const QLatin1String f(folder);
+    return rel.size() > f.size() && rel.startsWith(f) && rel.at(f.size()) == u'/';
+}
+inline bool isOutcome(const QString &rel) { return isIn(rel, OUTCOMES); }
 
 struct Info {
     QString id, title, state;

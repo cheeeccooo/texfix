@@ -23,6 +23,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMap>
+#include <QMutex>
 #include <QRegularExpression>
 
 namespace tx::layout {
@@ -148,9 +149,27 @@ Geometry geometryOf(const Project &project, const Style &style, const QString &l
     g.pdf = Compiler::pdfOf(project, lesson);
     g.twoColumns = style.twoColumns();
     static const QRegularExpression size(R"(Page size:\s+([\d.]+) x ([\d.]+))"), text(R"(TEXFIX pagina: alto (-?[\d.]+)pt, testo ([\d.]+)pt)");
-    const auto s = size.match(tools::run("pdfinfo", {g.pdf}, project.root()).text);
-    g.pageWidth = qMax(1.0, s.captured(1).toDouble());
-    g.pageHeight = g.textHeight = qMax(1.0, s.captured(2).toDouble());
+    // la misura della pagina: pdfinfo è un processo, e l'impaginazione la chiede a ogni prova; si ricorda per PDF
+    static QMutex lock;
+    static QHash<QString, std::pair<double, double>> sizes;
+    const QFileInfo info(g.pdf);
+    const QString key = QStringLiteral("%1 %2 %3").arg(g.pdf).arg(info.lastModified().toMSecsSinceEpoch()).arg(info.size());
+    std::optional<std::pair<double, double>> known;
+    {
+        const QMutexLocker locked(&lock);
+        if (const auto it = sizes.constFind(key); it != sizes.cend())
+            known = *it;
+    }
+    if (!known) {
+        const auto s = size.match(tools::run("pdfinfo", {g.pdf}, project.root()).text);
+        known = std::pair{qMax(1.0, s.captured(1).toDouble()), qMax(1.0, s.captured(2).toDouble())};
+        const QMutexLocker locked(&lock);
+        if (sizes.size() > 1000)
+            sizes.clear();
+        sizes.insert(key, *known);
+    }
+    g.pageWidth = known->first;
+    g.pageHeight = g.textHeight = known->second;
     if (const auto m = text.match(files::read(g.pdf.chopped(4) + ".log")); m.hasMatch()) {
         g.textTop = m.captured(1).toDouble() * 72.0 / 72.27;
         g.textHeight = qMax(1.0, m.captured(2).toDouble() * 72.0 / 72.27);
@@ -993,29 +1012,51 @@ bool Pass::units()
             for (int k = block->line; k < block->endLine - 1; ++k)
                 if (display.match(lines[k].trimmed()).capturedStart() == 0)
                     displays << k;
-            bool done = false;
-            for (const auto &[n, mm] : QList<std::pair<int, int>>{{1, 1}, {1, 2}, {2, 1}, {3, 1}, {2, 2}, {3, 2}}) {
-                if (n > displays.size() || done)
-                    continue;
-                const QString sign = QStringLiteral("\\vspace{-%1mm} % impaginazione").arg(mm);
+            // dal meno al più: 1, 2, 2, 3, 4, 6 mm in tutto. Prima la più forte: se nemmeno quella basta è una
+            // compilazione sola, non sei; se basta si cerca la più leggera che regge (più spazio tolto non sfora mai di più)
+            QList<std::pair<int, int>> tries;
+            for (const auto &[n, mm] : QList<std::pair<int, int>>{{1, 1}, {1, 2}, {2, 1}, {3, 1}, {2, 2}, {3, 2}})
+                if (n <= displays.size())
+                    tries.append({n, mm});
+            auto spacing = [](int mm) { return QStringLiteral("\\vspace{-%1mm} % impaginazione").arg(mm); };
+            auto candidate = [&](int n, int mm, QString *after) {
+                const QString sign = spacing(mm);
                 QStringList next = lines;
                 QStringList offsets;
                 for (int i = n - 1; i >= 0; --i) {     // le prime formule: è sopra il punto in cui sfora che lo spazio serve
                     next.insert(displays[i], sign);
                     offsets.prepend(QStringLiteral("+%1").arg(displays[i] - (block->marker - 1)));
                 }
-                if (!attempt(path, start, next.join('\n'), intact))
-                    continue;
+                *after = offsets.join('\n');
+                return next.join('\n');
+            };
+            QString strongestAfter;
+            const QString strongest = tries.isEmpty() ? QString() : candidate(tries.last().first, tries.last().second, &strongestAfter);
+            if (!tries.isEmpty() && attempt(path, start, strongest, intact)) {
+                auto chosen = tries.last();
+                QString after = strongestAfter;
+                try {
+                    for (qsizetype t = 0; t + 1 < tries.size(); ++t) {
+                        QString lighter;
+                        if (attempt(path, strongest, candidate(tries[t].first, tries[t].second, &lighter), intact)) {
+                            chosen = tries[t];
+                            after = lighter;
+                            break;
+                        }
+                    }
+                } catch (...) {
+                    files::write(path, start);         // fermato a metà: la lezione com'era, senza mossa
+                    throw;
+                }
+                const auto [n, mm] = chosen;
                 Move move{file, problem->block, QStringLiteral("%1 sforava di una o due righe: %2 un po' meno spazio sopra (%3 mm), e ora sta intero.")
                               .arg(name, n == 1 ? QStringLiteral("una sua formula ha") : QStringLiteral("%1 sue formule hanno").arg(n)).arg(mm), 0, "fatta", 0};
-                move.sign = sign;
-                move.after = offsets.join('\n');
+                move.sign = spacing(mm);
+                move.after = after;
                 fresh << move;
                 ++result.done;
-                done = true;
-            }
-            if (done)
                 continue;
+            }
         }
         // la mossa: a capo pagina prima del blocco; resta se, ricompilata, il blocco è intero
         const QString before = files::read(path);

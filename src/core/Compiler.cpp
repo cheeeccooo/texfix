@@ -8,7 +8,10 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
+#include <QMutex>
 #include <QProcess>
+#include <QSet>
 #include <QRegularExpression>
 #include <QThread>
 
@@ -33,6 +36,98 @@ bool unwritable(const QString &log, const QDateTime &before)
     probe.close();
     probe.remove();
     return !ok;
+}
+
+// Le compilazioni fatte: per ogni PDF i file del progetto che ha letto (dal .fls di latexmk) con la loro data e dimensione,
+// e il risultato. Se niente è cambiato e il PDF è ancora quello, compilare di nuovo non serve: l'impaginazione e le
+// correzioni misurano molte volte lo stesso testo (dopo ogni prova riuscita, a ogni giro). latexmk lo capirebbe da sé, ma
+// in un decimo di secondo per volta.
+struct Memo {
+    QHash<QString, QString> inputs;                    // percorso assoluto → la sua impronta (fileStamp)
+    QString pdf;
+    tx::BuildResult result;
+};
+// Data e dimensione; per un file piccolo (le lezioni, gli stili) anche il contenuto: su un disco che tiene le date al
+// secondo una prova e il suo ritorno, lunghi uguali («-1mm» e «-2mm»), avrebbero la stessa data.
+QString fileStamp(const QString &path)
+{
+    const QFileInfo info(path);
+    if (!info.exists())
+        return {};
+    QString out = QString::number(info.lastModified().toMSecsSinceEpoch()) + ' ' + QString::number(info.size());
+    if (info.size() < 512 * 1024) {
+        QFile f(path);
+        if (f.open(QIODevice::ReadOnly))
+            out += ' ' + QString::fromLatin1(tx::files::sha1(f.readAll()));
+    }
+    return out;
+}
+QMutex memoLock;
+QHash<QString, Memo> &memos()
+{
+    static QHash<QString, Memo> all;
+    return all;
+}
+// I file del progetto letti dalla compilazione: le righe INPUT del .fls dentro la cartella (non TeX e i suoi pacchetti)
+QHash<QString, QString> inputsOf(const QString &root, const QString &fls)
+{
+    QHash<QString, QString> out;
+    const QDir dir(root);
+    const QString prefix = QDir::cleanPath(root) + '/';
+    for (const QString &line : tx::files::read(fls).split('\n')) {
+        if (!line.startsWith(QLatin1String("INPUT ")))
+            continue;
+        const QString path = QDir::cleanPath(dir.absoluteFilePath(line.mid(6).trimmed()));
+        if (path.startsWith(prefix) && !out.contains(path))
+            out.insert(path, fileStamp(path));
+    }
+    return out;
+}
+// Ciò che la compilazione scrive e rilegge la volta dopo (.aux, .toc…): se è cambiato, latexmk rifarebbe una passata
+// (i rimandi si sistemano), e la memoria non deve impedirglielo. Il contenuto, prima della compilazione.
+QHash<QString, QByteArray> auxiliaries(const QString &base)
+{
+    QHash<QString, QByteArray> out;
+    const QFileInfo info(base);
+    for (const QFileInfo &f : QDir(info.absolutePath()).entryInfoList({info.fileName() + ".*"}, QDir::Files))
+        if (const QString ext = f.suffix(); f.size() < 4 * 1024 * 1024 && !QStringList{"pdf", "log", "gz", "fls", "fdb_latexmk", "tex"}.contains(ext)) {
+            QFile file(f.absoluteFilePath());
+            if (file.open(QIODevice::ReadOnly))
+                out.insert(QDir::cleanPath(f.absoluteFilePath()), tx::files::sha1(file.readAll()));
+        }
+    return out;
+}
+// Vero se un file che la compilazione ha letto e poi riscritto è cambiato: la prossima ne farebbe un'altra
+bool rewritten(const QString &root, const QString &fls, const QHash<QString, QByteArray> &before)
+{
+    const QDir dir(root);
+    QSet<QString> read, written;
+    for (const QString &line : tx::files::read(fls).split('\n')) {
+        if (line.startsWith(QLatin1String("INPUT ")))
+            read.insert(QDir::cleanPath(dir.absoluteFilePath(line.mid(6).trimmed())));
+        else if (line.startsWith(QLatin1String("OUTPUT ")))
+            written.insert(QDir::cleanPath(dir.absoluteFilePath(line.mid(7).trimmed())));
+    }
+    for (const QString &path : std::as_const(written)) {
+        if (!read.contains(path) || path.endsWith(QLatin1String(".tex")))
+            continue;
+        QFile file(path);
+        const QByteArray now = file.open(QIODevice::ReadOnly) ? tx::files::sha1(file.readAll()) : QByteArray();
+        if (now != before.value(path))
+            return true;
+    }
+    return false;
+}
+bool unchanged(const QString &pdf)
+{
+    const QMutexLocker lock(&memoLock);
+    const auto it = memos().constFind(pdf);
+    if (it == memos().cend() || it->inputs.isEmpty() || QFileInfo(pdf).lastModified().toMSecsSinceEpoch() != it->pdf.toLongLong())
+        return false;
+    for (auto in = it->inputs.cbegin(); in != it->inputs.cend(); ++in)
+        if (fileStamp(in.key()) != in.value())
+            return false;
+    return true;
 }
 }
 
@@ -377,12 +472,19 @@ BuildResult Compiler::compileSync(const Project &project, const QString &lesson,
                 step->done(error, false);
             return result;
         }
-        files::write(base + ".main.tex", main);
+        if (files::read(base + ".main.tex") != main)   // riscritto uguale cambierebbe la data, e la memoria non varrebbe
+            files::write(base + ".main.tex", main);
+    }
+    if (unchanged(result.pdf)) {
+        const QMutexLocker lock(&memoLock);
+        return memos().value(result.pdf).result;
     }
     QElapsedTimer timer;
     timer.start();
     const QDateTime logBefore = stamp(base + ".log");
     int exitCode = 0;
+    bool interrupted = false;
+    const QHash<QString, QByteArray> auxBefore = auxiliaries(base);
     // due volte al più: un .aux troncato (una compilazione interrotta a metà) si butta e si ricompila, una volta
     for (int attempt = 0; attempt < 2; ++attempt) {
         QProcess process;
@@ -405,6 +507,7 @@ BuildResult Compiler::compileSync(const Project &project, const QString &lesson,
                 tools::stopGroup(process.processId());
                 process.waitForFinished(2000);
                 tx::dropAux(base);                     // interrotta a metà: il suo .aux può essere troncato
+                interrupted = true;
                 break;
             }
         }
@@ -421,6 +524,16 @@ BuildResult Compiler::compileSync(const Project &project, const QString &lesson,
     if (exitCode != 0 && unwritable(base + ".log", logBefore))
         result.failure = QString::fromUtf8(UNWRITTEN);
     result.ms = timer.elapsed();
+    {
+        const QMutexLocker lock(&memoLock);
+        // non si ricorda: una compilazione fallita o fermata, una con errori (un file che mancava e arriva non è nel .fls),
+        // una dopo la quale latexmk rifarebbe una passata
+        if (result.failure.isEmpty() && !interrupted && !result.hasErrors() && !rewritten(project.root(), base + ".fls", auxBefore))
+            memos().insert(result.pdf, Memo{inputsOf(project.root(), base + ".fls"),
+                                             QString::number(QFileInfo(result.pdf).lastModified().toMSecsSinceEpoch()), result});
+        else
+            memos().remove(result.pdf);
+    }
     if (step)
         step->done(summary(result), !result.hasErrors());
     return result;

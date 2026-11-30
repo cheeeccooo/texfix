@@ -44,20 +44,27 @@ bool putBack(const QString &object, const QString &file)
     return QFile::rename(temp, file);
 }
 
-QStringList trackedFiles(const QString &root)
+// I file seguiti, relativi alla radice; con `infos` anche ciò che la lettura della cartella sa già di loro (data e
+// dimensione: la cronologia non chiede di nuovo al disco)
+QStringList trackedFiles(const QString &root, QList<QFileInfo> *infos = nullptr)
 {
     QStringList out;
     const QDir dir(root);
-    for (const QString &name : dir.entryList({"main.tex", ".latexmkrc", "*.sty", "*.stile.json"}, QDir::Files | QDir::Hidden))
-        out << name;
+    for (const QFileInfo &info : dir.entryInfoList({"main.tex", ".latexmkrc", "*.sty", "*.stile.json"}, QDir::Files | QDir::Hidden)) {
+        out << info.fileName();
+        if (infos)
+            *infos << info;
+    }
     for (const char *sub : {"src", "imgs", "fonti", "salvataggi"}) {
         for (QDirIterator it(root + '/' + sub, QDir::Files | QDir::Hidden, QDirIterator::Subdirectories); it.hasNext();) {
             const QString file = dir.relativeFilePath(it.next());
             if (it.fileName().startsWith('.') || it.fileInfo().size() > MAX_FILE)
                 continue;
-            if (file.startsWith("salvataggi/chat/") || file.startsWith(QString::fromLatin1(plans::FOLDER) + '/') || plans::isOutcome(file))
+            if (file.startsWith("salvataggi/chat/") || plans::isIn(file, plans::FOLDER) || plans::isOutcome(file))
                 continue;
             out << file;
+            if (infos)
+                *infos << it.fileInfo();
         }
     }
     return out;
@@ -83,8 +90,11 @@ History::State History::scan()
 {
     State state;
     QHash<QString, Seen> seen;
-    for (const QString &file : trackedFiles(m_root)) {
-        const QFileInfo info(m_root + '/' + file);
+    QList<QFileInfo> infos;
+    const QStringList tracked = trackedFiles(m_root, &infos);
+    for (qsizetype i = 0; i < tracked.size(); ++i) {
+        const QString &file = tracked[i];
+        const QFileInfo &info = infos[i];
         Seen entry = m_seen.value(file);
         const qint64 size = info.size(), modified = info.lastModified().toMSecsSinceEpoch();
         if (entry.hash.isEmpty() || entry.size != size || entry.modified != modified)

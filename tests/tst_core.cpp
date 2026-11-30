@@ -64,6 +64,16 @@ class CoreTests : public QObject {
     Q_OBJECT
 
     static bool hasLatexmk() { return !QStandardPaths::findExecutable("latexmk").isEmpty(); }
+    // Le varianti di una prova che cerca il caso giusto compilando: prima quella che l'ha dato con TeX Live 2026 (una sola
+    // impaginazione), poi le altre, per un TeX che impagina un po' diverso.
+    static QList<int> variants(int known, int from, int to, int step)
+    {
+        QList<int> out{known};
+        for (int v = from; v <= to; v += step)
+            if (v != known)
+                out << v;
+        return out;
+    }
 
     // compila e aspetta la fine
     static BuildResult build(Compiler &compiler, const QString &lesson)
@@ -1048,7 +1058,9 @@ private slots:
         Style style = Style::classic();
         style.classOptions = "twocolumn";
         bool seen = false;
-        for (int pad = 0; pad <= 300 && !seen; pad += 3) {
+        for (int pad : variants(63, 0, 300, 3)) {
+            if (seen)
+                break;
             QString tex = QStringLiteral("\\section{S}\n\\vspace*{%1pt}\n\n").arg(pad);
             for (int i = 0; i < 30; ++i)
                 tex += QStringLiteral("Riga %1 di testo.\n\n").arg(i + 1);
@@ -1129,7 +1141,9 @@ private slots:
         files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/src1.tex}\n\\end{document}"));
         const Style style = Style::classic();
         bool seen = false;
-        for (int pad = 0; pad <= 240 && !seen; pad += 4) {
+        for (int pad : variants(60, 0, 240, 4)) {
+            if (seen)
+                break;
             QString tex = QStringLiteral("\\section{S}\n\\vspace*{%1pt}\n\n").arg(pad);
             for (int i = 0; i < 30; ++i)
                 tex += QStringLiteral("Riga %1 di testo.\n\n").arg(i + 1);
@@ -1170,7 +1184,9 @@ private slots:
         files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/src1.tex}\n\\end{document}"));
         const Style style = Style::classic();
         bool seen = false;
-        for (int pad = 0; pad <= 240 && !seen; pad += 6) {
+        for (int pad : variants(108, 0, 240, 6)) {
+            if (seen)
+                break;
             QString tex = QStringLiteral("\\section{S}\n\\vspace*{%1pt}\n\n").arg(pad);
             for (int i = 0; i < 30; ++i)
                 tex += QStringLiteral("Riga %1 di testo.\n\n").arg(i + 1);
@@ -3406,7 +3422,9 @@ private slots:
         QString main = files::read(p.path("main.tex"));
         files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/src1.tex}\n\\end{document}"));
         bool seen = false;
-        for (int filler = 30; filler <= 60 && !seen; ++filler) {
+        for (int filler : variants(34, 30, 60, 1)) {
+            if (seen)
+                break;
             QString tex = "\\section{S}\n\\lezione{1}{}\n\n";
             for (int i = 0; i < filler; ++i)
                 tex += QStringLiteral("Riga %1 di testo della lezione, lunga quanto basta per andare a capo nella colonna stretta.\n\n").arg(i + 1);

@@ -416,22 +416,36 @@ funzione sola che prende ciò che cambia come parametro; una differenza che non 
   dell'onda quadra delle note del 29/09 sarebbe andata nella lezione del 29/09; **fatto:** `concepts::inferDates`;
 - F3: «Aggiungi materiale a questo argomento…» basta così, la lezione la dicono le date.
 
-## Passo 7 ter — Riottimizzare ciò che si è rallentato · da fare
+## Passo 7 ter — Riottimizzare ciò che si è rallentato · fatto (30/11/2026)
 
 Chiesto dall'utente il 30/11/2026: ciò che una modifica ha rallentato, o che si è visto essere ottimizzabile ancora di
 più, si rimette a posto prima del passo 8, con le misure (`./build.sh misure`) e i tempi delle prove.
-- **I giri nuovi dell'impaginazione** (figure lontane, capoversi a cavallo): le prove dell'impaginazione che c'erano sono
-  passate da 183 a 195 secondi. Il costo è `Pass::paragraphs`, che a ogni giro rifà `measure` (una compilazione e una
-  domanda a SyncTeX per blocco) solo per sapere quali blocchi di testo sono a cavallo: `holes`, subito dopo, compila e
-  misura di nuovo. Una misura sola per giro, passata ai giri che la usano, o i blocchi a cavallo ricavati da quella di
-  `units`. Anche `farFigures`, quando c'è un'etichetta citata, compila e chiede a SyncTeX ogni citazione a ogni giro.
-- **`layoutSpacing`** prova fino a sei combinazioni di spazio per caso, ognuna una compilazione: si può stimare dalla
-  misura quanti millimetri servono e provare solo quella (e la successiva).
-- **«Blocchi di una lezione»** nelle misure: da 0,18 a 0,22 ms dopo che `blocks::opens` ha preso il posto dei
-  `startsWith` (le espressioni di `headingIn`, `lessonIn`, `deepeningIn`). Una lettura in un passo solo della riga.
-- **Le prove intere** sono passate da 265 a 420 secondi, per le tre prove nuove dell'impaginazione (che cercano il caso
-  giusto compilando molte varianti): cercare la variante con una stima, o tenere fisse quelle trovate.
-- Ogni altra lentezza trovata strada facendo si aggiunge qui.
+- **Le misure ripetute dell'impaginazione** (`Pass::paragraphs` dopo `units`, `holes` dopo, `farFigures` a ogni giro):
+  invece di passarsi la misura da un giro all'altro, due memorie che valgono per tutto il programma. `Compiler::compileSync`
+  non ricompila se nessun file letto (il `.fls`) è cambiato e il PDF è ancora il suo: erano tre compilazioni su quattro,
+  0,09 s l'una (in layoutFormulaAndList 90 su 117, ora 8). `synctex::allToPdf` ricorda le risposte per lo stesso
+  `.synctex.gz` (in layoutLesson da 536 domande a 342). E `geometryOf` ricorda la misura della pagina (era un `pdfinfo` a
+  ogni prova). Non si ricorda una compilazione con errori (un'immagine che manca e poi arriva non è nel `.fls`), né una
+  che ha cambiato il `.aux` (latexmk rifarebbe una passata per i rimandi).
+- **Lo spazio verticale** (`layoutSpacing`): prova prima la combinazione più forte; se non basta è una compilazione sola
+  invece di sei, se basta cerca la più leggera che regge. Stimarla dalla misura non va: un riquadro che sfora di 10 pt sta
+  intero con 1 mm, perché TeX stringe gli spazi delle formule.
+- **«Blocchi di una lezione»**: da 0,22 a 0,16 ms (era 0,18 prima di `blocks::opens`): `blocks::parse` guarda il primo
+  carattere prima delle espressioni (marcatori, `\begin`, profondità).
+- **La cronologia**: `History::scan` usa la data e la dimensione già lette con la cartella (2,23–2,27 ms, riferimento
+  2,33). «Una decisione, dalla scelta alle righe della sua lezione» resta fra 6,5 e 6,8 ms (riferimento 6,40): misurata a
+  pezzi, sono le scritture su disco di `choose` e `reopen` (2 ms) e due passi della cronologia (2,4 ms); nessun pezzo è
+  cambiato in questi passi.
+- **Le prove**: quelle che cercano il caso giusto compilando molte varianti provano prima quella che l'ha dato con TeX
+  Live 2026 (`variants` in tst_core.cpp), poi le altre. layoutSpacing da 42 a 3,7 s, layoutParagraph da 36 a 3,1,
+  layoutEnlarge da 40 a 2,8, layoutLongBoxStartsFresh da 52 a 4,3. Le prove intere da 420 a 201 secondi (erano 265 prima
+  delle prove nuove).
+- **Ancora da fare, scoperto qui**: una compilazione vera di una lezione costa circa 1 s, e 0,66 s sono il solo preambolo
+  (i pacchetti). Un formato precompilato del preambolo (`mylatexformat`, rifatto quando cambiano `main.tex` o gli stili)
+  la porterebbe a circa un terzo: l'impaginazione di una lezione e le correzioni di `core/Fix` sono quasi solo
+  compilazioni. Va provato su tutti e tre i sistemi (MiKTeX su Windows) e con i preamboli che il formato non regge
+  (pacchetti che leggono il documento all'inizio): un passo a sé, dopo il passo 8, se l'impaginazione risulta lenta
+  sul progetto vero.
 
 ## Passo 8 — latexgne new 2 · da fare
 
@@ -444,5 +458,7 @@ più, si rimette a posto prima del passo 8, con le misure (`./build.sh misure`) 
   - quanto costano i compiti dell'agente nelle lezioni che ci sono (`AGENT_BASE` in `sort::estimate`, mai misurato) e
     l'impaginazione alla fine di «Avvia», poi le stime si correggono.
   - pausa, chiusura del programma e ripresa di un lavoro di «Avvia» (provate solo con il finto modello);
+  - quanto tempo va nelle compilazioni dell'impaginazione e delle correzioni sul progetto vero: se è troppo, il formato
+    precompilato del preambolo (passo 7 ter, «Ancora da fare») diventa un passo a sé;
   - le viste usate con mouse e tastiera veri, dall'utente: finora solo gesti e foto.
 - Poi l'utente crea il progetto vero. Texfix non prova mai sul documento vero: quello lo fa l'utente.

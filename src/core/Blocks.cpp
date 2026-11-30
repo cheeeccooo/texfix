@@ -9,6 +9,14 @@ using RE = QRegularExpression;
 namespace tx::blocks {
 
 namespace {
+// Una riga che può essere un marcatore: comincia, dopo il rientro, con «%».
+bool maybeMarker(const QString &line)
+{
+    for (const QChar c : line)
+        if (!c.isSpace())
+            return c == u'%';
+    return false;
+}
 const RE &markerRe()
 {
     // anche senza numero, «% @L · fonte p.2»: lo scrive l'agente sopra un blocco nuovo, mark lo numera
@@ -29,6 +37,8 @@ bool structural(const QString &line)
 // L'ambiente che si apre all'inizio della riga (già senza rientro); vuoto se non comincia con un \begin.
 QString beginOf(const QString &line)
 {
+    if (!line.startsWith(QLatin1String("\\begin{")))  // la via corta: quasi nessuna riga apre un ambiente
+        return {};
     static const RE begin(R"(^\\begin\{([A-Za-z]+\*?)\})");
     return begin.match(line).captured(1);
 }
@@ -62,7 +72,11 @@ QString unitAt(const QStringList &lines, qsizetype i, const Units &units)
     return drawingIn(body.join('\n')).isEmpty() ? QString() : QStringLiteral("figura");
 }
 
-int depthChange(const QString &line) { return environmentBalance(line); }
+int depthChange(const QString &line)
+{
+    // la via corta: una riga senza \begin né \end non cambia la profondità
+    return line.contains(QLatin1String("\\begin{")) || line.contains(QLatin1String("\\end{")) ? environmentBalance(line) : 0;
+}
 }
 
 std::optional<Marker> markerOf(const QString &line)
@@ -191,7 +205,7 @@ QList<Block> parse(const QString &tex, const Units &units)
     QString pendingId, pendingSource;
     for (int i = 0; i < lines.size(); ++i) {
         const QString line = lines[i].trimmed();
-        if (const auto m = markerRe().match(lines[i]); m.hasMatch()) {
+        if (const auto m = maybeMarker(lines[i]) ? markerRe().match(lines[i]) : QRegularExpressionMatch(); m.hasMatch()) {
             pending = i + 1;
             pendingId = m.captured(1);
             pendingSource = m.captured(2);
@@ -233,7 +247,7 @@ QList<Block> parse(const QString &tex, const Units &units)
             int depth = 0;
             for (int j = i; j < lines.size(); ++j) {
                 const QString t = lines[j].trimmed();
-                if (j > i && depth == 0 && (markerRe().match(lines[j]).hasMatch() || structural(t) || !unitAt(lines, j, units).isEmpty()))
+                if (j > i && depth == 0 && (t.startsWith('%') ? markerRe().match(lines[j]).hasMatch() : structural(t) || !unitAt(lines, j, units).isEmpty()))
                     break;
                 depth = qMax(0, depth + depthChange(lines[j]));
                 if (!t.isEmpty() && !t.startsWith('%'))
