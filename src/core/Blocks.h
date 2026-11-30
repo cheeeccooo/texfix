@@ -34,6 +34,9 @@ struct Units {
 // Il disegno che c'è in un pezzo di LaTeX, fuori dai commenti: «tikzpicture», «circuitikz», «axis», «includegraphics» o
 // «imgslot» (il primo che si trova); vuoto se nessuno. Chi cerca solo codice da ridisegnare guarda quale.
 QString drawingIn(const QString &tex);
+// Una riga che apre ciò che segue e va con lui: un titolo (\section, \subsection, \subsubsection), \lezione,
+// \approfondimento, un \label su una riga sua. Non è un blocco a sé, e un a capo prima del blocco va prima di lei.
+bool opens(QStringView line);
 
 QList<Block> parse(const QString &tex, const Units &units);
 // L'unico modo di leggere un marcatore: quello di una riga (anche senza numero, «% @L · fonte»), o niente.

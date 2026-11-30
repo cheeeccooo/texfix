@@ -327,6 +327,17 @@ private slots:
         QCOMPARE(environmentBalance(QString("\\begin{itemize}\\item a\\end{itemize} % \\end{x}")), 0);
         QCOMPARE(environmentBalance(QString("\\begin{tikzpicture}\\begin{axis}"), {"tikzpicture"}), 1);
         QCOMPARE(braceBalance(QString("\\caption{Una {retta} \\{ % }")), 1);
+        {   // ciò che apre un blocco (un titolo con la sua etichetta, una lezione, un approfondimento) non è un blocco a sé
+            const QString opened = "\\subsection{Due}\n\\label{sec:due}\n% @L3.1\n\\begin{definition}\nx\n\\end{definition}\n"
+                                   "\\approfondimento{Oltre}\n% @L3.2\nTesto.\n\\lezione{}{02/10/2026}\n% @L3.3\nAltro.\n";
+            const QList<blocks::Block> b = blocks::parse(opened, units);
+            QCOMPARE(b.size(), 3);
+            QCOMPARE(b[0].id, "L3.1");
+            QCOMPARE(blocks::mark(opened, 3, units), opened);
+            QVERIFY(blocks::opens(u"\\subsection*{Due}") && blocks::opens(u"\\label{sec:due}") && blocks::opens(u"\\lezione{4}{}")
+                    && blocks::opens(u"\\approfondimento{Oltre}") && blocks::opens(u"  \\section[corto]{Lungo}"));
+            QVERIFY(!blocks::opens(u"\\sectionmark{x}") && !blocks::opens(u"Testo \\label{x}") && !blocks::opens(u"\\paragraph{P} testo"));
+        }
         const QList<blocks::Block> found = blocks::parse(tex, units);
         QStringList kinds;
         for (const blocks::Block &b : found)

@@ -198,6 +198,16 @@ Heading headingIn(QStringView line, const QString &command)
     return out;
 }
 
+bool isHeading(QStringView line)
+{
+    if (const QStringView t = line.trimmed(); !t.startsWith(u"\\section") && !t.startsWith(u"\\sub"))
+        return false;                                  // la via corta: quasi nessuna riga è un titolo
+    for (const char *command : {"section", "subsection", "subsubsection"})
+        if (headingIn(line, QString::fromLatin1(command)).found)
+            return true;
+    return false;
+}
+
 QString deepeningIn(QStringView line)
 {
     static const QRegularExpression re(R"(^\s*\\approfondimento\s*\{)");

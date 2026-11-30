@@ -109,6 +109,7 @@ struct Heading {                           // \section o \subsection, con o senz
     qsizetype open = -1;                   // dove si apre la graffa del titolo
 };
 Heading headingIn(QStringView line, const QString &command = QStringLiteral("section"));
+bool isHeading(QStringView line);           // \section, \subsection o \subsubsection
 QString deepeningIn(QStringView line);     // il titolo di un \approfondimento; nullo se la riga non lo è
 
 }

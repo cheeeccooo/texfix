@@ -99,7 +99,8 @@ int groupStart(const QStringList &lines, const blocks::Block &block)
     int at = (block.marker ? block.marker : block.line) - 1;           // indice da 0
     while (at > 0) {
         const QString above = lines[at - 1].trimmed();
-        if (above.isEmpty() || above.startsWith("\\subsection") || above.startsWith("\\subsubsection") || above.startsWith("\\paragraph") || above.startsWith("\\label"))
+        // un \paragraph solo sulla sua riga è il titolo di ciò che segue
+        if (above.isEmpty() || blocks::opens(above) || above.startsWith("\\paragraph"))
             --at;
         else
             break;
@@ -924,7 +925,6 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
     settled += tried;
     for (const Move &m : kept + fresh)
         settled << m.block;
-    static const QRegularExpression heading(R"(^\s*\\(?:sub)*section\*?[\[{])");
     std::optional<Trying> looking;
     looking.emplace(control, QStringLiteral("Impagino: titoli, formule ed elenchi rimasti in fondo a una pagina"), fresh);
     for (int round = 0; round < 12; ++round) {
@@ -940,12 +940,12 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
         const blocks::Block *owner = nullptr;
         Where top;
         for (int i = 0; i < lines.size() && title < 0; ++i) {
-            if (!heading.match(uncommented(lines[i]).toString()).hasMatch())
+            if (!isHeading(lines[i]))
                 continue;
             int j = i + 1;                             // la prima riga di testo sotto il titolo
             for (; j < lines.size(); ++j) {
                 const QString t = lines[j].trimmed();
-                if (!(t.isEmpty() || t.startsWith('%') || t.startsWith("\\label") || t.startsWith("\\lezione") || heading.match(t).hasMatch()))
+                if (!(t.isEmpty() || t.startsWith('%') || blocks::opens(t)))
                     break;
             }
             const blocks::Block *next = nullptr;

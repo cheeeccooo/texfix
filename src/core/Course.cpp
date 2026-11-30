@@ -165,12 +165,11 @@ QString place(const Project &project, const QString &lesson, const Where &where,
     while (!body.isEmpty() && body.first().trimmed().isEmpty())
         body.removeFirst();
     if (!where.deepening.isEmpty()) {                  // il titolo di un approfondimento è il suo \approfondimento: un primo
-        static const QRegularExpression subsection(R"(^\s*\\subsection\*?\{)");   // \subsection prima del testo si toglie
         for (qsizetype i = 0; i < body.size(); ++i) {
             const QString t = body[i].trimmed();
             if (t.isEmpty() || t.startsWith('%'))
                 continue;
-            if (subsection.match(body[i]).hasMatch())
+            if (isSubsection(body[i]))                 // \subsection prima del testo si toglie
                 body.removeAt(i);
             break;
         }

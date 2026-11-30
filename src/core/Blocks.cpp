@@ -16,15 +16,14 @@ const RE &markerRe()
     return re;
 }
 
-// Le righe che non sono contenuto: titoli, la lezione, i cambi di pagina.
+// Le righe che non sono contenuto: ciò che apre un blocco, i cambi di pagina.
 bool structural(const QString &line)
 {
-    static const QStringList heads{"\\section", "\\subsection", "\\subsubsection", "\\lezione", "\\clearpage", "\\newpage",
-                                   "\\pagebreak", "\\vspace"};
-    for (const QString &head : heads)
-        if (line.startsWith(head))
+    static const QStringList breaks{"\\clearpage", "\\newpage", "\\pagebreak", "\\vspace"};
+    for (const QString &b : breaks)
+        if (line.startsWith(b))
             return true;
-    return false;
+    return opens(line);
 }
 
 QString unitOf(const QString &line, const Units &units)
@@ -94,6 +93,15 @@ QStringList sourcesNamed(const QString &tex)
                 if (const QString name = sourceName(m->source); !out.contains(name))
                     out << name;
     return out;
+}
+
+bool opens(QStringView line)
+{
+    const QStringView t = line.trimmed();
+    if (!t.startsWith(u'\\'))
+        return false;
+    return isHeading(t) || t.startsWith(u"\\label{") || (t.startsWith(u"\\lezione") && lessonIn(t).found)
+           || (t.startsWith(u"\\approfondimento") && !deepeningIn(t).isNull());
 }
 
 QString drawingIn(const QString &tex)

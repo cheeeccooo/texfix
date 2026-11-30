@@ -351,6 +351,11 @@ funzione sola che prende ciò che cambia come parametro; una differenza che non 
 - **A21, «ha un repository»**: `git::hasRepository` (solo la cartella) e `Project::hasRepository` (anche sopra). Una
   funzione che dice qual è il repository, e le due domande da lei. **Fatto:** `git::repositoryOf`.
 - **A11**: vedi sopra. **Fatto.**
+- **Che cosa apre un blocco** (trovato il 30/11/2026): un titolo, `\lezione`, `\label` erano scritti in quattro modi
+  (le righe non di contenuto in Blocks, `groupStart` e il giro dei titoli in Layout, il `\subsection` da togliere in
+  Course). Le differenze erano sviste: un `\label` sotto un titolo, o un `\approfondimento`, diventava un blocco di
+  testo a sé con un marcatore suo, e l'a capo prima di un riquadro lasciava indietro `\section` e `\lezione`.
+  **Fatto:** `blocks::opens`, `isHeading`; prova in `blockMarkers`.
 - E un giro apposta per trovarne altri: le espressioni regolari sulla stessa sintassi (`\begin`, `\lezione`,
   `\approfondimento`, `\input`, i marcatori, i segni), le funzioni di un file copiate in un altro, le liste di nomi
   (ambienti, estensioni, stati), le costanti scritte due volte, in C++ e in QML.
