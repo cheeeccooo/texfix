@@ -1,4 +1,5 @@
 #include "core/Layout.h"
+#include "core/Figures.h"
 
 #include "core/Blocks.h"
 #include "core/Compiler.h"
@@ -551,20 +552,13 @@ bool shrink(const Project &project, const Style &style, const QString &file, con
 {
     const QString path = project.path(file), before = files::read(path);
     const QStringList original = before.split('\n');
-    // il disegno dentro la figura: da dove comincia a dove finisce (indici da 0)
-    static const QRegularExpression drawing(R"(\\begin\{(tikzpicture|circuitikz)\}|\\includegraphics|\\resizebox\{)");
-    int first = -1, last = -1;
-    for (int i = block.line; i < block.endLine - 1 && i < original.size() && first < 0; ++i)
-        if (drawing.match(original[i]).hasMatch())
-            first = i;
-    if (first < 0 || original[first].contains("scalebox"))
+    // il disegno dentro la figura, con ciò che lo avvolge (figures::drawingSpan): da dove comincia a dove finisce (indici
+    // da 0); già rimpicciolito, niente
+    int from = 0, to = 0;
+    if (!figures::drawingSpan(original.mid(block.line, block.endLine - 1 - block.line), &from, &to))
         return false;
-    for (int i = block.endLine - 2; i >= first && last < 0; --i) {
-        const QString t = original[i].trimmed();
-        if (t.contains("\\end{tikzpicture}") || t.contains("\\end{circuitikz}") || t.contains("\\includegraphics") || t == "}" || t == "%\n}")
-            last = i;
-    }
-    if (last < 0)
+    const int first = block.line + from, last = block.line + to;
+    if (original[first].contains("scalebox"))
         return false;
     const int wideBefore = wideLines(project, file);   // la mossa non deve far uscire niente dalla colonna
     static const QRegularExpression lead(R"(^\s*)");

@@ -93,4 +93,9 @@ void decide(const Project &project, const QString &id, bool accepted);
 // Il prompt del disegnatore, in tre parti.
 QString prompt(const Settings &settings, const Style &style);
 
+// Le righe del disegno dentro una figura (`inner`: le righe fra \begin e \end, indici da 0): un tikzpicture o un
+// circuitikz con i \resizebox e \scalebox che lo avvolgono, o un'immagine (\includegraphics, \imgslot) fino alla fine
+// delle sue graffe. L'unica regola: la usano il ridisegno e la misura di una figura nell'impaginazione.
+bool drawingSpan(const QStringList &inner, int *from, int *to);
+
 }
