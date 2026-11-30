@@ -303,6 +303,51 @@ del passo 8, con le prove e le foto.
 - **`runPauseKeepsConversation`**, che sotto carico a volte non passa (visto al passo 3 bis, rimandato al 7 e lì
   dimenticato): trovare il perché e renderla sicura.
 - **SPEC.md riletta riga per riga** contro il codice: al passo 7 ho cercato solo i nomi che non ci sono più.
+
+Trovato nel giro di controllo del 30/11/2026 (il censimento voce per voce, i documenti, i messaggi di prima, il codice):
+- **M9, mai fatto** (era del passo 7 e non l'ho elencato): `fix::lesson` con `Q_UNUSED(style)`; `Workspace::isLesson` e
+  `setProjectRules` esposti a QML senza che QML li usi; `ProjectView.save` e `saveAll` uguali.
+- **S6, mai fatto** (passo 4-7): i prompt sparsi (Concepts, le note all'agente in Sort, Convert, Figures, StyleSwitch,
+  `review::decide` con le «regole del corso» prese a mano, AgentTools, Workspace `layoutToAgent` e `recheckFigures`) in un
+  posto, `core/Prompts` o accanto.
+- **S1, il registro dell'impaginazione solo da Layout:** oggi lo scrivono anche `restoreManual`
+  (`WorkspaceReview.cpp`) e il JavaScript della modifica a mano (`ProjectView.qml`, che lo legge per rimetterlo).
+- **L'esito di «Avvia» nel piano** (`run::execute`) scrive ancora «Lezione N · titolo» con il numero provvisorio: nella
+  finestra l'avevo tolto (passo 4), nel motore no.
+- **Due commenti** dicono ancora «Aggiungi materiale a questa lezione…» (`Sort.cpp`, `NewLesson.h`): l'interfaccia dice
+  «a questo argomento» (F3).
+
+**I quasi-doppioni** (decisione dell'utente del 30/11/2026: anche ciò che sembra diverso «per poco» si accorpa, con una
+funzione sola che prende ciò che cambia come parametro; una differenza che non ha un perché è una svista). Quelli trovati:
+- **I segni delle figure `% img …`**: almeno quattro espressioni diverse (`Figures` ×2, `Layout`, `Convert`, e
+  `Review::summarize` che li conta con `count`). Una lettura sola, come i marcatori (A1).
+- **Le protezioni in `core/Fix`**: la correzione degli errori non sostituisce un testo con un marcatore o un segno di
+  figura, la riscrittura delle righe solo con un marcatore. È una svista: una variante del modello può togliere un segno
+  di figura. Un controllo solo, nei due posti.
+- **Le figure per Blocks e per Figures**: `Style::units()` dice che le figure stanno nell'ambiente dello stile e in
+  `figure`, `figures::wrappers` aggiunge `center` (F13). Un disegno in `center` è una figura per il registro e un tratto di
+  testo per i blocchi e l'impaginazione. Una regola sola (un `center` è una figura se dentro c'è un disegno).
+- **Le date** «gg/mm/aaaa» lette e scritte a mano in sei posti accanto a `course::dateOf`; la data a parole («5 ottobre
+  2026») in `course::nameOf`, in Concepts e in ConceptPlan (JavaScript).
+- **I costi** «1,23 $» formattati a mano in sei posti; **`plural`** in quattro copie (tre le ha fatte la divisione di
+  Workspace al passo 7). Un posto per le parole che il programma dice (plurali, costi, date).
+- **A3, i titoli `\section`**: quattro letture che sembravano cose diverse (il titolo, il conteggio dei numerati, le
+  lezioni dei `.tex` d'autore, l'inizio di un file): una lettura di una riga, con ciò che serve a ognuno.
+- **A9, le graffe e gli ambienti aperti**: `drawingSpan`, `definitionOf`, `blocks::depthChange` e i contatori di
+  `core/Fix` contano ognuno a modo suo quanto resta aperto. Una funzione.
+- **A21, «ha un repository»**: `git::hasRepository` (solo la cartella) e `Project::hasRepository` (anche sopra). Una
+  funzione che dice qual è il repository, e le due domande da lei.
+- **A11**: vedi sopra.
+- E un giro apposta per trovarne altri: le espressioni regolari sulla stessa sintassi (`\begin`, `\lezione`,
+  `\approfondimento`, `\input`, i marcatori, i segni), le funzioni di un file copiate in un altro, le liste di nomi
+  (ambienti, estensioni, stati), le costanti scritte due volte, in C++ e in QML.
+
+**Domande per l'utente** (non si decidono da sole):
+- La versione nuova con « (2)» nel nome (vedi sopra).
+- Una fonte senza data i cui concetti sono quasi tutti uniti a concetti di un giorno solo (nella prova del passo 4 le
+  note del 29/09, che non dicono la data): i suoi concetti soli prendono quella data, o restano senza data come oggi (la
+  ricostruzione dell'onda quadra è finita in una lezione senza data)?
+- F3: «Aggiungi materiale a questo argomento…» può dire anche a quale lezione dell'argomento, o basta l'argomento?
 - **Una domanda per l'utente:** una versione nuova si riconosce dal nome con `files::bare`, che ignora maiuscole, spazi e
   punteggiatura ma non le cifre: «appunti (2).md» non è la versione di «appunti.md» e va caricata con «Carica una
   versione nuova…». Va bene così, o « (2)» va riconosciuto da sé (la regola dei nomi la usano anche altre parti)?
@@ -317,4 +362,6 @@ del passo 8, con le prove e le foto.
     della pagina);
   - quanto costano i compiti dell'agente nelle lezioni che ci sono (`AGENT_BASE` in `sort::estimate`, mai misurato) e
     l'impaginazione alla fine di «Avvia», poi le stime si correggono.
+  - pausa, chiusura del programma e ripresa di un lavoro di «Avvia» (provate solo con il finto modello);
+  - le viste usate con mouse e tastiera veri, dall'utente: finora solo gesti e foto.
 - Poi l'utente crea il progetto vero. Texfix non prova mai sul documento vero: quello lo fa l'utente.
