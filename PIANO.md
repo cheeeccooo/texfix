@@ -467,4 +467,10 @@ più, si rimette a posto prima del passo 8, con le misure (`./build.sh misure`) 
   - Il grafo del piano con 271 concetti è alto quasi diecimila punti: fonti e scaletta stanno centrate in mezzo e
     dall'alto non si vedono (la colonna «Le fonti» sembra vuota). Da sistemare: fonti e scaletta che restano in vista
     mentre si scorre, o i concetti raccolti per argomento quando sono tanti.
+  - «Avvia», messo in pausa dall'utente dopo 7 minuti: 5,10 $ spesi solo dalla conversione (26 trascrizioni 3,97 $, 12
+    scalette 0,89, 3 verifiche 0,24), i 9 compiti dell'agente non ancora partiti. La conversione era stimata 4,77 $ in
+    tutto: con 32 blocchi in 15 lezioni ne costerà circa 10–12. La stima delle lezioni nuove (`TEX_LINES`, `PAGE`,
+    `LESSON_BASE`) va rifatta su questi numeri, e `learn` alla fine del lavoro la corregge solo per la qualità usata.
+  - La finestra del lavoro dice per ciò che resta (6,48 $) «circa 3 finestre di 5 ore, il 150%»: misurato qui è il 3,7–4,5%
+    della finestra per dollaro, cioè circa il 25–30%. Da guardare `usage::perDollar` (come impara) e `Workspace::windowsFor`.
 - Poi l'utente crea il progetto vero. Texfix non prova mai sul documento vero: quello lo fa l'utente.
