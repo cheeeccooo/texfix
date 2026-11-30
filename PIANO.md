@@ -281,7 +281,7 @@ c'è quella dell'albero intero; CLAUDE.md dice ciò che è in comune e dove; SPE
 sezione 2 resta il formato della vecchia app, come dichiara). Trovato e corretto: «Avvia» impagina alla fine gli argomenti
 che ha cambiato. Prove: 87.
 
-## Passo 7 bis — Ciò che il passo 7 ha lasciato indietro · da fare
+## Passo 7 bis — Ciò che il passo 7 ha lasciato indietro · fatto (30/11/2026), con due domande per l'utente
 
 Il passo 7 ha fatto meno di quanto era scritto in queste voci, senza chiederlo (30/11/2026). Si fanno per intero prima
 del passo 8, con le prove e le foto.
@@ -307,7 +307,7 @@ del passo 8, con le prove e le foto.
   rimetteva alla pari (ora sì, con il gesto `doppio X Y` per provarlo). Corretto in SPEC ciò che descriveva com'era prima
   delle decisioni del 18, 23 e 29/11 (`generated.tex`, «per data o per argomento», le regole nelle Preferenze, «uno stile
   o nessuno», le righe dei Rivedi dentro la lezione, il prima e il dopo compilati, «Chiudi» in Rivedi figure, il grafo a
-  tre colonne). Restano tre domande per l'utente, sotto.
+  tre colonne). Restano due domande per l'utente, sotto.
 
 **Domande per l'utente dalla rilettura di SPEC (30/11/2026):**
 - **Le lezioni fatte.** SPEC dice che un lavoro del modello su una lezione fatta chiede conferma; il codice invece la

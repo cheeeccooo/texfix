@@ -228,3 +228,19 @@ F17, R1 e R3. Il resto va ai passi indicati. Ogni gruppo è un commit a sé.
 Trovato strada facendo: «Avvia» non impaginava gli argomenti scritti dall'agente (ora sì, alla fine, se il progetto vuole
 l'impaginazione da sola: `runPaginatesTouched`).
 
+
+## Passo 7 bis: com'è andato (30/11/2026)
+
+Ciò che il passo 7 aveva fatto a metà o tenuto, rifatto per intero (il dettaglio è in PIANO.md, passo 7 bis):
+
+| Voce | Esito |
+|---|---|
+| S1 | Fatto: la finestra del lavoro in una classe sua (`app/RunWindow`); ciò che mostrano le revisioni e la coda delle figure nel motore (`review::shown`, `figures::placed`, `figures::Queue`); il registro dell'impaginazione solo da Layout. |
+| S3 | Fatto: `whereOf`, la geometria letta una volta, `findSign`/`removeSign`, un giro per funzione (`layout::Pass`). |
+| S6 | Fatto: tutto il testo che il modello legge in `core/Prompts`; chi verifica ha le regole del corso. |
+| S13 | Fatto: il progetto nasce con lo stile scelto. |
+| A11 | Fatto: `Model::Lines`, `Model::limitIn`. |
+| A22 | Fatto per i tre lavori che mancavano. |
+| M9 | Fatto. |
+| I quasi-doppioni | Accorpati in una funzione ciascuno, con le sviste che nascondevano (segni delle figure, protezioni di Fix, figure in `center`, date, costi e plurali, titoli, graffe, repository, ciò che apre un blocco, un centinaio di espressioni regolari, liste di formati e cartelle, funzioni copiate, la rilettura delle revisioni in QML). |
+| SPEC | Riletta riga per riga: il doppio clic sul divisore mancava; SPEC aggiornata alle decisioni; due domande per l'utente. |
