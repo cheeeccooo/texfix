@@ -27,6 +27,8 @@ QStringList library();
 QString addToLibrary(const QString &styPath);
 bool removeFromLibrary(const QString &name);
 bool isBundled(const QString &name);
+// Il .sty di uno stile della libreria (di Texfix o dell'utente), con accanto la sua descrizione; vuoto se non c'è.
+QString libraryFile(const QString &name);
 // Lo stile del progetto è diverso da quello della libreria con lo stesso nome (o la libreria non l'ha): è dello stile
 // del progetto, e si salva nella libreria con un nome suo.
 bool modified(const Project &project);

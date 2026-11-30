@@ -191,23 +191,15 @@ QString Workspace::newProject(const QString &path, const QString &profile, const
     for (auto it = placement.begin(); it != placement.end(); ++it)
         where.insert(it.key(), it.value().toString());
     QStringList moved;
-    QString problem = Project::create(path, where, &moved);
+    // lo stile scelto: il progetto nasce con lui (uno da creare con l'agente o da un file arriva dopo)
+    const QString sty = style.isEmpty() || style.startsWith('@') ? QString() : styleswitch::libraryFile(style);
+    QString problem = Project::create(path, where, &moved, sty);
     if (!Project::isProject(path))                     // non è nato: il perché
         return problem;
     if (!profile.isEmpty())
         if (const QString p = profiles::setForProject(Project(path), profile); !p.isEmpty())
             problem = problem.isEmpty() ? p : problem + ' ' + p;
     open(path);
-    // lo stile scelto: il progetto nasce con quello di partenza, che senza lezioni non serve più e si toglie
-    if (!style.isEmpty() && !style.startsWith('@') && style != m_settings.style) {
-        const QString first = m_settings.style;
-        useLibraryStyle(style);
-        if (m_settings.style == style && !first.isEmpty() && m_project.lessons().isEmpty()) {
-            QFile::remove(m_project.path(first + ".sty"));
-            QFile::remove(m_project.path(Style::descriptionFile(first)));
-            refreshTree();
-        }
-    }
     const int queued = int(std::count_if(moved.begin(), moved.end(), [](const QString &m) { return m.contains(QLatin1String("→ fonti/coda/")); }));
     if (queued > 0)                                    // in arrivo, da smistare: non parte niente da sé
         say(QStringLiteral("Progetto pronto: %1 in arrivo, «Smista» %2 riconosce e fa il piano.").arg(plural(queued, "file", "file"), queued == 1 ? "lo" : "li"));

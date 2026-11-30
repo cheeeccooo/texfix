@@ -249,8 +249,8 @@ QStringList library()
 Imported importFromLibrary(const Project &project, const QString &name)
 {
     Imported out;
-    const QString home = isBundled(name) ? QStringLiteral(":/stili/") : libraryHome() + '/';
-    QFile sty(home + name + ".sty");
+    const QString file = libraryFile(name), home = QFileInfo(file).path() + '/';
+    QFile sty(file);
     bool ok = false;
     out.style = Style::load(home + Style::descriptionFile(name), &ok);
     if (!ok || !sty.open(QIODevice::ReadOnly))
@@ -272,6 +272,12 @@ QString libraryHome() { return files::dataDir() + "/stili"; }
 
 
 bool isBundled(const QString &name) { return QFile::exists(QStringLiteral(":/stili/%1.sty").arg(name)); }
+
+QString libraryFile(const QString &name)
+{
+    const QString file = (isBundled(name) ? QStringLiteral(":/stili/") : libraryHome() + '/') + name + ".sty";
+    return QFile::exists(file) ? file : QString();
+}
 
 QString addToLibrary(const QString &styPath)
 {

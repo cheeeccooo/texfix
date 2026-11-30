@@ -249,7 +249,7 @@ QList<std::pair<QString, QString>> Project::loose(const QString &dir)
     return out;
 }
 
-QString Project::create(const QString &dir, const QHash<QString, QString> &placement, QStringList *moved)
+QString Project::create(const QString &dir, const QHash<QString, QString> &placement, QStringList *moved, const QString &chosen)
 {
     const QDir d(dir);
     if (d.exists() && !d.isEmpty(QDir::AllEntries | QDir::NoDotAndDotDot) && placement.isEmpty())
@@ -283,9 +283,12 @@ QString Project::create(const QString &dir, const QHash<QString, QString> &place
             QFile::setPermissions(project.path(to), QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther);
     };
     copy(":/profili/neutro.profilo.md", PROFILE);
-    const QString style = QString::fromUtf8(DEFAULT_STYLE);
+    // lo stile scelto, con la sua descrizione accanto, o quello di partenza: il progetto nasce con lui
+    const bool given = !chosen.isEmpty() && QFileInfo::exists(chosen) && QFileInfo::exists(QFileInfo(chosen).path() + '/' + QFileInfo(chosen).completeBaseName() + ".stile.json");
+    const QString style = given ? QFileInfo(chosen).completeBaseName() : QString::fromUtf8(DEFAULT_STYLE);
+    const QString from = given ? QFileInfo(chosen).path() + '/' : QStringLiteral(":/stili/");
     for (const QString &file : {style + ".sty", style + ".stile.json"})
-        copy(":/stili/" + file, file);
+        copy(from + file, file);
     if (!isProject(dir))
         files::writeObject(project.path(STATE), QJsonObject{{"formato", FORMAT}, {"stile", style}});
     project.complete();

@@ -2889,6 +2889,20 @@ private slots:
 
     }
 
+    // Un progetto nuovo nasce con lo stile scelto (prima nasceva con quello di partenza e lo cambiava).
+    void createWithStyle()
+    {
+        QTemporaryDir dir;
+        const QString root = dir.filePath("prova");
+        QCOMPARE(Project::create(root, {}, nullptr, styleswitch::libraryFile("prose_default")), QString());
+        const Project p(root);
+        QCOMPARE(Settings::load(p).style, "prose_default");
+        QVERIFY(QFileInfo::exists(p.path("prose_default.sty")) && QFileInfo::exists(p.path("prose_default.stile.json")));
+        QVERIFY(!QFileInfo::exists(p.path("science_default.sty")));
+        QVERIFY(files::read(p.path("texfix.sty")).contains("\\RequirePackage{prose_default}"));
+        QCOMPARE(styleswitch::libraryFile("non_esiste"), QString());
+    }
+
     // Lo stile del progetto cambiato si salva nella libreria con un nome suo, che prende anche nel progetto; si esporta.
     void styleLibrary()
     {

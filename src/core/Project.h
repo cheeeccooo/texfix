@@ -56,7 +56,9 @@ public:
     // ognuno, «coda» (in arrivo: fonti/coda/, un nome già preso diventa «nome (2)»), «docs» (da consultare, con le sue
     // cartelle) o «lascia»; senza placement una cartella con dei file non si tocca. I file nascosti restano dove sono, e
     // le cartelle che restano vuote si tolgono. Vuoto se è andata; altrimenti il perché. moved: che cosa ha spostato.
-    static QString create(const QString &dir, const QHash<QString, QString> &placement = {}, QStringList *moved = nullptr);
+    // style: il .sty dello stile scelto (della libreria: con accanto la sua descrizione); vuoto, quello di partenza.
+    static QString create(const QString &dir, const QHash<QString, QString> &placement = {}, QStringList *moved = nullptr,
+                          const QString &style = {});
     // Aggiunge ciò che manca (cartelle, main.tex, .latexmkrc, il repository) senza toccare ciò che c'è, e riscrive
     // texfix.sty se non è quello di questa versione. Restituisce che cosa ha aggiunto.
     QStringList complete() const;
