@@ -64,16 +64,23 @@ bool renderWithQt(const QString &source, const QString &dir)
     for (const auto &[prefix, dpi] : {std::pair<const char *, int>{"full", 100}, {"thumb", 40}})
         for (int p = 0; p < document.pageCount(); ++p) {
             const QSize size = (document.pagePointSize(p) * dpi / 72.0).toSize();
-            QImage page(size, QImage::Format_RGB32);
-            page.fill(Qt::white);
-            QPainter painter(&page);
-            painter.drawImage(0, 0, document.render(p, size));
-            painter.end();
-            if (!page.save(QStringLiteral("%1/%2-%3.png").arg(dir, QString::fromLatin1(prefix)).arg(p + 1, digits, 10, QChar('0'))))
+            const QImage page = Pages::onPaper(document, p, size);
+            if (page.isNull() || !page.save(QStringLiteral("%1/%2-%3.png").arg(dir, QString::fromLatin1(prefix)).arg(p + 1, digits, 10, QChar('0'))))
                 return false;
         }
     return true;
 }
+}
+
+QImage Pages::onPaper(QPdfDocument &document, int page, const QSize &size)
+{
+    const QImage rendered = document.render(page, size);
+    if (rendered.isNull())
+        return {};
+    QImage paper(size, QImage::Format_RGB32);
+    paper.fill(Qt::white);
+    QPainter(&paper).drawImage(0, 0, rendered);
+    return paper;
 }
 
 QString Pages::kindOf(const QString &file)
@@ -194,12 +201,7 @@ bool Pages::unite(const QStringList &pdfs, const QString &target, const QString 
                 return false;
             first = false;
             const QSize size = (points * dpi / 72.0).toSize();
-            QImage page(size, QImage::Format_RGB32);
-            page.fill(Qt::white);
-            QPainter onPage(&page);
-            onPage.drawImage(0, 0, document.render(p, size));
-            onPage.end();
-            painter.drawImage(QRect(QPoint(0, 0), size), page);
+            painter.drawImage(QRect(QPoint(0, 0), size), Pages::onPaper(document, p, size));
         }
     }
     return painter.end() && QFileInfo(target).size() > 0;

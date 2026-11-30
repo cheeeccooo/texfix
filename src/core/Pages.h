@@ -1,6 +1,9 @@
 #pragma once
+#include <QImage>
 #include <QString>
 #include <QStringList>
+
+class QPdfDocument;
 
 namespace tx {
 
@@ -15,6 +18,9 @@ struct Pages {
     int count() const { return isText ? 1 : int(full.size()); }
     // Che cos'è una fonte dal suo nome: pagine | testo | tex | altro (non si converte).
     static QString kindOf(const QString &file);
+    // Una pagina di un PDF caricato, disegnata a quella misura su carta bianca (le pagine di un PDF sono trasparenti):
+    // l'unico modo, per le pagine del modello, i PDF rifatti e la vista. Nulla se non si disegna.
+    static QImage onPaper(QPdfDocument &document, int page, const QSize &size);
     // le estensioni (in minuscolo) delle immagini e dei documenti che Texfix legge: l'unica lista
     static const QStringList &images();
     static const QStringList &documents();

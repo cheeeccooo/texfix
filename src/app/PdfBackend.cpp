@@ -1,4 +1,5 @@
 #include "PdfBackend.h"
+#include "core/Pages.h"
 
 #include <QFileInfo>
 #include <QPainter>
@@ -61,12 +62,9 @@ QImage PdfPages::requestImage(const QString &id, QSize *size, const QSize &)
     if (points.isEmpty() || width <= 0)
         return {};
     const QSize pixels(width, qRound(width * points.height() / points.width()));
-    QImage rendered = m_document->render(page, pixels);
-    if (rendered.isNull())
+    const QImage paper = tx::Pages::onPaper(*m_document, page, pixels);
+    if (paper.isNull())
         return {};
-    QImage paper(pixels, QImage::Format_RGB32);        // le pagine di un PDF sono trasparenti: sotto, la carta
-    paper.fill(Qt::white);
-    QPainter(&paper).drawImage(0, 0, rendered);
     if (size)
         *size = pixels;
     return paper;
