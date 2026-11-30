@@ -99,6 +99,11 @@ Return only JSON: {"missing": [{"page": k, "what": "..."}], "wrong": [{"page": k
     if (settings.writing == "fedele")
         p += QStringLiteral("\nThis is a strict one-to-one transcription: also report as \"wrong\" any sentence, explanation or caption that is "
                             "not in the source (corrections of errors and completed truncated steps are allowed).");
+    // ciò che il corso permette di aggiungere, e le regole in più, che valgono più di tutto: chi verifica giudica con le
+    // stesse regole di chi ha scritto
+    p += QStringLiteral("\nEDITORIAL RULES (what the writer was told; the rules of this course win over everything else)\n\n")
+         + rules::forPrompt(settings.writing == "fedele" ? QStringList{"notazione"} : QStringList{"scrittura", "controlli", "aggiunte", "notazione"},
+                            settings.profile);
     return p;
 }
 
@@ -445,6 +450,140 @@ QString recheckFigures()
                                    "- Consegna un piano con consegna_piano: una sezione per lezione, una voce per figura da aggiungere, rifare o "
                                    "spostare, con la fonte e la pagina. Se è tutto a posto dillo e non consegnare niente.\n"
                                    "- Non cambiare niente tu: quando l'utente preme «Avvia», ogni sezione del piano la esegue un agente di Texfix.");
+}
+
+QString unitDecisions(const QJsonObject &document)
+{
+    QStringList lines;
+    for (const QJsonValue &v : document.value("uniti").toArray()) {
+        const QJsonObject u = v.toObject();
+        if (u.value("valore") == u.value("proposta"))
+            continue;
+        QStringList items;
+        for (const QJsonValue &id : u.value("items").toArray())
+            items << id.toString();
+        const QString value = u.value("valore").toString();
+        lines << QStringLiteral("- unified «%1» (%2): USER wants %3").arg(u.value("name").toString(), items.join(", "),
+                                                                           value == "one" ? QStringLiteral("one version, merging what each adds")
+                                                                           : value == "both" ? QStringLiteral("to keep all the versions") : QStringLiteral("to skip it"));
+    }
+    if (!document.value("nota_uniti").toString().trimmed().isEmpty())
+        lines << QStringLiteral("USER, about how the sources were gathered: %1").arg(document.value("nota_uniti").toString().trimmed());
+    return lines.join('\n');
+}
+
+QString mapDecisions(const QJsonObject &document)
+{
+    QStringList lines;
+    for (const QJsonValue &v : document.value("comuni").toArray()) {
+        const QJsonObject g = v.toObject();
+        if (g.value("valore") == g.value("proposta"))
+            continue;
+        QStringList items;
+        for (const QJsonValue &id : g.value("items").toArray())
+            items << id.toString();
+        const QString value = g.value("valore").toString();
+        lines << QStringLiteral("- shared «%1» (%2): USER wants %3").arg(g.value("name").toString(), items.join(", "),
+                                                                          value == "update" ? QStringLiteral("the new version to correct the course, in %1").arg(g.value("ospite").toString())
+                                                                          : value == "one" ? QStringLiteral("one version, in %1").arg(g.value("ospite").toString())
+                                                                          : value == "both" ? QStringLiteral("to keep all of them") : QStringLiteral("to skip the new ones"));
+    }
+    for (const QJsonValue &v : document.value("destinazioni").toArray()) {
+        const QJsonObject d = v.toObject();
+        QStringList ids;
+        for (const QJsonValue &id : d.value("concepts").toArray())
+            ids << id.toString();
+        const QString where = d.value("into").toString() == "new" ? QStringLiteral("new unit «%1»").arg(d.value("title").toString()) : d.value("into").toString();
+        if (!d.value("fare").toBool())
+            lines << QStringLiteral("- %1 (%2): USER: not now, leave these concepts out").arg(where, ids.join(", "));
+        if (!d.value("nota").toString().trimmed().isEmpty())
+            lines << QStringLiteral("- %1 (%2): USER: %3").arg(where, ids.join(", "), d.value("nota").toString().trimmed());
+    }
+    const QJsonObject concepts = document.value("concetti").toObject();
+    for (const QJsonValue &v : document.value("salta").toArray())
+        for (const QJsonValue &id : v.toObject().value("tieni").toArray())
+            lines << QStringLiteral("- skipped «%1» (%2): USER: do not skip it, place it like the other new concepts")
+                         .arg(concepts.value(id.toString()).toObject().value("title").toString(), id.toString());
+    if (!document.value("nota_scaletta").toString().trimmed().isEmpty())
+        lines << QStringLiteral("USER, about the outline of the course (which units, how they are split, their order): %1").arg(document.value("nota_scaletta").toString().trimmed());
+    if (!document.value("commento").toString().trimmed().isEmpty())
+        lines << QStringLiteral("USER, about the whole plan: %1").arg(document.value("commento").toString().trimmed());
+    return lines.join('\n');
+}
+
+
+QString knownConcept(const QString &name, const QString &lesson, const QString &note)
+{
+    return QStringLiteral("«%1» c'è già (%2): porta solo ciò che aggiunge, %3").arg(name, lesson, note);
+}
+
+QString knownConcepts(const QStringList &items)
+{
+    return QStringLiteral("Sono concetti che la lezione ha già: %1.").arg(items.join("; "));
+}
+
+QString sharedConcept(const QString &name, const QString &note)
+{
+    return QStringLiteral("«%1» è in più fonti: una versione sola, con ciò che ognuna aggiunge (%2).").arg(name, note);
+}
+
+QString changedConcept(const QString &name, const QString &lesson, const QString &note)
+{
+    return QStringLiteral("«%1» (nella lezione: %2): %3").arg(name, lesson, note);
+}
+
+QString corrections(const QStringList &items)
+{
+    return QStringLiteral("Correzioni dalla versione nuova di una fonte della lezione: la versione nuova vince sul contenuto. Correggi i passi "
+                          "della lezione che trattano questi concetti secondo la fonte nuova (che cosa è giusto, che cosa c'è e che cosa no); "
+                          "ciò che non cambia non si riscrive, e la forma della lezione resta (titoli, riquadri, notazione, etichette, rimandi). "
+                          "Non è un errore della fonte: non dichiararla come correzione. Se un passo da correggere è uno che l'utente ha già "
+                          "deciso (lo strumento dubbi dice i dubbi decisi), scrivi la versione della fonte nuova e chiama segnala_dubbio con il "
+                          "passo com'è ora e com'era: decide l'utente. I concetti: %1.").arg(items.join("; "));
+}
+
+QString goneConcepts(const QStringList &titles)
+{
+    return QStringLiteral("Non toccare i passi di %1: la versione nuova della fonte non li ha più, e Texfix chiede "
+                          "all'utente se toglierli.").arg(titles.join(", "));
+}
+
+QStringList onlyThese(const QStringList &what, const QStringList &elsewhere, const QStringList &shared)
+{
+    QStringList out{QStringLiteral("Sono questi concetti, in quest'ordine: %1.").arg(what.join("; "))};
+    if (!elsewhere.isEmpty())
+        out << QStringLiteral("Le fonti possono contenere anche altro (le pagine sono intere): ciò che non è fra questi concetti va in "
+                              "%1, e qui non si scrive.").arg(elsewhere.join(", "));
+    return out + shared;
+}
+
+QString placeInTopic(const QStringList &what, const QString &date, const QString &deepening)
+{
+    if (!deepening.isEmpty())
+        return QStringLiteral("Approfondimento della lezione del %2: %1. In fondo a quella lezione dell'argomento, come "
+                              "`\\approfondimento{%3}` (se la lezione non c'è, in un pezzo nuovo `\\lezione{}{%2}`, al suo posto in ordine di data).")
+            .arg(what.join(", "), date, deepening);
+    if (!date.isEmpty())
+        return QStringLiteral("Della lezione del %2: %1. Nel pezzo `\\lezione{…}{%2}` dell'argomento; se non c'è, in un pezzo "
+                              "nuovo `\\lezione{}{%2}`, al suo posto in ordine di data.").arg(what.join(", "), date);
+    return QStringLiteral("Senza data: %1. Dove la logica dell'argomento lo vuole, o in un pezzo `\\lezione{}{}` in fondo.").arg(what.join(", "));
+}
+
+QString userInstructions(const QStringList &notes)
+{
+    return QStringLiteral("Istruzioni dell'utente: ") + notes.join("; ");
+}
+
+
+QString previousAnswer(const QString &what, const QString &decisions)
+{
+    return QStringLiteral("YOUR PREVIOUS %1, WITH THE USER'S DECISIONS AND INSTRUCTIONS (they win over your own reading; what they do not "
+                          "mention stays as before)\n").arg(what.toUpper()) + decisions;
+}
+
+QString retry(const QString &problem, const QString &rule)
+{
+    return QStringLiteral("Your previous answer did not hold: %1. Answer again, with %2.").arg(problem, rule);
 }
 
 }

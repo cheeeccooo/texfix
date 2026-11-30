@@ -46,5 +46,27 @@ QString planRevision(const QString &id, const QJsonObject &plan);
 // L'agente su una mossa di impaginazione (dalla revisione: «all'agente»); la procedura «Ricontrolla con le fonti».
 QString layoutTask(const QString &lesson, const QString &block, const QString &what);
 QString recheckFigures();
+// Il piano dei concetti. Le decisioni e le istruzioni dell'utente come le legge il modello a «Rivedi piano»: sul primo
+// passo (i concetti uniti: se ce ne sono, il primo passo si rifà) e sul secondo (la mappa, che si rifà sempre).
+QString unitDecisions(const QJsonObject &plan);
+// La risposta di prima con le decisioni dell'utente (what: «unified concepts», «map»); una risposta che non torna, da rifare
+// (rule: com'è fatta una che torna).
+QString previousAnswer(const QString &what, const QString &decisions);
+QString retry(const QString &problem, const QString &rule);
+QString mapDecisions(const QJsonObject &plan);
+// Le note ai compiti dell'agente che «Avvia» prepara: un concetto che il corso ha già (knownConcept, poi tutti insieme in
+// knownConcepts), che è in più fonti (sharedConcept), che la versione nuova di una fonte cambia (changedConcept, poi
+// corrections) o non ha più (goneConcepts); quali concetti prendere dalle fonti (onlyThese: what in ordine, gli altri
+// posti, le note dei concetti in più fonti); dove va un pezzo nell'argomento (il giorno, l'approfondimento); le
+// istruzioni dell'utente.
+QString knownConcept(const QString &name, const QString &lesson, const QString &note);
+QString knownConcepts(const QStringList &items);
+QString sharedConcept(const QString &name, const QString &note);
+QString changedConcept(const QString &name, const QString &lesson, const QString &note);
+QString corrections(const QStringList &items);
+QString goneConcepts(const QStringList &titles);
+QStringList onlyThese(const QStringList &what, const QStringList &elsewhere, const QStringList &shared);
+QString placeInTopic(const QStringList &what, const QString &date, const QString &deepening);
+QString userInstructions(const QStringList &notes);
 
 }

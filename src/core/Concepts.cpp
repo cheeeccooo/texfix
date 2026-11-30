@@ -252,6 +252,34 @@ void inferDates(QList<Unit> &units, const QList<Holder> &fresh)
     }
 }
 
+namespace {
+// Una risposta in JSON che deve tornare (check dice che cosa non torna, vuoto se torna): le decisioni dell'utente sulla
+// risposta di prima, se ci sono, e al più due tentativi. answer, se c'è, è quella tenuta: si richiede solo se non torna.
+// Il modello che non risponde non è un tentativo andato male: lo dice chi chiama, con il motivo.
+QJsonObject askChecked(Model &model, const QString &prompt, const QString &label, const QString &request, const QString &previous,
+                       const QString &previousWhat, const QString &rule, const std::function<QString(const QJsonObject &)> &check,
+                       QString *problem, QJsonObject answer = {})
+{
+    *problem = answer.isEmpty() ? QStringLiteral("-") : check(answer);
+    for (int attempt = 0; attempt < 2 && !problem->isEmpty(); ++attempt) {
+        QStringList parts{request};
+        if (!previous.isEmpty())
+            parts << prompts::previousAnswer(previousWhat, previous);
+        if (*problem != "-")
+            parts << prompts::retry(*problem, rule);
+        const QString reply = model.ask("map", prompt, parts, label);
+        try {
+            answer = Model::json(reply).toObject();
+        } catch (const std::exception &) {
+            answer = {};
+        }
+        *problem = answer.isEmpty() ? QStringLiteral("not a JSON object") : check(answer);
+    }
+    return answer;
+}
+
+}
+
 QList<Unit> unite(const Project &project, Model &model, const QList<Holder> &fresh, QString *failure, const QString &previous)
 {
     QList<Unit> out;
@@ -293,24 +321,9 @@ QList<Unit> unite(const Project &project, Model &model, const QList<Holder> &fre
     // tenuta: le stesse fonti con le stesse decisioni non si richiedono
     const QString cache = project.path("build/lavori/concetti/uniti-" + hashOf((prompts::unite() + request.join('\n') + previous).toUtf8()) + ".json");
     QJsonObject answer = files::readObject(cache);
-    QString problem = answer.isEmpty() ? QStringLiteral("-") : check(answer);
-    for (int attempt = 0; attempt < 2 && !problem.isEmpty(); ++attempt) {
-        QStringList parts{request.join('\n')};
-        if (!previous.isEmpty())
-            parts << "YOUR PREVIOUS UNIFIED CONCEPTS, WITH THE USER'S DECISIONS AND INSTRUCTIONS (they win over your own reading; what they do not mention stays as before)\n" + previous;
-        if (problem != "-")
-            parts << QStringLiteral("Your previous answer did not hold: %1. Answer again, with every concept id in exactly one unified concept.").arg(problem);
-        try {
-            answer = Model::json(model.ask("map", prompts::unite(), parts, "concetti uniti")).toObject();
-        } catch (const LimitReached &) {
-            throw;
-        } catch (const Stopped &) {                    // anche LimitPause
-            throw;
-        } catch (const std::exception &) {
-            answer = {};
-        }
-        problem = answer.isEmpty() ? QStringLiteral("not a JSON object") : check(answer);
-    }
+    QString problem;
+    answer = askChecked(model, prompts::unite(), "concetti uniti", request.join('\n'), previous, QStringLiteral("unified concepts"),
+                        QStringLiteral("every concept id in exactly one unified concept"), check, &problem, answer);
     if (!problem.isEmpty()) {
         if (failure)
             *failure = QStringLiteral("i concetti delle fonti, messi insieme, non tornano (%1)").arg(problem);
@@ -411,24 +424,11 @@ QJsonObject map(Model &model, const QList<Holder> &course, const QList<Holder> &
             return QStringLiteral("no place");
         return wrong.isEmpty() ? QString() : QStringLiteral("these ids are missing, repeated or unknown: %1").arg(wrong.join(", "));
     };
-    QJsonObject answer;
     QString problem;
-    for (int attempt = 0; attempt < 2; ++attempt) {
-        QStringList parts{request.join('\n')};
-        if (!previous.isEmpty())
-            parts << "YOUR PREVIOUS MAP, WITH THE USER'S DECISIONS AND INSTRUCTIONS (they win over your own reading; what they do not mention stays as before)\n" + previous;
-        if (!problem.isEmpty())
-            parts << QStringLiteral("Your previous answer did not hold: %1. Answer again, with every unified concept in exactly one entry of place or skip.").arg(problem);
-        const QString reply = model.ask("map", prompts::map(), parts, "mappa");
-        try {
-            answer = Model::json(reply).toObject();
-        } catch (const std::exception &) {
-            answer = {};
-        }
-        problem = answer.isEmpty() ? QStringLiteral("not a JSON object") : check(answer);
-        if (problem.isEmpty())
-            return answer;
-    }
+    const QJsonObject answer = askChecked(model, prompts::map(), "mappa", request.join('\n'), previous, QStringLiteral("map"),
+                                          QStringLiteral("every unified concept in exactly one entry of place or skip"), check, &problem);
+    if (problem.isEmpty())
+        return answer;
     if (failure)
         *failure = QStringLiteral("la mappa dei concetti non torna (%1)").arg(problem);
     return answer;

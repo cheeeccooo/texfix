@@ -81,6 +81,7 @@ class CoreTests : public QObject {
     QTemporaryDir m_data;                              // i dati del programma delle prove (stime, utilizzo): mai quelli veri
 
 private slots:
+    void promptsCarryRules();
     void initTestCase()
     {
         tools::adoptPath();
@@ -1558,7 +1559,7 @@ private slots:
         QVERIFY(!plans::hasInstructions(kept));
         kept["salta"] = QJsonArray{QJsonObject{{"concepts", QJsonArray{"B.9"}}, {"why", "doppio"}, {"tieni", QJsonArray{"B.9"}}}};
         QVERIFY(plans::hasInstructions(kept));
-        QVERIFY(sort::previousPlan(kept).contains("skipped «Un esercizio» (B.9): USER: do not skip it"));
+        QVERIFY(prompts::mapDecisions(kept).contains("skipped «Un esercizio» (B.9): USER: do not skip it"));
     }
 
     // I due passi: le fonti fra loro (concetti uniti, con la data e, fra fonti diverse, la proposta), poi i concetti uniti
@@ -1646,7 +1647,7 @@ private slots:
         changed[0] = u0;
         both["uniti"] = changed;
         QVERIFY(plans::hasInstructions(both));
-        QVERIFY(sort::previousUnits(both).contains("unified «Il limite» (A.1, B.1): USER wants to keep all the versions"));
+        QVERIFY(prompts::unitDecisions(both).contains("unified «Il limite» (A.1, B.1): USER wants to keep all the versions"));
         const qsizetype before = files::read(dir.filePath("uniti")).count('x');
         o = sort::plan(p, Settings(), {"fonti/coda/A.md", "fonti/coda/B.md"}, &control, both);
         QCOMPARE(o.failure, QString());
@@ -4278,6 +4279,26 @@ private slots:
         qunsetenv("TEXFIX_CLAUDE");
     }
 };
+
+// Ogni prompt che scrive o giudica il contenuto porta le regole del corso: la sezione che lo riguarda e le regole in più,
+// per ultime (valgono più di tutto).
+void CoreTests::promptsCarryRules()
+{
+    Settings settings;
+    settings.profile.sections["notazione"] = QStringLiteral("I vettori in grassetto.");
+    settings.profile.extra = {QStringLiteral("Mai il simbolo di Weierstrass.")};
+    const Style style = Style::classic();
+    const QStringList prompts{prompts::transcribe("src/src1.tex", settings, style), prompts::verify(settings), prompts::fixRows(settings),
+                              prompts::decide(settings), prompts::chat(settings, style), prompts::worker(settings, style)};
+    for (const QString &p : prompts) {
+        QVERIFY(p.contains("I vettori in grassetto."));
+        QVERIFY(p.contains("Mai il simbolo di Weierstrass."));
+        QVERIFY(p.indexOf("Mai il simbolo di Weierstrass.") > p.indexOf("I vettori in grassetto."));
+    }
+    settings.profile.sections["figure"] = QStringLiteral("Le figure senza colori.");
+    QVERIFY(prompts::figure(settings, style).contains("Le figure senza colori."));
+    QVERIFY(prompts::figure(settings, style).contains("Mai il simbolo di Weierstrass."));
+}
 
 QTEST_GUILESS_MAIN(CoreTests)
 #include "tst_core.moc"

@@ -203,7 +203,7 @@ Outcome plan(const Project &project, const Settings &settings, const QStringList
     // il resto lo legge il modello: i concetti, e la mappa
     concepts::Survey s;
     if (!survey.isEmpty()) {
-        QString instructions = previous.isEmpty() ? QString() : previousPlan(previous);
+        QString instructions = previous.isEmpty() ? QString() : prompts::mapDecisions(previous);
         const QHash<QString, QString> chosen = newlesson::chosenLessons(project);   // «Aggiungi materiale a questo argomento…»
         for (const QString &rel : std::as_const(survey))
             if (const QString target = chosen.value(rel); !target.isEmpty())
@@ -211,7 +211,7 @@ Outcome plan(const Project &project, const Settings &settings, const QStringList
                     if (lesson.file == target)
                         instructions += QStringLiteral("\nTHE USER ADDED THE MATERIAL «%1» TO THE UNIT «%2»: its concepts go there, unless one clearly belongs elsewhere.")
                                             .arg(QFileInfo(rel).completeBaseName(), lesson.title);
-        s = concepts::survey(project, settings.quality, survey, control, instructions, replacing, previous.isEmpty() ? QString() : previousUnits(previous),
+        s = concepts::survey(project, settings.quality, survey, control, instructions, replacing, previous.isEmpty() ? QString() : prompts::unitDecisions(previous),
                              settings.dates != "no");
         out.cost = s.cost;
         known += s.known;
@@ -411,65 +411,6 @@ Outcome plan(const Project &project, const Settings &settings, const QStringList
     return out;
 }
 
-QString previousUnits(const QJsonObject &document)
-{
-    QStringList lines;
-    for (const QJsonValue &v : document.value("uniti").toArray()) {
-        const QJsonObject u = v.toObject();
-        if (u.value("valore") == u.value("proposta"))
-            continue;
-        QStringList items;
-        for (const QJsonValue &id : u.value("items").toArray())
-            items << id.toString();
-        const QString value = u.value("valore").toString();
-        lines << QStringLiteral("- unified «%1» (%2): USER wants %3").arg(u.value("name").toString(), items.join(", "),
-                                                                           value == "one" ? QStringLiteral("one version, merging what each adds")
-                                                                           : value == "both" ? QStringLiteral("to keep all the versions") : QStringLiteral("to skip it"));
-    }
-    if (!document.value("nota_uniti").toString().trimmed().isEmpty())
-        lines << QStringLiteral("USER, about how the sources were gathered: %1").arg(document.value("nota_uniti").toString().trimmed());
-    return lines.join('\n');
-}
-
-QString previousPlan(const QJsonObject &document)
-{
-    QStringList lines;
-    for (const QJsonValue &v : document.value("comuni").toArray()) {
-        const QJsonObject g = v.toObject();
-        if (g.value("valore") == g.value("proposta"))
-            continue;
-        QStringList items;
-        for (const QJsonValue &id : g.value("items").toArray())
-            items << id.toString();
-        const QString value = g.value("valore").toString();
-        lines << QStringLiteral("- shared «%1» (%2): USER wants %3").arg(g.value("name").toString(), items.join(", "),
-                                                                          value == "update" ? QStringLiteral("the new version to correct the course, in %1").arg(g.value("ospite").toString())
-                                                                          : value == "one" ? QStringLiteral("one version, in %1").arg(g.value("ospite").toString())
-                                                                          : value == "both" ? QStringLiteral("to keep all of them") : QStringLiteral("to skip the new ones"));
-    }
-    for (const QJsonValue &v : document.value("destinazioni").toArray()) {
-        const QJsonObject d = v.toObject();
-        QStringList ids;
-        for (const QJsonValue &id : d.value("concepts").toArray())
-            ids << id.toString();
-        const QString where = d.value("into").toString() == "new" ? QStringLiteral("new unit «%1»").arg(d.value("title").toString()) : d.value("into").toString();
-        if (!d.value("fare").toBool())
-            lines << QStringLiteral("- %1 (%2): USER: not now, leave these concepts out").arg(where, ids.join(", "));
-        if (!d.value("nota").toString().trimmed().isEmpty())
-            lines << QStringLiteral("- %1 (%2): USER: %3").arg(where, ids.join(", "), d.value("nota").toString().trimmed());
-    }
-    const QJsonObject concepts = document.value("concetti").toObject();
-    for (const QJsonValue &v : document.value("salta").toArray())
-        for (const QJsonValue &id : v.toObject().value("tieni").toArray())
-            lines << QStringLiteral("- skipped «%1» (%2): USER: do not skip it, place it like the other new concepts")
-                         .arg(concepts.value(id.toString()).toObject().value("title").toString(), id.toString());
-    if (!document.value("nota_scaletta").toString().trimmed().isEmpty())
-        lines << QStringLiteral("USER, about the outline of the course (which units, how they are split, their order): %1").arg(document.value("nota_scaletta").toString().trimmed());
-    if (!document.value("commento").toString().trimmed().isEmpty())
-        lines << QStringLiteral("USER, about the whole plan: %1").arg(document.value("commento").toString().trimmed());
-    return lines.join('\n');
-}
-
 Prepared prepare(const Project &project, const QJsonObject &plan)
 {
     const QJsonObject document = flatten(plan);
@@ -578,7 +519,7 @@ Prepared prepare(const Project &project, const QJsonObject &plan)
                 excluded.insert(id);
         } else if (value == "one" || value == "update") {
             if (value == "update" && lessonOf.contains(holderOf(host)) && !fresh.isEmpty())
-                updateNotes[holderOf(host)] << QStringLiteral("«%1» (nella lezione: %2): %3").arg(g.value("name").toString(), titleOf(host), g.value("note").toString());
+                updateNotes[holderOf(host)] << prompts::changedConcept(g.value("name").toString(), titleOf(host), g.value("note").toString());
             for (const QString &id : std::as_const(fresh)) {
                 if (id == host)
                     continue;
@@ -586,12 +527,10 @@ Prepared prepare(const Project &project, const QJsonObject &plan)
                 if (lessonOf.contains(holderOf(host))) {
                     intoCourse[holderOf(host)] << id;
                     if (value == "one")
-                        courseNotes[holderOf(host)] << QStringLiteral("«%1» c'è già (%2): porta solo ciò che aggiunge, %3")
-                                                           .arg(g.value("name").toString(), titleOf(host), g.value("note").toString());
+                        courseNotes[holderOf(host)] << prompts::knownConcept(g.value("name").toString(), titleOf(host), g.value("note").toString());
                 } else {
                     joinHost[host] << id;
-                    sharedNotes[host] = QStringLiteral("«%1» è in più fonti: una versione sola, con ciò che ognuna aggiunge (%2)")
-                                            .arg(g.value("name").toString(), g.value("note").toString());
+                    sharedNotes[host] = prompts::sharedConcept(g.value("name").toString(), g.value("note").toString());
                 }
             }
         }
@@ -749,14 +688,11 @@ Prepared prepare(const Project &project, const QJsonObject &plan)
         for (const QString &d : std::as_const(destinations))
             if (d != here && !d.isEmpty())
                 others << "«" + d + "»";
-        QStringList out{QStringLiteral("Sono questi concetti, in quest'ordine: %1.").arg(what.join("; "))};
-        if (!others.isEmpty())
-            out << QStringLiteral("Le fonti possono contenere anche altro (le pagine sono intere): ciò che non è fra questi concetti va in "
-                                  "%1, e qui non si scrive.").arg(others.join(", "));
+        QStringList shared;
         for (const QString &id : ids)
             if (sharedNotes.contains(id))
-                out << sharedNotes.value(id) + '.';
-        return out;
+                shared << sharedNotes.value(id);
+        return prompts::onlyThese(what, others, shared);
     };
     for (const QJsonValue &v : document.value("destinazioni").toArray()) {
         const QJsonObject d = v.toObject();
@@ -794,16 +730,9 @@ Prepared prepare(const Project &project, const QJsonObject &plan)
             for (const QString &id : std::as_const(ids))
                 if (!what.contains("«" + spokenOf(id) + "»"))
                     what << "«" + spokenOf(id) + "»";
-            into.notes << (!deepening.isEmpty()
-                               ? QStringLiteral("Approfondimento della lezione del %2: %1. In fondo a quella lezione dell'argomento, come "
-                                                "`\\approfondimento{%3}` (se la lezione non c'è, in un pezzo nuovo `\\lezione{}{%2}`, al suo posto in ordine di data).")
-                                     .arg(what.join(", "), date, deepening)
-                           : !date.isEmpty()
-                               ? QStringLiteral("Della lezione del %2: %1. Nel pezzo `\\lezione{…}{%2}` dell'argomento; se non c'è, in un pezzo "
-                                                "nuovo `\\lezione{}{%2}`, al suo posto in ordine di data.").arg(what.join(", "), date)
-                               : QStringLiteral("Senza data: %1. Dove la logica dell'argomento lo vuole, o in un pezzo `\\lezione{}{}` in fondo.").arg(what.join(", ")));
+            into.notes << prompts::placeInTopic(what, date, deepening);
             if (!notes.isEmpty())
-                into.notes << "Istruzioni dell'utente: " + notes.join("; ");
+                into.notes << prompts::userInstructions(notes);
             continue;
         }
         const int n = number++;
@@ -838,19 +767,13 @@ Prepared prepare(const Project &project, const QJsonObject &plan)
         into.sources += made;
         into.named += newlesson::forAgent(project, made);
         if (!courseNotes.value(it.key()).isEmpty())
-            into.notes << QStringLiteral("Sono concetti che la lezione ha già: %1.").arg(courseNotes.value(it.key()).join("; "));
+            into.notes << prompts::knownConcepts(courseNotes.value(it.key()));
         if (!updateNotes.value(it.key()).isEmpty())
-            into.notes << QStringLiteral("Correzioni dalla versione nuova di una fonte della lezione: la versione nuova vince sul contenuto. Correggi i passi "
-                                         "della lezione che trattano questi concetti secondo la fonte nuova (che cosa è giusto, che cosa c'è e che cosa no); "
-                                         "ciò che non cambia non si riscrive, e la forma della lezione resta (titoli, riquadri, notazione, etichette, rimandi). "
-                                         "Non è un errore della fonte: non dichiararla come correzione. Se un passo da correggere è uno che l'utente ha già "
-                                         "deciso (lo strumento dubbi dice i dubbi decisi), scrivi la versione della fonte nuova e chiama segnala_dubbio con il "
-                                         "passo com'è ora e com'era: decide l'utente. I concetti: %1.").arg(updateNotes.value(it.key()).join("; "));
+            into.notes << prompts::corrections(updateNotes.value(it.key()));
     }
     for (auto it = goneTitles.begin(); it != goneTitles.end(); ++it)
         if (integrations.contains(it.key()))
-            integrations[it.key()].notes << QStringLiteral("Non toccare i passi di %1: la versione nuova della fonte non li ha più, e Texfix chiede "
-                                                            "all'utente se toglierli.").arg(it.value().join(", "));
+            integrations[it.key()].notes << prompts::goneConcepts(it.value());
     for (auto it = integrations.begin(); it != integrations.end(); ++it)
         it->notes.removeDuplicates();
     for (auto it = integrations.begin(); it != integrations.end(); ++it)
@@ -864,7 +787,7 @@ Prepared prepare(const Project &project, const QJsonObject &plan)
                                  : !f.date.isEmpty() ? QStringLiteral(" · lezione del %1").arg(f.date) : QString()), f.sources,
                           prompts::fuse(file, f.number, f.date, f.named, f.where.title)
                               + "\n- " + f.concepts.join("\n- ")
-                              + (f.notes.isEmpty() ? QString() : "\nIstruzioni dell'utente: " + f.notes.join("; "))};
+                              + (f.notes.isEmpty() ? QString() : '\n' + prompts::userInstructions(f.notes))};
         out.placements.insert(file, QJsonObject{{"argomento", f.where.topic}, {"titolo", f.where.title}, {"dopo", f.where.after},
                                                 {"gruppo", QJsonArray::fromStringList(f.where.group)}, {"posto", f.where.rank},
                                                 {"approfondimento", f.where.deepening}});

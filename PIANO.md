@@ -287,35 +287,41 @@ Il passo 7 ha fatto meno di quanto era scritto in queste voci, senza chiederlo (
 del passo 8, con le prove e le foto.
 - **S1, la finestra del lavoro in una classe sua** (come diceva il censimento): il suo stato (`m_run…`) chiuso lì,
   `Workspace` più piccolo davvero; in QML `Workspace.run…` diventa il nome nuovo; la classe chiede a `Workspace` solo
-  ciò che le serve (avviare un lavoro, la cronologia, i messaggi). Oggi è solo in un file a sé, `WorkspaceRun.cpp`.
+  ciò che le serve (avviare un lavoro, la cronologia, i messaggi). Oggi è solo in un file a sé, `WorkspaceRun.cpp`. **Fatto:** `app/RunWindow`.
 - **S1, il resto nel motore, con le prove:** ciò che mostrano le revisioni (`reviewItems`, `figureItems`) e la coda di
-  «Ridisegno le figure».
+  «Ridisegno le figure». **Fatto:** `review::shown`, `figures::placed`, `figures::Queue`.
 - **A11, il processo `claude` in un modulo:** la lettura delle righe (utilizzo, limite con l'ora, connessione, risultato)
-  è ancora scritta due volte, in `Model::ask` e in `worker::run`; la chat la fa a modo suo.
+  è ancora scritta due volte, in `Model::ask` e in `worker::run`; la chat la fa a modo suo. **Fatto:** `Model::Lines`, `Model::limitIn`.
 - **S3, il resto di `layout::lesson`:** il `Where` costruito quattro volte (`whereOf(spot)`), `measure` che rifà
-  `geometryOf`, la riga di una mossa tolta in due posti, un giro per funzione. Le prove dell'impaginazione identiche.
-- **A22, gli altri tre lavori** con `eachOne` e `jobDone`: `refreshShots`, `renderFigures`, `redoFollowing`.
+  `geometryOf`, la riga di una mossa tolta in due posti, un giro per funzione. Le prove dell'impaginazione identiche. **Fatto a metà:** `whereOf`, la geometria, `findSign`/`removeSign`; resta un giro per funzione.
+- **A22, gli altri tre lavori** con `eachOne` e `jobDone`: `refreshShots`, `renderFigures`, `redoFollowing`. **Fatto.**
 - **La prova del passo 6 come era chiesta:** il piano di una versione nuova confrontato con quello di uno smistamento
   fatto dall'inizio con la versione nuova (stesso piano, a meno delle decisioni dell'utente), con il finto modello. Oggi
-  `sortVersionFamily` controlla le famiglie delle fonti e che la mappa sappia che cosa viene dalla vecchia, non i piani.
+  `sortVersionFamily` controlla le famiglie delle fonti e che la mappa sappia che cosa viene dalla vecchia, non i piani. **Fatto:** confronta lezione per lezione le fonti originali; i piani no, perché la mappa vede le decisioni di prima (il perché è nella prova).
 - **S13:** `Project::create` riceve i file dello stile scelto (non la libreria), così il progetto nasce con lui invece di
-  nascere con quello di partenza e cambiarlo.
+  nascere con quello di partenza e cambiarlo. **Fatto.**
 - **`runPauseKeepsConversation`**, che sotto carico a volte non passa (visto al passo 3 bis, rimandato al 7 e lì
-  dimenticato): trovare il perché e renderla sicura.
+  dimenticato): trovare il perché e renderla sicura. **Fatto:** aspettava un tempo fisso, ora aspetta l'evento della conversazione.
 - **SPEC.md riletta riga per riga** contro il codice: al passo 7 ho cercato solo i nomi che non ci sono più.
 
 Trovato nel giro di controllo del 30/11/2026 (il censimento voce per voce, i documenti, i messaggi di prima, il codice):
 - **M9, mai fatto** (era del passo 7 e non l'ho elencato): `fix::lesson` con `Q_UNUSED(style)`; `Workspace::isLesson` e
-  `setProjectRules` esposti a QML senza che QML li usi; `ProjectView.save` e `saveAll` uguali.
+  `setProjectRules` esposti a QML senza che QML li usi; `ProjectView.save` e `saveAll` uguali. **Fatto.**
 - **S6, mai fatto** (passo 4-7): i prompt sparsi (Concepts, le note all'agente in Sort, Convert, Figures, StyleSwitch,
   `review::decide` con le «regole del corso» prese a mano, AgentTools, Workspace `layoutToAgent` e `recheckFigures`) in un
-  posto, `core/Prompts` o accanto.
+  posto, `core/Prompts` o accanto. **Fatto:** tutto il testo che il modello legge è in `core/Prompts`, anche le note ai
+  compiti di «Avvia» e le decisioni dell'utente per «Rivedi piano». Restano accanto ai dati solo le etichette dei dati
+  in una richiesta («P3», «SOURCE A: …», «The page of the source:»): dicono che cosa segue, non come lavorare. Le
+  regole del corso le porta anche chi verifica una trascrizione (prima no: un'istruzione dell'utente come «niente
+  esempi in più» non la sapeva), e una prova lo controlla per ogni prompt (`promptsCarryRules`). Il primo passo e la
+  mappa rifanno una risposta che non torna con una funzione sola (`askChecked`): il primo passo perdeva il motivo del
+  modello che non risponde.
 - **S1, il registro dell'impaginazione solo da Layout:** oggi lo scrivono anche `restoreManual`
-  (`WorkspaceReview.cpp`) e il JavaScript della modifica a mano (`ProjectView.qml`, che lo legge per rimetterlo).
+  (`WorkspaceReview.cpp`) e il JavaScript della modifica a mano (`ProjectView.qml`, che lo legge per rimetterlo). **Fatto:** `layout::entryOf`, `setEntry`.
 - **L'esito di «Avvia» nel piano** (`run::execute`) scrive ancora «Lezione N · titolo» con il numero provvisorio: nella
-  finestra l'avevo tolto (passo 4), nel motore no.
+  finestra l'avevo tolto (passo 4), nel motore no. **Fatto.**
 - **Due commenti** dicono ancora «Aggiungi materiale a questa lezione…» (`Sort.cpp`, `NewLesson.h`): l'interfaccia dice
-  «a questo argomento» (F3).
+  «a questo argomento» (F3). **Fatto.**
 
 - **Trovato provando la modifica a mano (30/11/2026):** se nella modifica a mano si aggiunge un paragrafo sopra il blocco
   della mossa, il paragrafo diventa un blocco nuovo con una sua mossa da rivedere, che viene prima di quella appena
@@ -325,24 +331,24 @@ Trovato nel giro di controllo del 30/11/2026 (il censimento voce per voce, i doc
 **I quasi-doppioni** (decisione dell'utente del 30/11/2026: anche ciò che sembra diverso «per poco» si accorpa, con una
 funzione sola che prende ciò che cambia come parametro; una differenza che non ha un perché è una svista). Quelli trovati:
 - **I segni delle figure `% img …`**: almeno quattro espressioni diverse (`Figures` ×2, `Layout`, `Convert`, e
-  `Review::summarize` che li conta con `count`). Una lettura sola, come i marcatori (A1).
+  `Review::summarize` che li conta con `count`). Una lettura sola, come i marcatori (A1). **Fatto:** `blocks::figureOf`, `figuresIn`.
 - **Le protezioni in `core/Fix`**: la correzione degli errori non sostituisce un testo con un marcatore o un segno di
   figura, la riscrittura delle righe solo con un marcatore. È una svista: una variante del modello può togliere un segno
-  di figura. Un controllo solo, nei due posti.
+  di figura. Un controllo solo, nei due posti. **Fatto:** `blocks::carriesMarks`.
 - **Le figure per Blocks e per Figures**: `Style::units()` dice che le figure stanno nell'ambiente dello stile e in
   `figure`, `figures::wrappers` aggiunge `center` (F13). Un disegno in `center` è una figura per il registro e un tratto di
-  testo per i blocchi e l'impaginazione. Una regola sola (un `center` è una figura se dentro c'è un disegno).
+  testo per i blocchi e l'impaginazione. Una regola sola (un `center` è una figura se dentro c'è un disegno). **Fatto:** `Units::drawn`, `blocks::drawingIn`.
 - **Le date** «gg/mm/aaaa» lette e scritte a mano in sei posti accanto a `course::dateOf`; la data a parole («5 ottobre
-  2026») in `course::nameOf`, in Concepts e in ConceptPlan (JavaScript).
+  2026») in `course::nameOf`, in Concepts e in ConceptPlan (JavaScript). **Fatto:** `course::dateOf`, `dateText`, `words::day`.
 - **I costi** «1,23 $» formattati a mano in sei posti; **`plural`** in quattro copie (tre le ha fatte la divisione di
-  Workspace al passo 7). Un posto per le parole che il programma dice (plurali, costi, date).
+  Workspace al passo 7). Un posto per le parole che il programma dice (plurali, costi, date). **Fatto:** `core/Words`.
 - **A3, i titoli `\section`**: quattro letture che sembravano cose diverse (il titolo, il conteggio dei numerati, le
-  lezioni dei `.tex` d'autore, l'inizio di un file): una lettura di una riga, con ciò che serve a ognuno.
+  lezioni dei `.tex` d'autore, l'inizio di un file): una lettura di una riga, con ciò che serve a ognuno. **Fatto:** `lessonIn`, `headingIn`, `deepeningIn`.
 - **A9, le graffe e gli ambienti aperti**: `drawingSpan`, `definitionOf`, `blocks::depthChange` e i contatori di
-  `core/Fix` contano ognuno a modo suo quanto resta aperto. Una funzione.
+  `core/Fix` contano ognuno a modo suo quanto resta aperto. Una funzione. **Fatto:** `braceBalance`, `environmentBalance`.
 - **A21, «ha un repository»**: `git::hasRepository` (solo la cartella) e `Project::hasRepository` (anche sopra). Una
-  funzione che dice qual è il repository, e le due domande da lei.
-- **A11**: vedi sopra.
+  funzione che dice qual è il repository, e le due domande da lei. **Fatto:** `git::repositoryOf`.
+- **A11**: vedi sopra. **Fatto.**
 - E un giro apposta per trovarne altri: le espressioni regolari sulla stessa sintassi (`\begin`, `\lezione`,
   `\approfondimento`, `\input`, i marcatori, i segni), le funzioni di un file copiate in un altro, le liste di nomi
   (ambienti, estensioni, stati), le costanti scritte due volte, in C++ e in QML.
@@ -352,7 +358,7 @@ funzione sola che prende ciò che cambia come parametro; una differenza che non 
   con «Carica una versione nuova…»;
 - **da fare:** una fonte senza data i cui concetti sono quasi tutti uniti a concetti di un giorno solo è di quel giorno,
   e i suoi concetti soli prendono quella data (nel piano si vede e si cambia). Nella prova del passo 4 la ricostruzione
-  dell'onda quadra delle note del 29/09 sarebbe andata nella lezione del 29/09;
+  dell'onda quadra delle note del 29/09 sarebbe andata nella lezione del 29/09; **fatto:** `concepts::inferDates`;
 - F3: «Aggiungi materiale a questo argomento…» basta così, la lezione la dicono le date.
 
 ## Passo 8 — latexgne new 2 · da fare
