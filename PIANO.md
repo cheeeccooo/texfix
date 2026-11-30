@@ -293,7 +293,7 @@ del passo 8, con le prove e le foto.
 - **A11, il processo `claude` in un modulo:** la lettura delle righe (utilizzo, limite con l'ora, connessione, risultato)
   è ancora scritta due volte, in `Model::ask` e in `worker::run`; la chat la fa a modo suo. **Fatto:** `Model::Lines`, `Model::limitIn`.
 - **S3, il resto di `layout::lesson`:** il `Where` costruito quattro volte (`whereOf(spot)`), `measure` che rifà
-  `geometryOf`, la riga di una mossa tolta in due posti, un giro per funzione. Le prove dell'impaginazione identiche. **Fatto a metà:** `whereOf`, la geometria, `findSign`/`removeSign`; resta un giro per funzione.
+  `geometryOf`, la riga di una mossa tolta in due posti, un giro per funzione. Le prove dell'impaginazione identiche. **Fatto:** `whereOf`, la geometria, `findSign`/`removeSign`; i giri sono funzioni di `layout::Pass` (`units`, `headings`, `holes`, `dropStale`), con i corpi identici; le prove passano uguali.
 - **A22, gli altri tre lavori** con `eachOne` e `jobDone`: `refreshShots`, `renderFigures`, `redoFollowing`. **Fatto.**
 - **La prova del passo 6 come era chiesta:** il piano di una versione nuova confrontato con quello di uno smistamento
   fatto dall'inizio con la versione nuova (stesso piano, a meno delle decisioni dell'utente), con il finto modello. Oggi

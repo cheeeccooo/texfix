@@ -750,54 +750,33 @@ struct Trying {
 };
 }
 
-Result lesson(const Project &project, const Style &style, const QString &file, JobControl *control)
+// Un giro dell'impaginazione di una lezione, con ciò che i giri hanno in comune: le mosse fatte in questo giro (fresh),
+// quelle di prima che restano (kept), i blocchi già provati (tried) e quelli che i titoli e i vuoti non riguardano più
+// (settled). Ogni mossa sposta ciò che segue: si va dall'alto in basso, una alla volta.
+struct Pass {
+    const Project &project;
+    const Style &style;
+    const QString &file;
+    const QString path;
+    JobControl *control;
+    Result &result;
+    QList<Move> &fresh;
+    const QList<Move> &kept;
+    QStringList &tried, &settled;
+
+    bool units();                                      // le unità a cavallo di due pagine o colonne; falso se non si misura
+    void headings();                                   // i titoli, le formule e gli elenchi rimasti in fondo
+    void holes();                                      // i grandi vuoti prima di ciò che non ci stava
+    bool dropStale(bool last);                         // le mosse superate da una fatta più in alto; vero se ha tolto
+};
+
+bool Pass::units()
 {
-    Result result;
-    const QString path = project.path(file);
-    dropChanged(project, file);                        // cambiata dall'ultima volta: ciò che sta dal punto cambiato in giù si rifà
-    {   // i blocchi senza marcatore (lezioni scritte a mano, o portate da fuori) lo prendono ora: senza, non si misurano
-        const QString text = files::read(path);
-        const QString marked = blocks::mark(text, Project::lessonOf(file, text).number, style.units());
-        if (marked != text)
-            files::write(path, marked);
-    }
-    // le decisioni prese restano: gli a capo accettati non si toccano, i blocchi lasciati com'erano non si riprovano
-    QList<Move> kept;
-    QStringList left;
-    for (const Move &m : moves(project, file)) {
-        if (m.state != "proposta" && m.state != "segnalata")
-            kept << m;                             // le decisioni prese restano; ciò che era solo proposto si rimisura
-        if (m.state == "lasciata" || m.state == "a_mano" || m.state == "agente" || m.state == "risolta" || (m.state == "accettata" && m.sign.isEmpty()))
-            left << m.block;                       // decise in altro modo: non si riprovano
-    }
-    QList<Move> fresh;
-    QStringList tried = left;
-    for (const Move &m : std::as_const(kept))          // una mossa per blocco: chi ne ha già una (fatta e da rivedere, o
-        tried << m.block;                              // decisa) non si riprova, o la sua riga finirebbe scritta due volte
-    {   // ciò che sta sopra l'ultima mossa decisa l'utente l'ha già visto e approvato: una mossa nuova lì verrebbe prima di
-        // una decisa (per esempio un paragrafo scritto nella modifica a mano sopra il blocco, che prende un marcatore suo)
-        QSet<QString> decided;
-        for (const Move &m : std::as_const(kept))
-            if (!m.pending())
-                decided.insert(m.block);
-        const QList<blocks::Block> parsed = blocks::parse(files::read(path), style.units());
-        int last = -1;
-        for (int i = 0; i < parsed.size(); ++i)
-            if (decided.contains(parsed[i].id))
-                last = i;
-        for (int i = 0; i < last; ++i)
-            if (!parsed[i].id.isEmpty())
-                tried << parsed[i].id;
-    }
-    QStringList settled;
-    // Ogni mossa sposta ciò che segue: dopo i titoli e i vuoti si riguarda da capo se qualcosa è finito a cavallo, finché
-    // un giro non cambia più niente.
-    const int SWEEPS = 8;
-    for (int sweep = 0; sweep < SWEEPS; ++sweep) {
+
     for (int round = 0; round < 40; ++round) {
         const QList<Placed> placed = measure(project, style, file, control, &result.failure);
         if (!result.failure.isEmpty())
-            return result;
+            return false;
         const Placed *problem = nullptr;
         for (const Placed &p : placed)
             if (p.kind != "testo" && p.split() && !p.block.isEmpty() && !tried.contains(p.block) && !settled.contains(p.block)) {
@@ -924,13 +903,12 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
             result.proposed += whole;
         }
     }
-    // poi ciò che non è un'unità spezzata: un titolo rimasto in fondo senza il suo testo, un grande vuoto prima di un'unità
-    const QString afterUnits = files::read(path);
-    settled += tried;
-    for (const Move &m : kept + fresh)
-        settled << m.block;
-    std::optional<Trying> looking;
-    looking.emplace(control, QStringLiteral("Impagino: titoli, formule ed elenchi rimasti in fondo a una pagina"), fresh);
+    return true;
+}
+
+void Pass::headings()
+{
+    const Trying looking(control, QStringLiteral("Impagino: titoli, formule ed elenchi rimasti in fondo a una pagina"), fresh);
     for (int round = 0; round < 12; ++round) {
         if (control)
             control->check();
@@ -1005,8 +983,11 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
             result.proposed += 1;
         }
     }
-    looking.reset();
-    looking.emplace(control, QStringLiteral("Impagino: grandi vuoti prima di ciò che non ci stava"), fresh);
+}
+
+void Pass::holes()
+{
+    const Trying looking(control, QStringLiteral("Impagino: grandi vuoti prima di ciò che non ci stava"), fresh);
     for (int round = 0; round < 40; ++round) {
         bool shrunk = false;
         // un grande vuoto: un'unità che non ci stava è passata oltre da sola. Una figura si prova a rimpicciolirla; per il
@@ -1225,12 +1206,15 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
         if (!shrunk)
             break;
     }
-    looking.reset();
+}
+
+bool Pass::dropStale(bool last)
+{
     // L'ordine conta: una mossa fatta dopo, ma più in alto nella lezione, ha spostato tutto ciò che segue. Le mosse fatte
     // prima di lei e che stanno più in basso guardavano una pagina che non c'è più: si tolgono e il giro dopo le rifà.
     // Una mossa che non cambia la pagina («invariata») non sposta niente.
     bool dropped = false;
-    if (sweep + 1 < SWEEPS) {
+    if (!last) {
         QHash<QString, int> lineOf;
         for (const blocks::Block &b : blocks::parse(files::read(path), style.units()))
             lineOf.insert(b.id, b.line);
@@ -1262,8 +1246,66 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
         }
         dropped = dropped || !stale.isEmpty();
     }
-    if (!dropped && files::read(path) == afterUnits)
-        break;
+    return dropped;
+}
+
+Result lesson(const Project &project, const Style &style, const QString &file, JobControl *control)
+{
+    Result result;
+    const QString path = project.path(file);
+    dropChanged(project, file);                        // cambiata dall'ultima volta: ciò che sta dal punto cambiato in giù si rifà
+    {   // i blocchi senza marcatore (lezioni scritte a mano, o portate da fuori) lo prendono ora: senza, non si misurano
+        const QString text = files::read(path);
+        const QString marked = blocks::mark(text, Project::lessonOf(file, text).number, style.units());
+        if (marked != text)
+            files::write(path, marked);
+    }
+    // le decisioni prese restano: gli a capo accettati non si toccano, i blocchi lasciati com'erano non si riprovano
+    QList<Move> kept;
+    QStringList left;
+    for (const Move &m : moves(project, file)) {
+        if (m.state != "proposta" && m.state != "segnalata")
+            kept << m;                             // le decisioni prese restano; ciò che era solo proposto si rimisura
+        if (m.state == "lasciata" || m.state == "a_mano" || m.state == "agente" || m.state == "risolta" || (m.state == "accettata" && m.sign.isEmpty()))
+            left << m.block;                       // decise in altro modo: non si riprovano
+    }
+    QList<Move> fresh;
+    QStringList tried = left;
+    for (const Move &m : std::as_const(kept))          // una mossa per blocco: chi ne ha già una (fatta e da rivedere, o
+        tried << m.block;                              // decisa) non si riprova, o la sua riga finirebbe scritta due volte
+    {   // ciò che sta sopra l'ultima mossa decisa l'utente l'ha già visto e approvato: una mossa nuova lì verrebbe prima di
+        // una decisa (per esempio un paragrafo scritto nella modifica a mano sopra il blocco, che prende un marcatore suo)
+        QSet<QString> decided;
+        for (const Move &m : std::as_const(kept))
+            if (!m.pending())
+                decided.insert(m.block);
+        const QList<blocks::Block> parsed = blocks::parse(files::read(path), style.units());
+        int last = -1;
+        for (int i = 0; i < parsed.size(); ++i)
+            if (decided.contains(parsed[i].id))
+                last = i;
+        for (int i = 0; i < last; ++i)
+            if (!parsed[i].id.isEmpty())
+                tried << parsed[i].id;
+    }
+    QStringList settled;
+    // Ogni mossa sposta ciò che segue: dopo i titoli e i vuoti si riguarda da capo se qualcosa è finito a cavallo, finché
+    // un giro non cambia più niente.
+    const int SWEEPS = 8;
+    Pass pass{project, style, file, path, control, result, fresh, kept, tried, settled};
+    for (int sweep = 0; sweep < SWEEPS; ++sweep) {
+        if (!pass.units())
+            return result;
+        // poi ciò che non è un'unità spezzata: un titolo rimasto in fondo senza il suo testo, un grande vuoto prima di un'unità
+        const QString afterUnits = files::read(path);
+        settled += tried;
+        for (const Move &m : kept + fresh)
+            settled << m.block;
+        pass.headings();
+        pass.holes();
+        const bool dropped = pass.dropStale(sweep + 1 == SWEEPS);
+        if (!dropped && files::read(path) == afterUnits)
+            break;
     }
     {   // com'è venuta ogni mossa fatta; e quelle di prima, che restano: la lezione è cambiata, e il loro «dopo» con lei
         bool any = !kept.isEmpty();
