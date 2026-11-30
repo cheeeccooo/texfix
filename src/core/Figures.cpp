@@ -35,9 +35,26 @@ QStringList wrappers(const Style &style)
     out.removeDuplicates();
     return out;
 }
+
+// Le immagini incluse: le opzioni (2: il file).
+const RE &included()
+{
+    static const RE re(R"(\\includegraphics\s*(\[[^\]]*\])?\s*\{([^}]+)\})");
+    return re;
 }
 
-namespace {
+// I pacchetti che un disegno chiede, con una o più righe «% package: a, b».
+QStringList packagesAsked(const QString &code)
+{
+    static const RE asked(R"(^\s*%\s*package:\s*(.+)$)", RE::MultilineOption);
+    QStringList out;
+    for (auto it = asked.globalMatch(code); it.hasNext();)
+        for (const QString &name : it.next().captured(1).split(',', Qt::SkipEmptyParts))
+            if (!out.contains(name.trimmed()))
+                out << name.trimmed();
+    return out;
+}
+
 const char *const REGISTRY = "salvataggi/figure.json";
 QMutex g_lock;                                         // il registro e le lezioni si scrivono uno alla volta
 
@@ -130,11 +147,9 @@ QString compile(const Project &project, const QString &id, const QString &code, 
     QString preamble = files::read(project.path("main.tex"));
     const qsizetype start = preamble.indexOf("\\begin{document}");
     preamble = start > 0 ? preamble.left(start) : QStringLiteral("\\documentclass[11pt,a4paper]{article}\n\\usepackage{texfix}\n");
-    static const RE asked(R"(^\s*%\s*package:\s*(.+)$)", RE::MultilineOption);
-    for (auto it = asked.globalMatch(code); it.hasNext();)
-        for (const QString &name : it.next().captured(1).split(',', Qt::SkipEmptyParts))
-            if (!preamble.contains("{" + name.trimmed() + "}"))
-                preamble += "\\usepackage{" + name.trimmed() + "}\n";
+    for (const QString &name : packagesAsked(code))
+        if (!preamble.contains("{" + name + "}"))
+            preamble += "\\usepackage{" + name + "}\n";
     files::write(dir + "/fig.tex", preamble + "\\pagestyle{empty}\n\\begin{document}\n\\setlength{\\columnseprule}{0pt}\\thispagestyle{empty}\n"
                                  // una didascalia dentro la figura (\caption) qui non ha la figura attorno: vale come dentro
                                  "\\makeatletter\\def\\@captype{figure}\\makeatother\n\\begin{center}\n" + code + "\n\\end{center}\n\\end{document}\n");
@@ -411,13 +426,12 @@ QString draw(const Project &project, const Settings &settings, const Style &styl
     }
 
     // i pacchetti che il disegno chiede entrano fra quelli del progetto
-    static const RE package(R"(^\s*%\s*package:\s*(.+)$)", RE::MultilineOption);
-    if (const auto m = package.match(code); m.hasMatch()) {
+    if (const QStringList asked = packagesAsked(code); !asked.isEmpty()) {
         QMutexLocker lock(&g_lock);
         Settings saved = Settings::load(project);
-        for (const QString &name : m.captured(1).split(',', Qt::SkipEmptyParts))
-            if (!saved.packages.contains(name.trimmed()))
-                saved.packages << name.trimmed();
+        for (const QString &name : asked)
+            if (!saved.packages.contains(name))
+                saved.packages << name;
         saved.save(project);
         project.complete();
     }
@@ -696,9 +710,8 @@ QString keyOf(const Project &project, const QString &id, const QString &lessonFi
         return {};
     QByteArray h = c.toUtf8();
     // le immagini incluse e gli stili: se cambiano, cambia la resa
-    static const RE image(R"(\\includegraphics\s*(?:\[[^\]]*\])?\s*\{([^}]+)\})");
-    for (auto it = image.globalMatch(c); it.hasNext();) {
-        const QString name = it.next().captured(1).trimmed();
+    for (auto it = included().globalMatch(c); it.hasNext();) {
+        const QString name = it.next().captured(2).trimmed();
         for (const QString &ext : {QString(), QStringLiteral(".png"), QStringLiteral(".pdf"), QStringLiteral(".jpg")})
             if (const QFileInfo f(project.path(name + ext)); f.exists())
                 h += f.lastModified().toString(Qt::ISODateWithMs).toUtf8();
@@ -723,13 +736,12 @@ int unadopted(const Project &project, const Style &style)
 int bringImages(const Project &project, const QString &lesson)
 {
     QString text = files::read(project.path(lesson));
-    static const QRegularExpression include(R"(\\includegraphics\s*(\[[^\]]*\])?\s*\{([^}]+)\})");
     const QString stem = QFileInfo(lesson).completeBaseName();
     QHash<QString, QString> moved;                     // lo stesso file incluso due volte va in imgs/ una volta
     int n = 0, next = 1;
     QString out;
     qsizetype last = 0;
-    for (auto it = include.globalMatch(text); it.hasNext();) {
+    for (auto it = included().globalMatch(text); it.hasNext();) {
         const auto m = it.next();
         const QString path = m.captured(2).trimmed();
         QString target = moved.value(path);

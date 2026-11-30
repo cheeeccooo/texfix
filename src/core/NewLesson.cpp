@@ -39,13 +39,19 @@ int nextNumber(const Project &project)
     return last + 1;
 }
 
+QString stemIn(const QString &text)
+{
+    static const RE stem(R"(^((?:src|arg)\d+))");
+    return stem.match(text).captured(1);
+}
+
 int lastFile(const Project &project)
 {
-    static const RE numbered(R"(^(?:src|arg)(\d+)$)");
     const QStringList names = QDir(project.path("src")).entryList({"*.tex"}, QDir::Files);
     int last = 0;
     for (const QString &name : std::as_const(names))
-        last = qMax(last, numbered.match(QFileInfo(name).completeBaseName()).captured(1).toInt());
+        if (const QString base = QFileInfo(name).completeBaseName(); stemIn(base) == base)
+            last = qMax(last, int(base.mid(3).toInt()));
     return last;
 }
 

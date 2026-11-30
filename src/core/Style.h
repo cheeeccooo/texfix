@@ -64,6 +64,9 @@ struct Style {
     // Una prima descrizione letta dal .sty, senza modello: ambienti, macro e colori trovati, con il ruolo proposto
     // dal nome dove si capisce. Ciò che resta senza ruolo è una domanda.
     static Style scan(const QString &name, const QString &styText);
+    // I comandi che definiscono una macro (\newcommand, \DeclareMathOperator, \def, \let…), come espressione regolare:
+    // l'unica lista, per leggere uno stile, le macro di un .tex d'autore e la definizione da portare in texfix.sty.
+    static QString definers();
 
     const Environment *environment(const QString &name) const;
     QStringList boxes() const;                                         // gli ambienti che sono unità di una lezione

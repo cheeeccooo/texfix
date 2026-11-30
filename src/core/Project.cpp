@@ -198,6 +198,14 @@ Heading headingIn(QStringView line, const QString &command)
     return out;
 }
 
+QString indentOf(const QString &line)
+{
+    qsizetype n = 0;
+    while (n < line.size() && line[n].isSpace())
+        ++n;
+    return line.left(n);
+}
+
 bool isHeading(QStringView line)
 {
     if (const QStringView t = line.trimmed(); !t.startsWith(u"\\section") && !t.startsWith(u"\\sub"))

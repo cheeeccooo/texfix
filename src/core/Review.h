@@ -61,6 +61,7 @@ struct Declared {                          // un'aggiunta o una correzione del m
     QString state;                         // aperta | tenuta | tolta
 };
 QList<Declared> declared(const Project &project, const QString &lesson);
+int declaredIn(const QString &text);        // quante aggiunte e correzioni dichiara un testo
 void keep(const Project &project, const QString &lesson, const QString &hash, bool on = true);
 void keepAll(const Project &project, const QString &lesson);
 QString drop(const Project &project, const QString &lesson, const QString &hash);      // toglie l'ambiente dal file

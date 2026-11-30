@@ -37,6 +37,8 @@ Imported import(const Project &project, const QString &styPath)
         return {QStringLiteral("Serve un file .sty."), {}, false};
     if (name == "texfix")
         return {QStringLiteral("«texfix.sty» è il file di Texfix: scegli un altro stile."), {}, false};
+    if (!fitsName(name))                               // il nome va in \RequirePackage: una parola sola
+        return {QStringLiteral("«%1»: il nome di uno stile è una parola sola (lettere, cifre, - e _). Rinomina il file e riprova.").arg(source.fileName()), {}, false};
 
     const QString target = project.path(name + ".sty");
     if (QFileInfo(target).absoluteFilePath() != source.absoluteFilePath()) {
@@ -63,8 +65,7 @@ namespace {
 // La definizione di una macro in un .sty: dal comando che la definisce fino a dove le graffe si chiudono.
 QString definitionOf(const QString &sty, const QString &macro)
 {
-    const QRegularExpression start(R"(\\(?:newcommand|renewcommand|providecommand|NewDocumentCommand|DeclareMathOperator|DeclareRobustCommand|DeclarePairedDelimiter)\*?\s*\{?\s*)"
-                                   + QRegularExpression::escape(macro) + "(?![A-Za-z@])");
+    const QRegularExpression start(Style::definers() + R"(\*?\s*\{?\s*)" + QRegularExpression::escape(macro) + "(?![A-Za-z@])");
     const auto m = start.match(sty);
     if (!m.hasMatch())
         return {};
@@ -80,7 +81,7 @@ QString definitionOf(const QString &sty, const QString &macro)
         depth += braceBalance(line);
         opened = opened || line.contains('{');
         i = end;
-        if (depth <= 0 && opened)
+        if (depth <= 0 && (opened || m.captured(0).startsWith("\\let")))   // \let\a\b non ha graffe
             break;
         ++i;
     }
@@ -288,6 +289,8 @@ QString addToLibrary(const QString &styPath)
         return QStringLiteral("Serve un file .sty.");
     if (name == "texfix" || isBundled(name))
         return QStringLiteral("«%1» è già uno stile di Texfix: scegli un altro nome.").arg(name);
+    if (!fitsName(name))
+        return QStringLiteral("«%1»: il nome di uno stile è una parola sola (lettere, cifre, - e _). Rinomina il file e riprova.").arg(source.fileName());
     QDir().mkpath(libraryHome());
     const QString target = libraryHome() + '/' + name + ".sty";
     QFile::remove(target);
@@ -314,12 +317,17 @@ bool modified(const Project &project)
     return !(a.open(QIODevice::ReadOnly) && b.open(QIODevice::ReadOnly) && a.readAll() == b.readAll());
 }
 
-QString rename(const Project &project, const QString &name)
+bool fitsName(const QString &name)
 {
     static const QRegularExpression shape(R"(^[A-Za-z][A-Za-z0-9_-]*$)");
+    return shape.match(name).hasMatch() && name != "texfix";
+}
+
+QString rename(const Project &project, const QString &name)
+{
     const QString old = projectStyle(project);
-    if (!shape.match(name).hasMatch())
-        return QStringLiteral("Il nome di uno stile è una parola sola: lettere, cifre, - e _.");
+    if (!fitsName(name))
+        return QStringLiteral("Il nome di uno stile è una parola sola: lettere, cifre, - e _ (e non «texfix»).");
     if (name == old)
         return {};
     if (name == "texfix" || isBundled(name) || library().contains(name) || QFileInfo::exists(project.path(name + ".sty")))

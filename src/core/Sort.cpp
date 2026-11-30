@@ -282,11 +282,8 @@ Outcome plan(const Project &project, const Settings &settings, const QStringList
     }
     // le sigle dei concetti sono del modello: in ciò che legge l'utente diventano il nome della lezione o della fonte
     QHash<QString, QString> spoken;
-    static const QRegularExpression lessonName(R"(^(Lezione|Argomento) (\d+) · )");
-    for (const concepts::Holder &h : std::as_const(s.course)) {
-        const auto m = lessonName.match(h.name);
-        spoken.insert(h.key, m.hasMatch() ? (m.captured(1) == "Lezione" ? QStringLiteral("la lezione %1") : QStringLiteral("l'argomento %1")).arg(m.captured(2)) : h.name);
-    }
+    for (const concepts::Holder &h : std::as_const(s.course))       // «L3»: il terzo argomento del corso
+        spoken.insert(h.key, QStringLiteral("l'argomento %1").arg(h.key.mid(1)));
     for (const concepts::Holder &h : std::as_const(s.fresh))
         spoken.insert(h.key, h.name);
     auto plain = [&](const QJsonValue &value) {

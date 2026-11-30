@@ -1,4 +1,5 @@
 #pragma once
+#include <QRegularExpression>
 
 #include <QList>
 #include <QHash>
@@ -21,6 +22,9 @@ QString prose(const QString &text);
 QString unitLatex(const QString &unit);
 // Gli ambienti delle formule in display (senza l'asterisco): l'unica lista, per i pezzi disegnati e per core/Fix.
 const QStringList &displayEnvironments();
+// Dove una riga apre (open) o chiude una formula in display: \[ e \], o gli ambienti di displayEnvironments, più quelli
+// in also (per chi conta come formula anche cases o un disegno). Dovunque nella riga.
+QRegularExpression displayEdge(bool open, const QStringList &also = {});
 // I simboli Unicode che il modello scrive, in LaTeX da formula («α» → «\alpha »): l'unica tabella, per la prosa
 // (prose) e per le formule disegnate (app/Formulas).
 const QHash<QChar, QString> &unicodeMath();

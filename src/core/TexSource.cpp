@@ -1,4 +1,5 @@
 #include "core/TexSource.h"
+#include "core/Style.h"
 #include "core/Project.h"
 #include "core/Course.h"
 
@@ -67,7 +68,7 @@ QList<Lesson> lessons(const QString &document)
 
 QStringList macros(const QString &preambleText)
 {
-    static const RE definition(R"(^[ \t]*\\(?:newcommand|renewcommand|providecommand|DeclareMathOperator|NewDocumentCommand|def|let)\b[^\n]*$)", RE::MultilineOption);
+    static const RE definition("^[ \\t]*" + Style::definers() + "[^\\n]*$", RE::MultilineOption);
     QStringList out;
     for (auto it = definition.globalMatch(preambleText); it.hasNext();)
         out << it.next().captured(0).trimmed();

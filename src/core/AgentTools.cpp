@@ -287,9 +287,8 @@ QString call(const Project &project, const Style &style, const QString &name, co
         return QStringLiteral("Proposta consegnata: l'utente la vede accanto al profilo che c'è e decide. Ora fermati.");
     }
     if (name == "proponi_stile") {
-        static const QRegularExpression shape(R"(^[A-Za-z][A-Za-z0-9_-]*$)");
         const QString styleName = arguments.value("nome").toString().trimmed(), sty = arguments.value("sty").toString();
-        if (!shape.match(styleName).hasMatch() || styleName == "texfix")
+        if (!styleswitch::fitsName(styleName))
             return fail(QStringLiteral("Il nome dello stile è una parola sola: lettere, cifre, - e _ (e non «texfix»)."));
         QJsonObject description = arguments.value("descrizione").toObject();
         description["formato"] = 1;

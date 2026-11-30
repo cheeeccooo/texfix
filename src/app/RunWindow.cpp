@@ -1,6 +1,7 @@
 // La finestra del lavoro di «Avvia»: ciò che chi guarda vede (cantieri, chiamate, passi, flussi, esito), dagli eventi del
 // lavoro; si salva in vista.json e si rilegge alla riapertura. L'orchestrazione (avviare, riprendere, annullare) è di Workspace.
 #include "RunWindow.h"
+#include "core/NewLesson.h"
 
 #include "core/Files.h"
 #include "core/Model.h"
@@ -187,8 +188,7 @@ void RunWindow::event(const QJsonObject &e)
         if (!key.isEmpty() && !m_siteAt.contains(key) && m_siteAt.contains(texsource::parseSpec(key).path))
             key = texsource::parseSpec(key).path;
         if (key.isEmpty()) {                           // una chiamata partita da un thread senza cantiere: dalla lezione nell'etichetta
-            static const QRegularExpression lesson(R"(^((?:src|arg)\d+))");
-            key = m_lessonSite.value(lesson.match(e.value("etichetta").toString()).captured(1));
+            key = m_lessonSite.value(newlesson::stemIn(e.value("etichetta").toString()));
         }
         if (!m_callAt.contains(id)) {
             m_callAt.insert(id, int(m_calls.size()));

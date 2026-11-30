@@ -88,6 +88,7 @@ private:
 
 // Il testo di una riga senza il suo commento (un % non preceduto da \).
 QStringView uncommented(QStringView line);
+QString indentOf(const QString &line);      // gli spazi all'inizio della riga, per scrivere una riga nuova allo stesso rientro
 // Dove si chiude il gruppo {…} che si apre in `open` (le graffe dentro bilanciate, \{ e \} non contano); -1 se non si
 // apre lì o non si chiude.
 qsizetype closingBrace(QStringView text, qsizetype open);

@@ -26,10 +26,16 @@ bool structural(const QString &line)
     return opens(line);
 }
 
-QString unitOf(const QString &line, const Units &units)
+// L'ambiente che si apre all'inizio della riga (già senza rientro); vuoto se non comincia con un \begin.
+QString beginOf(const QString &line)
 {
     static const RE begin(R"(^\\begin\{([A-Za-z]+\*?)\})");
-    const QString env = begin.match(line).captured(1);
+    return begin.match(line).captured(1);
+}
+
+QString unitOf(const QString &line, const Units &units)
+{
+    const QString env = beginOf(line);
     if (units.boxes.contains(env))
         return env;
     return units.figures.contains(env) ? QStringLiteral("figura") : QString();
@@ -43,8 +49,7 @@ QString unitAt(const QStringList &lines, qsizetype i, const Units &units)
     const QString line = lines[i].trimmed();
     if (const QString unit = unitOf(line, units); !unit.isEmpty())
         return unit;
-    static const RE begin(R"(^\\begin\{([A-Za-z]+\*?)\})");
-    if (!units.drawn.contains(begin.match(line).captured(1)))
+    if (!units.drawn.contains(beginOf(line)))
         return {};
     QStringList body;
     int depth = 0;
@@ -102,6 +107,13 @@ bool opens(QStringView line)
         return false;
     return isHeading(t) || t.startsWith(u"\\label{") || (t.startsWith(u"\\lezione") && lessonIn(t).found)
            || (t.startsWith(u"\\approfondimento") && !deepeningIn(t).isNull());
+}
+
+bool endsParagraph(QStringView line)
+{
+    const QStringView t = line.trimmed();
+    static const RE structure(R"(^(\\begin\{|\\end\{|\\\[|\\\]|\\paragraph|\\item\b|\\caption|\\includegraphics|\\imgslot|\$\$))");
+    return t.isEmpty() || t.startsWith(u'%') || opens(t) || structure.matchView(t).hasMatch();
 }
 
 QString drawingIn(const QString &tex)
@@ -252,17 +264,16 @@ QString mark(const QString &tex, int lesson, const Units &units, const std::func
         ++n;
     }
     QStringList lines = tex.split('\n');
-    static const RE lead(R"(^\s*)");
     QList<std::pair<int, QString>> inserts;            // dal fondo, così le righe sopra non si spostano
     for (const Block &block : all) {
         if (block.marker && block.id.isEmpty()) {     // un marcatore senza numero: il numero, la fonte resta
-            const QString indent = lead.match(lines[block.marker - 1]).captured(0);
+            const QString indent = indentOf(lines[block.marker - 1]);
             lines[block.marker - 1] = indent + markerLine(QStringLiteral("L%1.%2").arg(lesson).arg(n++), block.source);
             continue;
         }
         if (block.marker)
             continue;
-        const QString indent = lead.match(lines[block.line - 1]).captured(0);
+        const QString indent = indentOf(lines[block.line - 1]);
         inserts.prepend({block.line - 1, indent + markerLine(QStringLiteral("L%1.%2").arg(lesson).arg(n++), source ? source(block) : QString())});
     }
     for (const auto &[at, marker] : inserts)

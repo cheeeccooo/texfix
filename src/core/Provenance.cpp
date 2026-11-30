@@ -12,12 +12,6 @@
 namespace tx::provenance {
 
 namespace {
-// «appunti.pdf p.2», «dispensa.tex r.10-80», «note.md» → il nome della fonte
-QString sourceName(const QString &text)
-{
-    static const QRegularExpression tail(R"(\s+(?:pp?\.|r\.)\s*\d.*$)");
-    return QString(text).remove(tail).trimmed();
-}
 QString markOf(int index)
 {
     return index < 26 ? QString(QChar('A' + index)) : QStringLiteral("%1%2").arg(QChar('A' + index / 26 - 1)).arg(QChar('A' + index % 26));
@@ -30,7 +24,7 @@ QList<Source> sources(const Project &project, const Style &style)
     QStringList seen;
     for (const QString &lesson : project.inputs()) {
         for (const blocks::Block &block : blocks::parse(files::read(project.path(lesson)), style.units())) {
-            const QString name = sourceName(block.source);
+            const QString name = blocks::sourceName(block.source);
             if (name.isEmpty() || seen.contains(name))
                 continue;
             seen << name;
@@ -53,7 +47,7 @@ QList<Tag> tags(const Project &project, const Style &style, const QString &pdf, 
             lessons = {lesson};
     for (const QString &lesson : std::as_const(lessons)) {
         for (const blocks::Block &block : blocks::parse(files::read(project.path(lesson)), style.units())) {
-            const QString name = sourceName(block.source);
+            const QString name = blocks::sourceName(block.source);
             if (name.isEmpty())
                 continue;
             if (control)

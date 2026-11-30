@@ -356,6 +356,21 @@ funzione sola che prende ciò che cambia come parametro; una differenza che non 
   Course). Le differenze erano sviste: un `\label` sotto un titolo, o un `\approfondimento`, diventava un blocco di
   testo a sé con un marcatore suo, e l'a capo prima di un riquadro lasciava indietro `\section` e `\lezione`.
   **Fatto:** `blocks::opens`, `isHeading`; prova in `blockMarkers`.
+- **Il giro sulle espressioni regolari** (30/11/2026, un centinaio lette a coppie). Accorpate, con le sviste che
+  nascondevano: la fine di una formula in display (tre copie in Layout con quattro ambienti invece degli otto di Fix:
+  `eqnarray`, `flalign`, `alignat` e `displaymath` non contavano; e solo a inizio riga) → `snippets::displayEdge`; la fine
+  di un paragrafo (Fix e Layout, Layout con metà dei casi: un `\item` dopo una formula sembrava il suo commento) →
+  `blocks::endsParagraph`; i pacchetti chiesti da un disegno (due letture: una prendeva solo la prima riga
+  «% package:», e gli altri pacchetti non entravano nel progetto) → `packagesAsked`; `\includegraphics` ×2 →
+  `included`; l'ambiente all'inizio di una riga ×2 → `beginOf`; il nome di una fonte senza le pagine (Blocks e
+  Provenance, con due regole) → `blocks::sourceName`; il nome di uno stile (AgentTools e StyleSwitch; un `.sty`
+  importato o messo in libreria con uno spazio nel nome non era controllato e rompeva `\RequirePackage`) →
+  `styleswitch::fitsName`; i comandi che definiscono una macro (tre liste: le macro d'autore perdevano
+  `\DeclarePairedDelimiter` e `\DeclareRobustCommand`, lo stile `\def` e `\let`) → `Style::definers`; l'area del
+  testo letta due volte dal log → `Geometry::written`; le aggiunte e correzioni contate a parte → `review::declaredIn`;
+  il nome di un file di lezione ×2 → `newlesson::stemIn`; il nome di un argomento scritto e poi riletto con
+  un'espressione (con un ramo «Lezione» che non poteva più capitare) → la sua sigla; il rientro di una riga ×4 →
+  `indentOf`. Prove in `texSources`, `styleLibrary`.
 - E un giro apposta per trovarne altri: le espressioni regolari sulla stessa sintassi (`\begin`, `\lezione`,
   `\approfondimento`, `\input`, i marcatori, i segni), le funzioni di un file copiate in un altro, le liste di nomi
   (ambienti, estensioni, stati), le costanti scritte due volte, in C++ e in QML.

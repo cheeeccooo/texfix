@@ -40,7 +40,7 @@ struct Unit {
 // Una lezione del corso o una fonte nuova, con i suoi concetti.
 struct Holder {
     QString key;                           // «L3», «A»
-    QString name;                          // come lo dice il piano: «Lezione 3 · Filtri…», «labss1 · 20 ottobre»
+    QString name;                          // come lo dice il piano: «Argomento 3 · Filtri…», «labss1 · 20 ottobre»
     QString source;                        // la lezione (src/…) o la fonte (fonti/coda/…, anche «file.tex@data»)
     bool course = false;
     QList<Concept> concepts;

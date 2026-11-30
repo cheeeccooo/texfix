@@ -14,6 +14,8 @@ namespace tx::newlesson {
 int nextNumber(const Project &project);
 // Il numero dell'ultimo file srcN o argN, anche di quelli che ora stanno dentro un argomento (le lezioni che il progetto per
 // argomento ricorda per il ritorno per data): il prossimo file nuovo è quello dopo.
+// Il nome di un file di lezione (senza .tex: «src12», «arg3») all'inizio di un testo; vuoto se non comincia così.
+QString stemIn(const QString &text);
 int lastFile(const Project &project);
 // Porta dei file fra le fonti da convertire (un nome già preso diventa «nome (2)»). Restituisce dove sono finiti,
 // relativi alla radice; ciò che è già in fonti/coda resta dov'è. Una cartella si scende fino in fondo, senza i nascosti, e

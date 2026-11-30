@@ -28,6 +28,12 @@ const QStringList &displayEnvironments()
     return names;
 }
 
+QRegularExpression displayEdge(bool open, const QStringList &also)
+{
+    const QString names = (displayEnvironments() + also).join('|');
+    return QRegularExpression(open ? QStringLiteral(R"(\\\[|\\begin\{(%1)\*?\})").arg(names) : QStringLiteral(R"(\\\]|\\end\{(%1)\*?\})").arg(names));
+}
+
 namespace {
 using RE = QRegularExpression;
 

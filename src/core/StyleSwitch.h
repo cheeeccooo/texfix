@@ -34,6 +34,8 @@ QString libraryFile(const QString &name);
 bool modified(const Project &project);
 // Lo stile del progetto cambia nome: il file, \ProvidesPackage, la descrizione, le impostazioni e texfix.sty. Il nome
 // è una parola sola (lettere, cifre, - e _), libero nella libreria. Vuoto se è andata.
+// Un nome che uno stile può avere: una parola sola (lettere, cifre, - e _, prima una lettera), e non «texfix».
+bool fitsName(const QString &name);
 QString rename(const Project &project, const QString &name);
 // Lo stile del progetto va nella libreria con il nome `name` (se è un altro, prima cambia nome nel progetto). Un nome
 // della libreria si sostituisce solo con replace, e mai uno stile di Texfix. Vuoto se è andata.

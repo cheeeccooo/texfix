@@ -1,4 +1,5 @@
 #include "core/Convert.h"
+#include "core/Review.h"
 
 #include "core/Blocks.h"
 #include "core/Figures.h"
@@ -442,11 +443,10 @@ void Convert::assemble(Work &work) const
     if (!doubts.isEmpty())
         files::writeObject(m_project.path(doubtsFile(work.file)), QJsonObject{{"dubbi", doubts}});
 
-    static const RE declared(R"(\\begin\{(?:correction|addedtext)\})");
     work.lesson.title = title;
     work.lesson.doubts = int(doubts.size());
     work.lesson.figures = figures;
-    work.lesson.corrections = int(text.count(declared));
+    work.lesson.corrections = review::declaredIn(text);
 }
 
 Convert::Result Convert::run(const QStringList &sources, const QHash<QString, Wanted> &wanted)

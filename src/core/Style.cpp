@@ -141,6 +141,12 @@ QString hex(int r, int g, int b)
 }
 }
 
+QString Style::definers()
+{
+    return QStringLiteral(R"(\\(?:newcommand|renewcommand|providecommand|NewDocumentCommand|DeclareMathOperator|DeclareRobustCommand|)"
+                          R"(DeclarePairedDelimiter|def|let)(?![A-Za-z]))");
+}
+
 Style Style::scan(const QString &name, const QString &styText)
 {
     Style s;
@@ -209,8 +215,7 @@ Style Style::scan(const QString &name, const QString &styText)
     }
 
     // le macro: i comandi che lo stile offre (non quelli interni, con @)
-    static const RE macro(
-        R"(\\(?:newcommand|renewcommand|providecommand|NewDocumentCommand|DeclareMathOperator|DeclareRobustCommand|DeclarePairedDelimiter)\*?\s*\{?\s*(\\[A-Za-z]+)(?![A-Za-z@]))");
+    static const RE macro(definers() + R"(\*?\s*\{?\s*(\\[A-Za-z]+)(?![A-Za-z@]))");
     static const QSet<QString> internal{"\\thesection", "\\thesubsection", "\\thesubsubsection", "\\theequation", "\\thefigure",
                                         "\\contentsname", "\\figurename", "\\tableofcontents", "\\headrulewidth", "\\footrulewidth",
                                         "\\sectionmark", "\\subsectionmark", "\\familydefault", "\\rmdefault", "\\numberline"};

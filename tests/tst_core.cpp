@@ -2806,6 +2806,14 @@ private slots:
         QCOMPARE(lessons[0].text, "Prima.\nDue righe.");
         QCOMPARE(lessons[1].heading, "Lezione del 22 ottobre 2026");
         QCOMPARE(texsource::macros(texsource::preamble(doc)), QStringList{"\\newcommand{\\RR}{\\mathbb{R}}"});
+        // le macro definite in un modo qualunque, con la stessa lista dello stile (Style::definers)
+        QCOMPARE(texsource::macros("\\DeclarePairedDelimiter\\abs{\\lvert}{\\rvert}\n\\DeclareRobustCommand{\\x}{y}\n\\def\\z{w}\n\\default\n").size(), 3);
+        QCOMPARE(Style::scan("s", "\\def\\vett#1{\\mathbf{#1}}\n\\let\\phi\\varphi\n\\def\\@x{}\n").macros.size(), 2);
+        // che cosa chiude un paragrafo, e dove una formula si apre o si chiude: le stesse regole per Fix e Layout
+        QVERIFY(blocks::endsParagraph(u"\\item a") && blocks::endsParagraph(u"\\lezione{}{}") && blocks::endsParagraph(u"  ")
+                && blocks::endsParagraph(u"\\end{align}") && !blocks::endsParagraph(u"Testo \\item"));
+        QVERIFY(snippets::displayEdge(false).match("  a &= b \\end{eqnarray*}").hasMatch());
+        QVERIFY(snippets::displayEdge(true, {"cases"}).match("\\begin{cases}").hasMatch() && !snippets::displayEdge(true).match("\\begin{cases}").hasMatch());
         QVERIFY(texsource::workerText(doc, QDate(2026, 10, 22)).endsWith("% \\newcommand{\\RR}{\\mathbb{R}}\n\nSeconda. $\\RR$"));
         QVERIFY(texsource::lessons("\\begin{document}\\section{Introduzione}x\\end{document}").isEmpty());   // non è diviso in lezioni
         QCOMPARE(texsource::parseSpec("fonti/coda/a.tex@2026-10-20").path, "fonti/coda/a.tex");
@@ -2996,6 +3004,10 @@ private slots:
         QVERIFY(styleswitch::modified(p));
         QVERIFY(!styleswitch::saveToLibrary(p, "science_default").isEmpty());          // uno stile di Texfix
         QVERIFY(!styleswitch::saveToLibrary(p, "due parole").isEmpty());
+        files::write(out.filePath("mio stile.sty"), "\\ProvidesPackage{mio stile}\n");               // un file con un nome che non va in \RequirePackage
+        QVERIFY(!styleswitch::addToLibrary(out.filePath("mio stile.sty")).isEmpty());
+        QVERIFY(!styleswitch::import(p, out.filePath("mio stile.sty")).error.isEmpty());
+        QFile::remove(out.filePath("mio stile.sty"));
         QCOMPARE(styleswitch::saveToLibrary(p, "fisica"), QString());
         QCOMPARE(Settings::load(p).style, "fisica");
         QVERIFY(QFileInfo::exists(p.path("fisica.sty")) && !QFileInfo::exists(p.path("science_default.sty")));

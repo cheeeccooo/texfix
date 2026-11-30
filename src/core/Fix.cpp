@@ -43,14 +43,6 @@ Measure measure(const Project &project, const QString &file, JobControl *control
     return m;
 }
 
-// Una riga che chiude un paragrafo di testo: vuota, un marcatore, l'inizio o la fine di un ambiente, un titolo, un display.
-bool boundary(const QString &line)
-{
-    const QString t = line.trimmed();
-    static const RE structure(R"(^(\\begin\{|\\end\{|\\\[|\\\]|\\(sub)*section|\\paragraph|\\lezione|\\item\b|\\label\{|\\caption|\\includegraphics|\\imgslot|\$\$))");
-    return t.isEmpty() || t.startsWith('%') || structure.match(t).hasMatch();
-}
-
 // Una riga di struttura che porta testo e comincia un paragrafo: `\item …`, `\paragraph{Titolo.} …` con il testo dopo.
 // Nei paragrafi la si prende (un avviso su una voce d'elenco di una riga è un avviso su quella riga), ma non la si
 // attraversa salendo: la voce prima è un altro paragrafo.
@@ -71,8 +63,7 @@ bool titled(const QString &line)
 // La formula in display che contiene le righe first..last (da 1), dall'apertura alla chiusura; {0, 0} se non c'è.
 std::pair<int, int> display(const QStringList &lines, int first, int last)
 {
-    static const QString names = snippets::displayEnvironments().join('|');
-    static const RE open(QStringLiteral(R"(\\\[|\\begin\{(%1)\*?\})").arg(names)), close(QStringLiteral(R"(\\\]|\\end\{(%1)\*?\})").arg(names));
+    static const RE open = snippets::displayEdge(true), close = snippets::displayEdge(false);
     first = qBound(1, first, int(lines.size()));
     last = qBound(first, last, int(lines.size()));
     int o = 0;
@@ -139,8 +130,7 @@ QString applyReplacements(QString text, const QJsonArray &list)
 std::pair<int, int> paragraph(const QStringList &allLines, int first, int last)
 {
     // ciò che sta dentro una formula in display non è testo: per questa ricerca vale come una riga vuota
-    static const QString names = (snippets::displayEnvironments() + QStringList{"cases", "tikzpicture"}).join('|');
-    static const RE open(QStringLiteral(R"(\\\[|\\begin\{(%1)\*?\})").arg(names)), close(QStringLiteral(R"(\\\]|\\end\{(%1)\*?\})").arg(names));
+    static const RE open = snippets::displayEdge(true, {"cases", "tikzpicture"}), close = snippets::displayEdge(false, {"cases", "tikzpicture"});
     QStringList lines = allLines;
     bool inside = false;
     for (QString &line : lines) {
@@ -152,7 +142,7 @@ std::pair<int, int> paragraph(const QStringList &allLines, int first, int last)
     first = qBound(1, first, int(lines.size()));
     last = qBound(first, last, int(lines.size()));
     // pura struttura: una riga di struttura senza testo suo
-    auto pure = [&](int i) { return boundary(lines[i - 1]) && !head(lines[i - 1]); };
+    auto pure = [&](int i) { return blocks::endsParagraph(lines[i - 1]) && !head(lines[i - 1]); };
     int a = first, b = last;
     if (!titled(lines[a - 1]))
         while (a <= b && pure(a))                       // l'avviso può cominciare su una riga di struttura
@@ -167,12 +157,12 @@ std::pair<int, int> paragraph(const QStringList &allLines, int first, int last)
     while (b > a && pure(b))
         --b;
     if (!head(lines[a - 1]) && !titled(lines[a - 1])) {
-        while (a > 1 && !boundary(lines[a - 2]))
+        while (a > 1 && !blocks::endsParagraph(lines[a - 2]))
             --a;
         if (a > 1 && head(lines[a - 2]))                // la riga della voce, o del titolo del paragrafo, è sua
             --a;
     }
-    while (b < lines.size() && !boundary(lines[b]))
+    while (b < lines.size() && !blocks::endsParagraph(lines[b]))
         ++b;
     return {a, b};
 }

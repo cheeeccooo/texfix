@@ -177,9 +177,26 @@ QString reopen(const Project &project, const QString &lesson, const QString &id,
     });
 }
 
-QList<Declared> declared(const Project &project, const QString &lesson)
+namespace {
+// Un'aggiunta o una correzione dichiarata nel testo: l'ambiente (1) e ciò che c'è dentro (2).
+const QRegularExpression &declaredEnvironment()
 {
     static const QRegularExpression env(R"(\\begin\{(addedtext|correction)\}(.*?)\\end\{\1\})", QRegularExpression::DotMatchesEverythingOption);
+    return env;
+}
+}
+
+int declaredIn(const QString &text)
+{
+    int n = 0;
+    for (auto it = declaredEnvironment().globalMatch(text); it.hasNext(); it.next())
+        ++n;
+    return n;
+}
+
+QList<Declared> declared(const Project &project, const QString &lesson)
+{
+    const QRegularExpression &env = declaredEnvironment();
     QList<Declared> out;
     const QJsonObject saved = files::readObject(project.path(DECLARED));
     QJsonArray kept;                               // l'impronta è del contenuto: vale anche se il pezzo ha cambiato file

@@ -37,6 +37,9 @@ QString drawingIn(const QString &tex);
 // Una riga che apre ciò che segue e va con lui: un titolo (\section, \subsection, \subsubsection), \lezione,
 // \approfondimento, un \label su una riga sua. Non è un blocco a sé, e un a capo prima del blocco va prima di lei.
 bool opens(QStringView line);
+// Una riga che chiude un paragrafo di testo: vuota, un commento (anche un marcatore), ciò che apre un blocco, l'inizio o
+// la fine di un ambiente, una formula in display, una voce d'elenco, \paragraph, una didascalia, un'immagine.
+bool endsParagraph(QStringView line);
 
 QList<Block> parse(const QString &tex, const Units &units);
 // L'unico modo di leggere un marcatore: quello di una riga (anche senza numero, «% @L · fonte»), o niente.

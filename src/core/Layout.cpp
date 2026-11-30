@@ -5,6 +5,7 @@
 #include "core/Compiler.h"
 #include "core/Files.h"
 #include "core/Job.h"
+#include "core/Snippets.h"
 #include "core/SyncTex.h"
 #include "core/Tools.h"
 
@@ -93,6 +94,13 @@ QString textHash(const QString &text)
 }
 
 
+// Una riga in cui finisce una formula in display (gli stessi ambienti che conosce core/Fix).
+const QRegularExpression &displayEnd()
+{
+    static const QRegularExpression re = snippets::displayEdge(false);
+    return re;
+}
+
 // La riga in cui mettere l'a capo pagina per portare il blocco in cima: prima del suo marcatore e dei titoli che lo aprono.
 int groupStart(const QStringList &lines, const blocks::Block &block)
 {
@@ -132,6 +140,7 @@ struct Geometry {
     QString pdf;
     double textTop = 0, textHeight = 1, pageWidth = 1, pageHeight = 1;
     bool twoColumns = false;
+    bool written = false;                              // l'area del testo l'ha scritta il documento (texfix.sty, nel log)
 };
 Geometry geometryOf(const Project &project, const Style &style, const QString &lesson)
 {
@@ -145,6 +154,7 @@ Geometry geometryOf(const Project &project, const Style &style, const QString &l
     if (const auto m = text.match(files::read(g.pdf.chopped(4) + ".log")); m.hasMatch()) {
         g.textTop = m.captured(1).toDouble() * 72.0 / 72.27;
         g.textHeight = qMax(1.0, m.captured(2).toDouble() * 72.0 / 72.27);
+        g.written = true;
     }
     return g;
 }
@@ -322,10 +332,9 @@ QList<Placed> measure(const Project &project, const Style &style, const QString 
         raw << Raw{Placed{block.id, block.kind, block.title, block.line, slot(first), slot(last), 0}, first.y};
     }
     // dove sta il testo nella pagina lo dice il documento stesso, nel log (texfix.sty); senza, ciò che si è visto
-    static const QRegularExpression geometry(R"(TEXFIX pagina: alto (-?[\d.]+)pt, testo ([\d.]+)pt)");
-    if (const auto m = geometry.match(files::read(built.pdf.chopped(4) + ".log")); m.hasMatch()) {
-        textTop = m.captured(1).toDouble() * 72.0 / 72.27;   // da punti di TeX a punti del PDF
-        textBottom = textTop + m.captured(2).toDouble() * 72.0 / 72.27;
+    if (geometry0.written) {
+        textTop = geometry0.textTop;
+        textBottom = textTop + geometry0.textHeight;
     }
     const double textHeight = qMax(1.0, textBottom - textTop);
     for (Raw &r : raw) {
@@ -426,8 +435,7 @@ bool breakInside(const Project &project, const Style &style, const QString &file
         int last = seam - 1;                           // l'ultima riga piena prima della cucitura
         while (last > block.line && lines[last - 1].trimmed().isEmpty())
             --last;
-        static const QRegularExpression lead(R"(^\s*)");
-        const QString sign = lead.match(lines[last - 1]).captured(0) + style.breakCommand + " % impaginazione";
+        const QString sign = indentOf(lines[last - 1]) + style.breakCommand + " % impaginazione";
         lines.insert(seam, sign);                      // fra due righe vuote
         lines.insert(seam + 1, QString());
         double hole = 1;
@@ -607,8 +615,7 @@ bool shrink(const Project &project, const Style &style, const QString &file, con
     if (original[first].contains("scalebox"))
         return false;
     const int wideBefore = wideLines(project, file);   // la mossa non deve far uscire niente dalla colonna
-    static const QRegularExpression lead(R"(^\s*)");
-    const QString indent = lead.match(original[first]).captured(0);
+    const QString indent = indentOf(original[first]);
     for (const double scale : {0.85, 0.7, 0.55}) {
         QStringList lines = original;
         const QString open = indent + QStringLiteral("\\scalebox{%1}{% impaginazione").arg(scale);
@@ -656,18 +663,16 @@ bool breakBefore(const Project &project, const Style &style, const QString &file
     int at = line;                                     // la riga (da 1) prima della quale va l'a capo
     bool above = false, mid = false;
     if (exact) {                                       // subito dopo una formula il paragrafo continua: niente rientro
-        static const QRegularExpression displayEnd(R"(^\s*(\\\]|\\end\{(align|equation|gather|multline)\*?\}))");
         int k = at - 1;
         while (k > 1 && lines[k - 1].trimmed().isEmpty())
             --k;
-        mid = k >= 1 && displayEnd.match(lines[k - 1]).hasMatch();
+        mid = k >= 1 && displayEnd().match(lines[k - 1]).hasMatch();
     }
     if (!exact) {
         // il paragrafo comincia dopo una riga vuota, o dopo la formula di prima: lì la frase che introduce questa è già
         // un capoverso a sé nel PDF, anche se nel sorgente il paragrafo continua
-        static const QRegularExpression displayEnd(R"(^\s*(\\\]|\\end\{(align|equation|gather|multline)\*?\}))");
         while (at > block.line && !lines[at - 2].trimmed().isEmpty()) {
-            if (at < line && displayEnd.match(lines[at - 2]).hasMatch()) {
+            if (at < line && displayEnd().match(lines[at - 2]).hasMatch()) {
                 mid = true;
                 break;
             }
@@ -692,9 +697,8 @@ bool breakBefore(const Project &project, const Style &style, const QString &file
         int last = at - 1;                             // l'ultima riga piena prima
         while (last > 1 && lines[last - 1].trimmed().isEmpty())
             --last;
-        static const QRegularExpression lead(R"(^\s*)");
         // dopo una formula il paragrafo continuava: ciò che segue l'a capo non deve prendere il rientro
-        sign = lead.match(lines[at - 1]).captured(0) + (box ? style.breakCommand : QStringLiteral("\\par\\newpage"))
+        sign = indentOf(lines[at - 1]) + (box ? style.breakCommand : QStringLiteral("\\par\\newpage"))
                + (mid ? QStringLiteral("\\noindent") : QString()) + " % impaginazione";
         after = lines[last - 1];
     }
@@ -1046,15 +1050,14 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
                 }
                 again = true;                          // riuscita o no, si è ricompilato
             };
-            static const QRegularExpression displayEnd(R"(^\s*(\\\]|\\end\{(align|equation|gather|multline)\*?\}))");
             static const QRegularExpression listBegin(R"(^\s*\\begin\{(itemize|enumerate)\})"), listEnd(R"(^\s*\\end\{(itemize|enumerate)\})");
             const QString side = style.twoColumns() ? QStringLiteral("colonna") : QStringLiteral("pagina");
             for (int i = 1; i + 1 < lines.size() && !again; ++i) {
                 if (control)
                     control->check();
-                if (displayEnd.match(lines[i]).hasMatch()) {
+                if (displayEnd().match(lines[i]).hasMatch()) {
                     const QString next = lines[i + 1].trimmed();
-                    if (next.isEmpty() || next.startsWith('%') || next.startsWith("\\begin") || next.startsWith("\\end") || next.startsWith("\\["))
+                    if (blocks::endsParagraph(next))
                         continue;                      // dopo la formula comincia altro: non è il suo commento
                     Where formula;
                     for (int k = i; k >= i - 3 && k >= 1 && !formula.ok; --k)
@@ -1069,8 +1072,7 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
                         static const QRegularExpression stop(R"(\.\s*(\\\\)?\s*$)"), sentence(R"(^(\\(textbf|emph|textit)\{)?\p{Lu})", QRegularExpression::UseUnicodePropertiesOption);
                         if (stop.match(uncommented(lines[k]).toString()).hasMatch() && sentence.match(next).hasMatch()) {
                             int last = i + 1;          // l'ultima riga (da 0) del paragrafo della frase nuova
-                            static const QRegularExpression ends(R"(^\s*(%|\\\[|\\begin\{|\\end\{|\\(sub)*section|\\paragraph)|^\s*$)");
-                            while (last + 1 < lines.size() && !ends.match(lines[last + 1]).hasMatch())
+                            while (last + 1 < lines.size() && !blocks::endsParagraph(lines[last + 1]))
                                 ++last;
                             const Where start = whereStarts(project, g, file, i + 2), end = whereEnds(project, g, file, last + 1);
                             const QString kind = [&] { for (const blocks::Block &b : parsed) if (i + 2 >= b.line && i + 2 <= b.endLine) return b.kind; return QString(); }();
