@@ -209,8 +209,10 @@ Result run(const Project &project, const Settings &settings, const Style &style,
                 const QJsonObject line = QJsonDocument::fromJson(buffer.left(end)).object();
                 buffer.remove(0, end + 1);
                 usage::record(line);                   // la barra dell'utilizzo
-                if (!line.value("session_id").toString().isEmpty())
-                    out.session = line.value("session_id").toString();
+                if (const QString said = line.value("session_id").toString(); !said.isEmpty() && said != out.session) {
+                    out.session = said;                // la conversazione c'è: da qui una pausa la tiene
+                    report(QStringLiteral("in_corso"), {{"sessione", said}});
+                }
                 if (line.value("type").toString() == "result")
                     result = line;
                 for (const QJsonValue &said : lines(line, project.root(), &names)) {

@@ -3892,12 +3892,14 @@ private slots:
         QFile(dir.filePath("claude")).setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
         qputenv("TEXFIX_CLAUDE", dir.filePath("claude").toUtf8());
         JobControl control;
+        std::atomic<bool> begun{false};                 // l'agente ha detto la sua conversazione: un segnale, non un tempo fisso
+        control.onEvent = [&](const QJsonObject &e) { if (e.value("sessione").toString() == "s1") begun = true; };
         auto running = std::async(std::launch::async, [&] { return run::execute(p, Settings::load(p), Style::classic(), "20261123-120000", &control); });
         QElapsedTimer waited;
         waited.start();
-        while (waited.elapsed() < 20000 && run::load(p, "20261123-120000").value("compiti").toArray().at(0).toObject().value("stato").toString() != "in_corso")
-            QThread::msleep(100);
-        QThread::msleep(1500);                                                          // la conversazione è cominciata
+        while (waited.elapsed() < 30000 && !begun)
+            QThread::msleep(50);
+        QVERIFY(begun);
         files::write(p.path("src/src1.tex"), "\\section{Limiti}\n\\lezione{1}{01/10/2026}\n\nIl limite.\n\nMezzo esempio.\n");   // l'agente, a metà
         control.stop();
         const run::Result first = running.get();
