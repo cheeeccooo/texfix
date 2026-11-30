@@ -3,6 +3,9 @@
 #include "core/Job.h"
 
 #include <QJsonValue>
+#include <QProcess>
+
+#include <functional>
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -52,6 +55,12 @@ public:
     // Il blocco ```lang di una risposta (vuoto se manca) e il suo JSON (lancia std::runtime_error se non si legge).
     static QString block(const QString &text, const QString &lang);
     static QJsonValue json(const QString &text);
+    // Il CLI `claude`, comune alle chiamate, all'agente di un lavoro e alla chat: il programma (TEXFIX_CLAUDE nelle prove,
+    // un finto modello), la riga di stream-json con il messaggio dell'utente (testo, o le parti con le immagini), e
+    // l'attesa a piccoli passi: «Ferma» (control) o il tempo massimo fermano il processo e la sua famiglia; tick a ogni passo.
+    static QString program();
+    static QByteArray userLine(const QJsonValue &content);
+    static void await(QProcess &process, JobControl *control, qint64 maxMs, const std::function<void()> &tick = {});
     // Un messaggio di limite di utilizzo raggiunto (della chiamata o dell'agente) e l'ora in cui riprende.
     static bool limit(const QString &text, QDateTime *until = nullptr);
     // Quando, per chi legge: «alle 14:30», «domani alle 02:21», «il 21/11 alle 09:00».

@@ -276,15 +276,13 @@ void Chat::launch(const QString &text)
     arguments << "--permission-mode" << (m_mode == "auto" ? "auto" : "manual") << "--permission-prompt-tool" << "mcp__texfix__conferma";
     if (!m_session.isEmpty())
         arguments << "--resume" << m_session;
-    const QString custom = qEnvironmentVariable("TEXFIX_CLAUDE");     // per le prove: un finto agente
     m_buffer.clear();
     m_streamed = false;
     tools::ownGroup(m_process);
     m_process.setProcessEnvironment(tools::environment());
     m_process.setWorkingDirectory(workspace->root());
-    tools::start(m_process, custom.isEmpty() ? QStringLiteral("claude") : custom, arguments);
-    const QJsonObject message{{"type", "user"}, {"message", QJsonObject{{"role", "user"}, {"content", text}}}};
-    m_process.write(QJsonDocument(message).toJson(QJsonDocument::Compact) + '\n');
+    tools::start(m_process, Model::program(), arguments);
+    m_process.write(Model::userLine(text));
     m_process.closeWriteChannel();
     workspace->setAgentRunning(true);
     emit runningChanged();

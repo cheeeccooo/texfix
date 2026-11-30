@@ -46,11 +46,32 @@ struct Slot {                                          // un posto fra le chiama
 const char *const SONNET = "claude-sonnet-5-5";
 const char *const OPUS = "claude-opus-5-5";
 
-QString program()
+}
+
+QString Model::program()
 {
     const QString custom = qEnvironmentVariable("TEXFIX_CLAUDE");   // per le prove: un finto modello
     return custom.isEmpty() ? QStringLiteral("claude") : custom;
 }
+
+QByteArray Model::userLine(const QJsonValue &content)
+{
+    return QJsonDocument(QJsonObject{{"type", "user"}, {"message", QJsonObject{{"role", "user"}, {"content", content}}}}).toJson(QJsonDocument::Compact) + '\n';
+}
+
+void Model::await(QProcess &process, JobControl *control, qint64 maxMs, const std::function<void()> &tick)
+{
+    QElapsedTimer running;
+    running.start();
+    while (!process.waitForFinished(200)) {        // a piccoli passi: «Ferma» arriva subito
+        if (tick)
+            tick();
+        if ((control && control->stopped()) || running.elapsed() > maxMs) {
+            tools::stopGroup(process.processId());
+            process.waitForFinished(2000);
+            break;
+        }
+    }
 }
 
 bool Model::checkUsage()
@@ -278,8 +299,7 @@ QString Model::ask(const QString &stage, const QString &system, const QStringLis
             recorded.append(QJsonObject{{"testo", part}});
         }
     }
-    const QByteArray message = QJsonDocument(QJsonObject{{"type", "user"}, {"message", QJsonObject{{"role", "user"}, {"content", content}}}})
-                                   .toJson(QJsonDocument::Compact) + '\n';
+    const QByteArray message = userLine(content);
     const QStringList arguments{"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
                                 "--model", model, "--effort", effort, "--no-session-persistence", "--system-prompt", system,
                                 "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands"};
@@ -338,15 +358,7 @@ QString Model::ask(const QString &stage, const QString &system, const QStringLis
             m_control->track(pid);
         process.write(message);
         process.closeWriteChannel();
-        QElapsedTimer running;
-        running.start();
-        while (!process.waitForFinished(200)) {        // a piccoli passi: «Ferma» arriva subito
-            if ((m_control && m_control->stopped()) || running.elapsed() > 25 * 60 * 1000) {
-                tools::stopGroup(pid);
-                process.waitForFinished(2000);
-                break;
-            }
-        }
+        await(process, m_control, 25 * 60 * 1000);
         if (m_control) {
             m_control->untrack(pid);
             if (m_control->stopped())

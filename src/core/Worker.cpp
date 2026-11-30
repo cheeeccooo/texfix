@@ -20,11 +20,6 @@
 namespace tx::worker {
 
 namespace {
-QString program()
-{
-    const QString custom = qEnvironmentVariable("TEXFIX_CLAUDE");     // per le prove: un finto agente
-    return custom.isEmpty() ? QStringLiteral("claude") : custom;
-}
 
 // Gli agenti al lavoro: build/lavori/agenti.json, pid → programma. Ognuno si toglie quando finisce; quelli che restano
 // sono di un Texfix morto senza fermarli.
@@ -36,7 +31,7 @@ void remember(const Project &project, qint64 pid, bool on)
     QMutexLocker lock(&g_alive);
     QJsonObject alive = files::readObject(aliveFile(project));
     if (on)
-        alive[QString::number(pid)] = QFileInfo(program()).fileName();
+        alive[QString::number(pid)] = QFileInfo(Model::program()).fileName();
     else
         alive.remove(QString::number(pid));
     if (alive.isEmpty())
@@ -190,7 +185,7 @@ Result run(const Project &project, const Settings &settings, const Style &style,
         tools::ownGroup(process);
         process.setProcessEnvironment(tools::environment());
         process.setWorkingDirectory(project.root());
-        tools::start(process, program(), arguments);
+        tools::start(process, Model::program(), arguments);
         if (!process.waitForStarted(10000)) {
             out.failure = QStringLiteral("Non trovo il programma «claude»: serve Claude Code installato.");
             report(QStringLiteral("fallita"), {{"motivo", out.failure}});
@@ -201,7 +196,7 @@ Result run(const Project &project, const Settings &settings, const Style &style,
             control->track(pid);
         remember(project, pid, true);                  // se Texfix muore senza fermarlo, alla riapertura si ferma
         const auto forget = qScopeGuard([&] { remember(project, pid, false); });
-        process.write(QJsonDocument(QJsonObject{{"type", "user"}, {"message", QJsonObject{{"role", "user"}, {"content", message}}}}).toJson(QJsonDocument::Compact) + '\n');
+        process.write(Model::userLine(message));
         process.closeWriteChannel();
 
         QByteArray buffer;
@@ -230,14 +225,7 @@ Result run(const Project &project, const Settings &settings, const Style &style,
                 report(QStringLiteral("in_corso"));
             }
         };
-        while (!process.waitForFinished(200)) {        // a piccoli passi: «Ferma» arriva subito
-            drain();
-            if ((control && control->stopped()) || timer.elapsed() > 90 * 60 * 1000) {
-                tools::stopGroup(pid);
-                process.waitForFinished(2000);
-                break;
-            }
-        }
+        Model::await(process, control, 90 * 60 * 1000 - timer.elapsed(), drain);
         drain();
         if (control) {
             control->untrack(pid);
