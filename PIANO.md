@@ -342,15 +342,13 @@ funzione sola che prende ciò che cambia come parametro; una differenza che non 
   `\approfondimento`, `\input`, i marcatori, i segni), le funzioni di un file copiate in un altro, le liste di nomi
   (ambienti, estensioni, stati), le costanti scritte due volte, in C++ e in QML.
 
-**Domande per l'utente** (non si decidono da sole):
-- La versione nuova con « (2)» nel nome (vedi sopra).
-- Una fonte senza data i cui concetti sono quasi tutti uniti a concetti di un giorno solo (nella prova del passo 4 le
-  note del 29/09, che non dicono la data): i suoi concetti soli prendono quella data, o restano senza data come oggi (la
-  ricostruzione dell'onda quadra è finita in una lezione senza data)?
-- F3: «Aggiungi materiale a questo argomento…» può dire anche a quale lezione dell'argomento, o basta l'argomento?
-- **Una domanda per l'utente:** una versione nuova si riconosce dal nome con `files::bare`, che ignora maiuscole, spazi e
-  punteggiatura ma non le cifre: «appunti (2).md» non è la versione di «appunti.md» e va caricata con «Carica una
-  versione nuova…». Va bene così, o « (2)» va riconosciuto da sé (la regola dei nomi la usano anche altre parti)?
+**Decisioni dell'utente del 30/11/2026** sulle domande del giro di controllo:
+- una versione nuova con « (2)» nel nome resta com'è: si riconosce dal nome solo se è lo stesso (`files::bare`), se no
+  con «Carica una versione nuova…»;
+- **da fare:** una fonte senza data i cui concetti sono quasi tutti uniti a concetti di un giorno solo è di quel giorno,
+  e i suoi concetti soli prendono quella data (nel piano si vede e si cambia). Nella prova del passo 4 la ricostruzione
+  dell'onda quadra delle note del 29/09 sarebbe andata nella lezione del 29/09;
+- F3: «Aggiungi materiale a questo argomento…» basta così, la lezione la dicono le date.
 
 ## Passo 8 — latexgne new 2 · da fare
 
