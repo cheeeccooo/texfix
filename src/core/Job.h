@@ -26,6 +26,9 @@ struct LimitReached : std::runtime_error {
     explicit LimitReached(const std::string &what, const QDateTime &until = {}) : std::runtime_error(what), until(until) {}
     QDateTime until;
 };
+// Dentro un catch: rilancia ciò che interrompe il lavoro (Stopped, con LimitPause, e LimitReached); il resto passa, e chi
+// l'ha preso ne fa un fallimento o va avanti.
+void rethrowStops();
 
 // Ciò che un lavoro in corso divide con chi lo guarda: «Ferma», l'avanzamento, il registro, gli eventi delle chiamate e
 // dei cantieri, la pausa per il limite di utilizzo. Il lavoro gira in un thread suo (e nei thread che apre); le

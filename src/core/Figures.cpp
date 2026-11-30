@@ -413,11 +413,8 @@ QString draw(const Project &project, const Settings &settings, const Style &styl
             else
                 compile(project, figure.id, previous, &png);                           // resta quello che compilava
         }
-    } catch (const Stopped &) {
-        throw;
-    } catch (const LimitReached &) {
-        throw;
     } catch (const std::exception &e) {
+        rethrowStops();
         return fail(QString::fromUtf8(e.what()));
     }
 

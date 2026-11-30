@@ -149,11 +149,8 @@ void Convert::plan(Work &work)
                 }
                 if (ok && next == count + 1)
                     work.outline = o;
-            } catch (const Stopped &) {
-                throw;
-            } catch (const LimitReached &) {
-                throw;
             } catch (const std::exception &) {
+                rethrowStops();
             }
         }
         if (work.outline.isEmpty()) {                  // una lezione corta, o il ripiego: blocchi di 200 righe
@@ -193,11 +190,8 @@ void Convert::plan(Work &work)
                     ok = seen[i] == i + 1;
                 if (ok)
                     work.outline = o;
-            } catch (const Stopped &) {
-                throw;
-            } catch (const LimitReached &) {
-                throw;
             } catch (const std::exception &) {
+                rethrowStops();
             }
         }
         work.lesson.failure.clear();
@@ -307,11 +301,8 @@ QJsonObject Convert::chunk(const Work &work, int k, Model &model) const
     try {
         verdict = Model::json(model.ask("verify", prompts::verify(m_settings) + (work.isTex ? prompts::texVerify() : QString()),
                                         parts("Check this transcription of your pages:\n```latex\n" + result.value("tex").toString() + "\n```"), tag)).toObject();
-    } catch (const Stopped &) {
-        throw;
-    } catch (const LimitReached &) {
-        throw;
     } catch (const std::exception &) {                 // una verifica non riuscita non ferma la lezione
+        rethrowStops();
     }
     QJsonArray problems = verdict.value("missing").toArray();
     for (const QJsonValue &wrong : verdict.value("wrong").toArray())
@@ -329,11 +320,8 @@ QJsonObject Convert::chunk(const Work &work, int k, Model &model) const
                 result["inv"] = Model::json(answer);
                 result["tex"] = fixed;
             }
-        } catch (const Stopped &) {
-            throw;
-        } catch (const LimitReached &) {
-            throw;
         } catch (const std::exception &) {
+            rethrowStops();
         }
     }
     result["pages"] = spec.value("pages");
@@ -571,11 +559,8 @@ Convert::Result Convert::run(const QStringList &sources, const QHash<QString, Wa
                     work.only = wanted.value(work.source).only;   // la scaletta lo sa già: i titoli dicono solo questi concetti
                     plan(work);
                     site(work, QStringLiteral("Scaletta"), QStringLiteral("fatta"));
-                } catch (const Stopped &) {
-                    throw;
-                } catch (const LimitReached &) {
-                    throw;
                 } catch (const std::exception &e) {
+                    rethrowStops();
                     work.lesson.failure = QString::fromUtf8(e.what());
                     site(work, QStringLiteral("Scaletta"), QStringLiteral("fallita"), {{"motivo", work.lesson.failure}});
                 }
@@ -710,11 +695,8 @@ Convert::Result Convert::run(const QStringList &sources, const QHash<QString, Wa
                                 work.outline["title"] = title;
                                 files::writeObject(workDir(QStringLiteral("%1/scaletta.json").arg(work.key)), work.outline);   // non si richiede due volte
                             }
-                        } catch (const Stopped &) {
-                            throw;
-                        } catch (const LimitReached &) {
-                            throw;
                         } catch (const std::exception &) {     // senza titolo resta il nome del file
+                            rethrowStops();
                         }
                     }
                     assemble(work);
@@ -808,11 +790,8 @@ Convert::Result Convert::run(const QStringList &sources, const QHash<QString, Wa
                 if (!work.isTex)                       // un .tex può avere altre lezioni: lo si archivia alla fine, se sono tutte fatte
                     sources::archive(m_project, work.path);
                 site(work, QStringLiteral("Fine"), QStringLiteral("fatta"));
-            } catch (const Stopped &) {
-                throw;
-            } catch (const LimitReached &) {
-                throw;
             } catch (const std::exception &e) {
+                rethrowStops();
                 work.lesson.failure = QString::fromUtf8(e.what());
             }
         }

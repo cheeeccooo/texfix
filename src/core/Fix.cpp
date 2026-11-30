@@ -235,11 +235,8 @@ Result lesson(const Project &project, const Settings &settings, const Style &sty
                          QStringLiteral("Provo le correzioni del modello (%1)").arg(said(current))))
                 break;
             log(QStringLiteral("errori rimasti %1").arg(current.errors));
-        } catch (const Stopped &) {
-            throw;
-        } catch (const LimitReached &) {
-            throw;
         } catch (const std::exception &) {
+            rethrowStops();
             break;
         }
     }
@@ -357,11 +354,8 @@ Result lesson(const Project &project, const Settings &settings, const Style &sty
                         break;
                 }
             }
-        } catch (const Stopped &) {
-            throw;
-        } catch (const LimitReached &) {
-            throw;
         } catch (const std::exception &) {
+            rethrowStops();
             break;
         }
         result.byModel += before - current.rows;

@@ -3595,11 +3595,8 @@ void Workspace::decideDoubts(const QString &lesson, const QStringList &ids)
                 try {
                     const QString error = review::decide(project, settings, model, lesson, todo[i]);   // una chiamata per dubbio
                     error.isEmpty() ? void(++done) : void(failed << error);
-                } catch (const Stopped &) {
-                    throw;
-                } catch (const LimitReached &) {
-                    throw;
                 } catch (const std::exception &e) {
+                    rethrowStops();
                     failed << QString::fromUtf8(e.what());
                 }
             }

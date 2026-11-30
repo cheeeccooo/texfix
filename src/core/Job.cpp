@@ -9,6 +9,18 @@
 // JobControl, Site e Step: il controllo di un lavoro che gira in un thread suo, il cantiere del thread, i passi senza modello.
 namespace tx {
 
+void rethrowStops()
+{
+    try {
+        throw;
+    } catch (const Stopped &) {
+        throw;
+    } catch (const LimitReached &) {
+        throw;
+    } catch (...) {
+    }
+}
+
 void JobControl::stop()
 {
     m_stopped.store(true);
