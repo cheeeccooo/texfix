@@ -165,6 +165,17 @@ Result execute(const Project &project, const Settings &settings, const Style &st
         edit(state);
         save(project, id, state);
     };
+    // un compito nello stato: i suoi campi cambiati (il costo si somma a quello che aveva)
+    auto setTask = [&](qsizetype index, const QJsonObject &fields) {
+        change([&](QJsonObject &s) {
+            QJsonArray all = s.value("compiti").toArray();
+            QJsonObject task = all[index].toObject();
+            for (auto it = fields.begin(); it != fields.end(); ++it)
+                task[it.key()] = it.key() == "costo" ? QJsonValue(task.value("costo").toDouble() + it.value().toDouble()) : it.value();
+            all[index] = task;
+            s["compiti"] = all;
+        });
+    };
     // la pausa per il limite resta scritta: alla riapertura si sa perché il lavoro era fermo
     std::function<void(const QDateTime &, bool)> previousPause;
     if (control) {
@@ -254,14 +265,7 @@ Result execute(const Project &project, const Settings &settings, const Style &st
         const bool anyLeft = std::any_of(sources.begin(), sources.end(), [&](const QString &s) { return QFileInfo::exists(project.path(s)); });
         if (t.value("stato").toString() == "in_corso") {
             if (!anyLeft && !sources.isEmpty()) {      // interrotto dopo chiudi_lezione: era finito
-                change([&](QJsonObject &s) {
-                    QJsonArray all = s.value("compiti").toArray();
-                    QJsonObject done = all[index].toObject();
-                    done["stato"] = "fatta";
-                    done["esito"] = QStringLiteral("Finito prima dell'interruzione.");
-                    all[index] = done;
-                    s["compiti"] = all;
-                });
+                setTask(index, {{"stato", "fatta"}, {"esito", QStringLiteral("Finito prima dell'interruzione.")}});
                 site({{"chiave", key}, {"fase", "Fine"}, {"stato", "fatta"}});
                 return;
             }
@@ -303,42 +307,16 @@ Result execute(const Project &project, const Settings &settings, const Style &st
             message += QStringLiteral("\n\nUn agente prima di te ha cominciato questo compito e si è fermato a metà. La lezione è com'è adesso, "
                                       "con ciò che ha già fatto: guardala, confrontala con le fonti e fai solo ciò che manca, senza rifare "
                                       "o ripetere ciò che c'è.");
-        change([&](QJsonObject &s) {
-            QJsonArray all = s.value("compiti").toArray();
-            QJsonObject now = all[index].toObject();
-            now["stato"] = "in_corso";
-            now["lezione"] = lesson;
-            now["messaggio"] = message;
-            all[index] = now;
-            s["compiti"] = all;
-        });
+        setTask(index, {{"stato", "in_corso"}, {"lezione", lesson}, {"messaggio", message}});
         site({{"chiave", key}, {"file", lesson}, {"fase", "Agente"}, {"stato", "in_corso"}});
         const worker::Result r = worker::run(project, settings, style, message, t.value("titolo").toString(), control, session);
         if (r.limited) {
-            change([&](QJsonObject &s) {
-                QJsonArray all = s.value("compiti").toArray();
-                QJsonObject now = all[index].toObject();
-                now["stato"] = "limite";
-                now["sessione"] = r.session;
-                now["fermo_alle"] = QDateTime::currentDateTime().toString(Qt::ISODate);
-                now["costo"] = now.value("costo").toDouble() + r.cost;
-                all[index] = now;
-                s["compiti"] = all;
-            });
+            setTask(index, {{"stato", "limite"}, {"sessione", r.session}, {"fermo_alle", QDateTime::currentDateTime().toString(Qt::ISODate)}, {"costo", r.cost}});
             site({{"chiave", key}, {"fase", "Agente"}, {"stato", "da_fare"}});
             throw LimitPause();
         }
         if (r.paused) {                                // «Ferma»: in pausa, con la conversazione; niente si rimette com'era
-            change([&](QJsonObject &s) {
-                QJsonArray all = s.value("compiti").toArray();
-                QJsonObject now = all[index].toObject();
-                now["stato"] = "pausa";
-                now["sessione"] = r.session;
-                now["fermo_alle"] = QDateTime::currentDateTime().toString(Qt::ISODate);
-                now["costo"] = now.value("costo").toDouble() + r.cost;
-                all[index] = now;
-                s["compiti"] = all;
-            });
+            setTask(index, {{"stato", "pausa"}, {"sessione", r.session}, {"fermo_alle", QDateTime::currentDateTime().toString(Qt::ISODate)}, {"costo", r.cost}});
             site({{"chiave", key}, {"fase", "Agente"}, {"stato", "fermata"}});
             throw Stopped();
         }
@@ -350,16 +328,7 @@ Result execute(const Project &project, const Settings &settings, const Style &st
             newlesson::settle(project, style, lesson, sources);
             closing.done();
         }
-        change([&](QJsonObject &s) {
-            QJsonArray all = s.value("compiti").toArray();
-            QJsonObject now = all[index].toObject();
-            now["stato"] = r.ok ? "fatta" : "fallita";
-            now["esito"] = r.text;
-            now["motivo"] = r.failure;
-            now["costo"] = now.value("costo").toDouble() + r.cost;
-            all[index] = now;
-            s["compiti"] = all;
-        });
+        setTask(index, {{"stato", r.ok ? "fatta" : "fallita"}, {"esito", r.text}, {"motivo", r.failure}, {"costo", r.cost}});
         site({{"chiave", key}, {"fase", "Fine"}, {"stato", r.ok ? "fatta" : "fallita"}, {"esito", r.text}, {"motivo", r.failure}});
         if (!r.ok && r.text.startsWith(QLatin1String(worker::UNREADABLE), Qt::CaseInsensitive)) {
             // una fonte che non si apre: niente lezioni scritte a metà delle fonti, il lavoro si ferma e lo dice
