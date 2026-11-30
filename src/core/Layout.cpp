@@ -365,8 +365,7 @@ bool breakInside(const Project &project, const Style &style, const QString &file
     QList<int> seams;
     int depth = 0;
     for (int line = block.line; line < low; ++line) {
-        const QString code = uncommented(lines[line - 1]).toString();
-        depth += int(code.count(QLatin1String("\\begin{")) - code.count(QLatin1String("\\end{")));
+        depth += environmentBalance(lines[line - 1]);
         if (depth == 1 && lines[line - 1].trimmed().isEmpty() && !lines[line - 2].trimmed().isEmpty()
             && line - block.line >= qMax(2, int(0.07 * (block.endLine - block.line))))
             seams << line;
@@ -639,8 +638,7 @@ bool breakBefore(const Project &project, const Style &style, const QString &file
             const Style::Environment *env = style.environment(block.kind);
             int depth = 0;
             for (int k = block.line; k < at; ++k) {
-                const QString code = uncommented(lines[k - 1]).toString();
-                depth += int(code.count(QLatin1String("\\begin{")) - code.count(QLatin1String("\\end{")));
+                depth += environmentBalance(lines[k - 1]);
             }
             if (!env || !env->breaks || style.breakCommand.isEmpty() || depth != 1)
                 above = true, mid = false;
@@ -1053,11 +1051,11 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
                     QList<int> places, items;           // dove cade ogni voce del primo livello, e la sua riga (da 1)
                     int depth = 0, j = i;
                     for (; j < lines.size(); ++j) {
-                        if (listBegin.match(lines[j]).hasMatch())
-                            ++depth;
-                        else if (listEnd.match(lines[j]).hasMatch() && --depth == 0)
+                        const int change = environmentBalance(lines[j], {"itemize", "enumerate"});
+                        depth += change;
+                        if (change < 0 && depth == 0)
                             break;
-                        else if (depth == 1 && lines[j].trimmed().startsWith("\\item"))
+                        if (change == 0 && depth == 1 && lines[j].trimmed().startsWith("\\item"))
                             if (const Where w = whereIs(project, g, file, j + 1); w.ok) {
                                 places << w.slot;
                                 items << j + 1;

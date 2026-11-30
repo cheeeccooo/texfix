@@ -36,12 +36,29 @@ QString unitOf(const QString &line, const Units &units)
     return units.figures.contains(env) ? QStringLiteral("figura") : QString();
 }
 
-int depthChange(const QString &line)
+int depthChange(const QString &line);
+
+// L'unità che comincia alla riga i: un riquadro, una figura (anche un ambiente «drawn» con un disegno dentro), o niente.
+QString unitAt(const QStringList &lines, qsizetype i, const Units &units)
 {
-    // (su una QString: contare in una vista più corta di ciò che si cerca dà -1)
-    const QString code = uncommented(line).toString();
-    return int(code.count(QLatin1String("\\begin{")) - code.count(QLatin1String("\\end{")));
+    const QString line = lines[i].trimmed();
+    if (const QString unit = unitOf(line, units); !unit.isEmpty())
+        return unit;
+    static const RE begin(R"(^\\begin\{([A-Za-z]+\*?)\})");
+    if (!units.drawn.contains(begin.match(line).captured(1)))
+        return {};
+    QStringList body;
+    int depth = 0;
+    for (qsizetype j = i; j < lines.size(); ++j) {
+        depth += depthChange(lines[j]);
+        body << lines[j];
+        if (depth <= 0)
+            break;
+    }
+    return drawingIn(body.join('\n')).isEmpty() ? QString() : QStringLiteral("figura");
 }
+
+int depthChange(const QString &line) { return environmentBalance(line); }
 }
 
 std::optional<Marker> markerOf(const QString &line)
@@ -77,6 +94,15 @@ QStringList sourcesNamed(const QString &tex)
                 if (const QString name = sourceName(m->source); !out.contains(name))
                     out << name;
     return out;
+}
+
+QString drawingIn(const QString &tex)
+{
+    static const RE drawing(R"(\\begin\{(tikzpicture|circuitikz|axis)\}|\\(includegraphics|imgslot)(?![A-Za-z]))");
+    for (const QString &line : tex.split('\n'))
+        if (const auto m = drawing.matchView(uncommented(line)); m.hasMatch())
+            return m.captured(1).isEmpty() ? m.captured(2) : m.captured(1);
+    return {};
 }
 
 namespace {
@@ -161,7 +187,7 @@ QList<Block> parse(const QString &tex, const Units &units)
             block.source = pendingSource;
             pending = 0;
         }
-        const QString unit = unitOf(line, units);
+        const QString unit = unitAt(lines, i, units);
         int last = i;
         if (!unit.isEmpty()) {                         // un riquadro o una figura: fino al suo \end (e alla didascalia)
             block.kind = unit;
@@ -175,10 +201,10 @@ QList<Block> parse(const QString &tex, const Units &units)
             last = qMin(last, int(lines.size()) - 1);
             while (unit == "figura" && last + 1 < lines.size() && lines[last + 1].trimmed().contains("caption")) {
                 ++last;                                // la didascalia non si separa dalla figura, nemmeno se va su più righe
-                int open = int(lines[last].count('{') - lines[last].count('}'));
+                int open = braceBalance(lines[last]);
                 while (open > 0 && last + 1 < lines.size()) {
                     ++last;
-                    open += int(lines[last].count('{') - lines[last].count('}'));
+                    open += braceBalance(lines[last]);
                 }
             }
         } else {                                       // testo: fino al prossimo riquadro, figura, titolo o marcatore
@@ -187,7 +213,7 @@ QList<Block> parse(const QString &tex, const Units &units)
             int depth = 0;
             for (int j = i; j < lines.size(); ++j) {
                 const QString t = lines[j].trimmed();
-                if (j > i && depth == 0 && (markerRe().match(lines[j]).hasMatch() || structural(t) || !unitOf(t, units).isEmpty()))
+                if (j > i && depth == 0 && (markerRe().match(lines[j]).hasMatch() || structural(t) || !unitAt(lines, j, units).isEmpty()))
                     break;
                 depth = qMax(0, depth + depthChange(lines[j]));
                 if (!t.isEmpty() && !t.startsWith('%'))

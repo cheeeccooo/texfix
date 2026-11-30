@@ -320,11 +320,16 @@ private slots:
         const blocks::Units units{{"theorem", "definition"}, {"center"}};
         const QString tex = "\\subsection{Uno}\nTesto prima,\nsu due righe.\n\n\\begin{definition}[Norma]\n    x\n    \\begin{itemize}\\item a\\end{itemize}\n\\end{definition}\n"
                             "% @L3.7 · vecchio.pdf p.9\nAncora testo.\n\\begin{center}\n    \\imgslot{f01}{0.6}{d}\n\\end{center}\n\\caption{c}\n\\begin{align*}\na\n\\end{align*}\n";
+        QCOMPARE(environmentBalance(QString("\\begin{definition}[Norma]")), 1);
+        QCOMPARE(environmentBalance(QString("    x")), 0);
+        QCOMPARE(environmentBalance(QString("\\begin{itemize}\\item a\\end{itemize} % \\end{x}")), 0);
+        QCOMPARE(environmentBalance(QString("\\begin{tikzpicture}\\begin{axis}"), {"tikzpicture"}), 1);
+        QCOMPARE(braceBalance(QString("\\caption{Una {retta} \\{ % }")), 1);
         const QList<blocks::Block> found = blocks::parse(tex, units);
         QStringList kinds;
         for (const blocks::Block &b : found)
             kinds << QStringLiteral("%1:%2-%3").arg(b.kind).arg(b.line).arg(b.endLine);
-        QCOMPARE(kinds, (QStringList{"testo:2-3", "definition:5-8", "testo:10-10", "figura:11-14", "testo:15-17"}));
+        QVERIFY2(kinds == (QStringList{"testo:2-3", "definition:5-8", "testo:10-10", "figura:11-14", "testo:15-17"}), qPrintable(kinds.join(" ")));
         QCOMPARE(found[1].title, "Norma");
         QCOMPARE(found[2].id, "L3.7");
         QCOMPARE(found[2].pages(), QList<int>{9});

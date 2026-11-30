@@ -67,23 +67,21 @@ QString definitionOf(const QString &sty, const QString &macro)
     const auto m = start.match(sty);
     if (!m.hasMatch())
         return {};
+    // fino alla fine della riga in cui le graffe aperte si chiudono tutte
     int depth = 0;
     bool opened = false;
     qsizetype i = m.capturedStart();
-    for (; i < sty.size(); ++i) {
-        const QChar c = sty[i];
-        if (c == '\\') {
-            ++i;
-            continue;
-        }
-        if (c == '{') {
-            ++depth;
-            opened = true;
-        } else if (c == '}') {
-            --depth;
-        } else if (c == '\n' && depth == 0 && opened) {
-            break;                                     // la riga è finita e le graffe sono chiuse
-        }
+    while (i < sty.size()) {
+        qsizetype end = sty.indexOf('\n', i);
+        if (end < 0)
+            end = sty.size();
+        const QStringView line = QStringView(sty).mid(i, end - i);
+        depth += braceBalance(line);
+        opened = opened || line.contains('{');
+        i = end;
+        if (depth <= 0 && opened)
+            break;
+        ++i;
     }
     return sty.mid(m.capturedStart(), i - m.capturedStart()).trimmed();
 }

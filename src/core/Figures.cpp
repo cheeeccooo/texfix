@@ -21,11 +21,12 @@ using RE = QRegularExpression;
 namespace tx::figures {
 
 namespace {
-// Gli ambienti in cui sta una figura: quello dello stile, `figure` e `center` (dove stanno spesso i disegni degli autori).
-// L'unica lista: per le figure dell'autore e per quelle da mettere nel registro.
+// Gli ambienti in cui sta una figura, come li dicono i blocchi (Style::units()): quello dello stile, `figure`, e `center`
+// quando dentro c'è un disegno (lo dice blocks::drawingIn a chi guarda dentro).
 QStringList wrappers(const Style &style)
 {
-    QStringList out{style.figureWrapper(), "figure", "center"};
+    const blocks::Units units = style.units();
+    QStringList out = units.figures + units.drawn;
     out.removeDuplicates();
     return out;
 }
@@ -231,29 +232,18 @@ int pending(const Project &project, const QString &lesson)
 // (\includegraphics, \imgslot) fino alla fine delle sue graffe. Le altre (\centering, \caption, \label) non ne fanno parte.
 bool drawingSpan(const QStringList &inner, int *from, int *to)
 {
-    static const RE image(R"(\\(includegraphics|imgslot)(?![A-Za-z]))");
     static const RE wrap(R"(^\s*\\(resizebox|scalebox)(?![A-Za-z]).*\{%)");
     static const RE close(R"(^\s*\}\s*(%.*)?$)");
-    auto braces = [](QStringView line) {
-        int depth = 0;
-        for (qsizetype k = 0; k < line.size(); ++k) {
-            if (line[k] == '\\') {
-                ++k;
-                continue;
-            }
-            depth += line[k] == '{' ? 1 : line[k] == '}' ? -1 : 0;
-        }
-        return depth;
-    };
     for (int i = 0; i < inner.size(); ++i) {
         const QString line = uncommented(inner[i]).toString();
-        const bool picture = line.contains(QLatin1String("\\begin{tikzpicture}"));
-        if (!picture && !image.match(line).hasMatch())
+        const QString drawing = blocks::drawingIn(line);
+        const bool picture = drawing == "tikzpicture" || drawing == "circuitikz";
+        if (!picture && drawing != "includegraphics" && drawing != "imgslot")
             continue;
         int last = -1, depth = 0;
         for (int k = i; k < inner.size() && last < 0; ++k) {
             const QString here = uncommented(inner[k]).toString();
-            depth += picture ? int(here.count(QLatin1String("\\begin{tikzpicture}")) - here.count(QLatin1String("\\end{tikzpicture}"))) : braces(here);
+            depth += picture ? environmentBalance(here, {drawing}) : braceBalance(here);
             if (depth <= 0)
                 last = k;
         }
@@ -509,7 +499,6 @@ Authored authored(const Project &project, const Settings &settings, const Style 
     Authored out;
     const QString path = project.path(lesson), stem = QFileInfo(lesson).completeBaseName();
     const QStringList wrappers = tx::figures::wrappers(style);
-    static const RE drawing(R"(\\begin\{(tikzpicture|circuitikz)\})");
     int from = 0;
     for (int guard = 0; guard < 200; ++guard) {
         QStringList lines = files::read(path).split('\n');
@@ -526,9 +515,10 @@ Authored authored(const Project &project, const Settings &settings, const Style 
                 if (e >= lines.size())
                     continue;
                 for (int k = i + 1; k < e && first < 0; ++k)
-                    if (const auto m = drawing.match(lines[k]); m.hasMatch()) {
+                    // il codice di un disegno da tenere o ridisegnare (un'immagine inclusa non lo è)
+                    if (const QString d = blocks::drawingIn(lines[k]); d == "tikzpicture" || d == "circuitikz") {
                         first = k;
-                        kind = m.captured(1);
+                        kind = d;
                     }
                 if (first < 0)
                     continue;
@@ -638,7 +628,6 @@ namespace {
 // Le figure di una lezione senza segno: le righe del loro \begin.
 QList<int> unmarked(const QStringList &lines, const Style &style)
 {
-    static const RE drawn(R"(\\begin\{(tikzpicture|circuitikz|axis)\}|\\includegraphics)");
     QList<int> out;
     for (int i = 0; i < lines.size(); ++i) {
         const QString line = lines[i].trimmed();
@@ -650,9 +639,7 @@ QList<int> unmarked(const QStringList &lines, const Style &style)
                 ++e;
             if (e >= lines.size())
                 break;
-            bool inside = false;
-            for (int k = i + 1; k < e && !inside; ++k)
-                inside = drawn.matchView(uncommented(lines[k])).hasMatch();
+            const bool inside = !blocks::drawingIn(lines.mid(i + 1, e - i - 1).join('\n')).isEmpty();
             if (inside && blocks::figureOf(line).isEmpty())
                 out << i;
             if (inside)

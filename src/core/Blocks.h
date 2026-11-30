@@ -23,11 +23,17 @@ struct Block {
     QList<int> pages() const;              // le pagine dette nella fonte (p.2, pp.2-3)
 };
 
-// Quali ambienti sono unità: i riquadri dello stile e l'ambiente delle figure.
+// Quali ambienti sono unità: i riquadri dello stile, gli ambienti delle figure, e quelli che sono una figura solo se
+// dentro c'è un disegno (`center`: un testo centrato non è una figura). L'unica regola: la usano anche figures:: e
+// l'impaginazione (Style::units()).
 struct Units {
     QStringList boxes;
     QStringList figures{"figure"};
+    QStringList drawn{"center"};
 };
+// Il disegno che c'è in un pezzo di LaTeX, fuori dai commenti: «tikzpicture», «circuitikz», «axis», «includegraphics» o
+// «imgslot» (il primo che si trova); vuoto se nessuno. Chi cerca solo codice da ridisegnare guarda quale.
+QString drawingIn(const QString &tex);
 
 QList<Block> parse(const QString &tex, const Units &units);
 // L'unico modo di leggere un marcatore: quello di una riga (anche senza numero, «% @L · fonte»), o niente.

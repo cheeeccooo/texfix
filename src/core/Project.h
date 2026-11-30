@@ -89,6 +89,10 @@ QStringView uncommented(QStringView line);
 // Dove si chiude il gruppo {…} che si apre in `open` (le graffe dentro bilanciate, \{ e \} non contano); -1 se non si
 // apre lì o non si chiude.
 qsizetype closingBrace(QStringView text, qsizetype open);
+// Quanto resta aperto in un pezzo di LaTeX, fuori dai commenti: le graffe ({ meno }, \{ e \} non contano) e gli ambienti
+// (\begin meno \end; solo quelli nominati, o tutti). Negativo se ne chiude di più. L'unico modo di contarli.
+int braceBalance(QStringView text);
+int environmentBalance(QStringView text, const QStringList &names = {});
 
 }
 

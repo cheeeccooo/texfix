@@ -134,6 +134,38 @@ qsizetype closingBrace(QStringView text, qsizetype open)
     return -1;
 }
 
+int braceBalance(QStringView text)
+{
+    int depth = 0;
+    for (QStringView line : text.split(u'\n')) {
+        line = uncommented(line);
+        for (qsizetype i = 0; i < line.size(); ++i) {
+            if (line[i] == '\\')
+                ++i;
+            else if (line[i] == '{')
+                ++depth;
+            else if (line[i] == '}')
+                --depth;
+        }
+    }
+    return depth;
+}
+
+int environmentBalance(QStringView text, const QStringList &names)
+{
+    int depth = 0;
+    for (QStringView line : text.split(u'\n')) {
+        line = uncommented(line);
+        if (names.isEmpty()) {
+            depth += int(line.count(u"\\begin{") - line.count(u"\\end{"));
+            continue;
+        }
+        for (const QString &name : names)
+            depth += int(line.count(QStringView(QString("\\begin{" + name + "}"))) - line.count(QStringView(QString("\\end{" + name + "}"))));
+    }
+    return depth;
+}
+
 Project::Project(const QString &root) : m_root(QDir::cleanPath(QDir(root).absolutePath())) {}
 
 QString Project::name() const { return QFileInfo(m_root).fileName(); }
