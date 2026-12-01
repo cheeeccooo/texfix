@@ -50,7 +50,13 @@ QList<Token> tokens(const QString &text, Kind kind);
 
 // Gli ambienti dei disegni (TikZ, circuiti, grafici): dentro c'è codice, non testo da disegnare come prosa.
 const QSet<QString> &drawingEnvironments();
+// Quanti disegni sono aperti prima di ogni riga (da 0; uno in più in fondo: dopo l'ultima). La regola sta solo qui.
+QList<int> drawingDepths(const QStringList &lines);
 // Vero se la riga `line` (da 1) sta dentro un disegno.
 bool insideDrawing(const QStringList &lines, int line);
+
+// Di testi quasi uguali (le letture di un dubbio dentro un disegno), il pezzo che cambia in ognuno, preso intero: il
+// comando con i suoi argomenti («\SI{47}{\kilo\ohm}» e «\SI{4.7}{\kilo\ohm}»). Uguali: i testi stessi.
+QStringList differing(const QStringList &texts);
 
 }

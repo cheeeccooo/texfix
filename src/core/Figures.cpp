@@ -7,6 +7,7 @@
 #include "core/Course.h"
 
 #include "core/Files.h"
+#include "core/Snippets.h"
 #include "core/Rules.h"
 #include "core/TexLog.h"
 #include "core/Tools.h"
@@ -854,6 +855,36 @@ QString rendered(const Project &project, const QString &id, const QString &lesso
         return {};
     const QString file = workDir(project, id) + "/resa/resa-" + key + ".png";
     return QFileInfo::exists(file) ? file : QString();
+}
+
+QString drawingCode(const Project &project, const QString &lesson, int line)
+{
+    const QStringList lines = files::read(project.path(lesson)).split('\n');
+    if (line <= 0 || line > lines.size())
+        return {};
+    const QList<int> depth = snippets::drawingDepths(lines);
+    if (depth[line - 1] == 0)                          // la riga non sta dentro un disegno
+        return {};
+    int start = line - 1;                              // in su fino al disegno più esterno, in giù fino alla sua fine
+    while (start > 0 && depth[start] > 0)
+        --start;
+    int end = line - 1;
+    while (end < lines.size() && depth[end + 1] > 0)
+        ++end;
+    return lines.mid(start, end - start + 1).join('\n');
+}
+
+QString drawingAt(const Project &project, const QString &lesson, int line, bool make)
+{
+    const QString code = drawingCode(project, lesson, line);
+    if (code.isEmpty())
+        return {};
+    const QString id = "dubbi/" + files::footprint(code.toUtf8());
+    const QString png = workDir(project, id) + "/fig.png";
+    if (QFileInfo::exists(png))
+        return png;
+    QString made;
+    return make && compile(project, id, code, &made).isEmpty() ? made : QString();
 }
 
 bool render(const Project &project, const QString &id)

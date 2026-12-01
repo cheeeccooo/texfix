@@ -1,4 +1,5 @@
 #include "core/Snippets.h"
+#include <algorithm>
 #include "core/Project.h"
 
 #include <QHash>
@@ -728,17 +729,85 @@ const QSet<QString> &drawingEnvironments()
     return all;
 }
 
-bool insideDrawing(const QStringList &lines, int line)
+QList<int> drawingDepths(const QStringList &lines)
 {
     static const QRegularExpression edge(R"(\\(begin|end)\{(\w+)\})");
-    int depth = 0;
-    for (int k = 0; k < line - 1 && k < lines.size(); ++k)
-        for (auto it = edge.globalMatch(lines[k]); it.hasNext();) {
-            const auto m = it.next();
-            if (drawingEnvironments().contains(m.captured(2)))
-                depth += m.captured(1) == "begin" ? 1 : -1;
+    QList<int> depth{0};
+    for (const QString &l : lines) {
+        int d = depth.last();
+        if (l.contains(QLatin1String("\\begin{")) || l.contains(QLatin1String("\\end{")))
+            for (auto it = edge.globalMatch(l); it.hasNext();) {
+                const auto m = it.next();
+                if (drawingEnvironments().contains(m.captured(2)))
+                    d += m.captured(1) == "begin" ? 1 : -1;
+            }
+        depth << qMax(0, d);
+    }
+    return depth;
+}
+
+bool insideDrawing(const QStringList &lines, int line)
+{
+    return line >= 1 && line <= lines.size() && drawingDepths(lines.mid(0, line))[line - 1] > 0;
+}
+
+QStringList differing(const QStringList &texts)
+{
+    if (texts.size() < 2)
+        return texts;
+    const QString &first = texts.first();
+    qsizetype shortest = first.size();
+    for (const QString &t : texts)
+        shortest = qMin(shortest, t.size());
+    qsizetype prefix = 0;                              // in comune all'inizio
+    while (prefix < shortest && std::all_of(texts.cbegin(), texts.cend(), [&](const QString &t) { return t[prefix] == first[prefix]; }))
+        ++prefix;
+    if (prefix == shortest && std::all_of(texts.cbegin(), texts.cend(), [&](const QString &t) { return t.size() == shortest; }))
+        return texts;                                  // tutte uguali
+    qsizetype suffix = 0;                              // in comune alla fine, senza sovrapporsi all'inizio
+    while (suffix < shortest - prefix
+           && std::all_of(texts.cbegin(), texts.cend(), [&](const QString &t) { return t[t.size() - 1 - suffix] == first[first.size() - 1 - suffix]; }))
+        ++suffix;
+    auto stop = [](QChar c) { return c == u',' || c == u';' || c == u'=' || c.isSpace(); };
+    // a sinistra fino all'inizio del pezzo: si attraversano le graffe che contengono la differenza (\SI{4|7}…), ci si
+    // ferma a una virgola, un uguale, uno spazio fuori da ogni graffa
+    qsizetype a = prefix;
+    int level = 0, opened = 0;
+    while (a > 0) {
+        const QChar c = first[a - 1];
+        if (c == u'}' || c == u']')
+            ++level;
+        else if (c == u'{' || c == u'[') {
+            if (level > 0)
+                --level;
+            else
+                ++opened;                              // un gruppo che contiene la differenza: dentro
+        } else if (level == 0 && stop(c))
+            break;
+        --a;
+    }
+    QStringList out;
+    for (const QString &t : texts) {
+        qsizetype b = t.size() - suffix;               // a destra fino alla fine del pezzo, chiudendo i gruppi aperti
+        int depth = 0, closed = 0;
+        while (b < t.size()) {
+            const QChar c = t[b];
+            if (c == u'{' || c == u'[')
+                ++depth;
+            else if (c == u'}' || c == u']') {
+                if (depth > 0)
+                    --depth;
+                else if (closed < opened)
+                    ++closed;
+                else
+                    break;
+            } else if (depth == 0 && closed >= opened && stop(c))
+                break;
+            ++b;
         }
-    return depth > 0;
+        out << t.mid(a, b - a).trimmed();
+    }
+    return out;
 }
 
 }

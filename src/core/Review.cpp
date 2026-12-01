@@ -112,6 +112,12 @@ QList<Doubt> doubts(const Project &project, const QString &lesson)
                 lines = text.split('\n');
             d.code = snippets::insideDrawing(lines, d.line);
         }
+        if (d.code) {
+            QStringList all;
+            for (const Reading &r : std::as_const(d.readings))
+                all << r.latex;
+            d.parts = snippets::differing(all);
+        }
         out << d;
     }
     return out;

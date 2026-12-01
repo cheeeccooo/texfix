@@ -104,7 +104,8 @@ QVariantList Workspace::reviewItems(const QString &section, bool summary, const 
             const bool corrected = d.pending && d.how == "corretta";
             const review::Change change = corrected ? review::change(m_project, d.lesson, d.id) : review::Change{};
             rows << QVariantMap{{"type", "doubt"}, {"lesson", d.lesson}, {"id", d.id}, {"what", d.what}, {"latex", d.latex},
-                                {"readings", readings}, {"open", d.open}, {"chosen", d.chosen}, {"how", d.how}, {"line", d.line}, {"code", d.code},
+                                {"readings", readings}, {"open", d.open}, {"chosen", d.chosen}, {"how", d.how}, {"line", d.line}, {"code", d.code}, {"parts", d.parts},
+                                {"figure", d.code ? figures::drawingAt(m_project, d.lesson, d.line, false) : QString()},
                                 {"pending", d.pending}, {"why", d.why}, {"before", change.before}, {"after", change.after},
                                 {"page", d.page}, {"source", d.source}, {"piece", course::pieceAt(lesson.pieces, d.line)},
                                 {"sourcePath", d.source.endsWith(".pdf", Qt::CaseInsensitive) ? sourcePath(d.source) : QString()}};
@@ -340,6 +341,27 @@ void Workspace::renderFigures()
             }
         });
         return std::function<void()>([this, stopped] { jobDone({}, stopped.startsWith(QLatin1String("Lavoro fermato")) ? QString() : stopped.trimmed(), false); });
+    });
+}
+
+// Rivedi dubbi: il disegno che contiene il passo di un dubbio, composto da solo, in un lavoro breve (una compilazione).
+// Una volta per codice: se non compila resta il codice.
+void Workspace::renderDrawing(const QString &lesson, int line)
+{
+    if (!hasProject() || busy() || line <= 0)
+        return;
+    const QString key = lesson + '\n' + figures::drawingCode(m_project, lesson, line);
+    if (m_figuresTried.contains(key))
+        return;
+    m_figuresTried.insert(key);
+    holdNext({});                                      // la resa sta in build/
+    startJob(QStringLiteral("Preparo la figura"), [this, lesson, line, project = m_project](JobControl *control) {
+        control->check();
+        figures::drawingAt(project, lesson, line, true);
+        return std::function<void()>([this, lesson] {
+            jobDone({}, {}, false);
+            emit lessonTouched(lesson);
+        });
     });
 }
 

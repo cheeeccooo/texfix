@@ -177,8 +177,39 @@ Rectangle {
             property bool showSource: false
             spacing: Theme.gap
             TxRendered { text: row.what || ""; weight: Font.Medium; zoom: 0.62 }
-            TxLabel { Layout.fillWidth: true; text: "Com'è scritto adesso"; color: Theme.textFaint; font.pixelSize: Theme.smallSize }
-            TxRendered { text: row.latex || ""; kind: "latex"; mono: row.code === true; zoom: 0.62 }   // in un disegno: il codice
+            // un passo dentro un disegno: la figura com'è (il codice sta sotto «Sorgente»); la sua resa, se manca, la fa un lavoro breve
+            readonly property bool drawn: row.code === true && row.line > 0
+            onRowChanged: if (row.code === true && row.line > 0 && !row.figure) Qt.callLater(Workspace.renderDrawing, row.lesson, row.line)
+            TxLabel { Layout.fillWidth: true; text: stageBox.drawn ? "La figura com'è adesso" : "Com'è scritto adesso"; color: Theme.textFaint; font.pixelSize: Theme.smallSize }
+            TxRendered { visible: !stageBox.drawn; text: row.latex || ""; kind: "latex"; mono: row.code === true; zoom: 0.62 }
+            Rectangle {
+                property real ratio: 0
+                visible: stageBox.drawn
+                Layout.fillWidth: true
+                Layout.maximumWidth: 900
+                Layout.preferredHeight: ratio > 0 ? Math.min(width * ratio + 16, 420) : 80
+                color: row.figure ? "white" : Theme.window
+                radius: Theme.radius - 2
+                border.width: row.figure ? 0 : 1
+                border.color: Theme.border
+                Image {
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    fillMode: Image.PreserveAspectFit
+                    asynchronous: true
+                    retainWhileLoading: true
+                    mipmap: true
+                    source: row.figure ? Workspace.fileUrl(row.figure, true) : ""
+                    onStatusChanged: if (status === Image.Ready && sourceSize.width > 0) parent.ratio = sourceSize.height / sourceSize.width
+                }
+                TxLabel {
+                    anchors.centerIn: parent
+                    visible: !row.figure
+                    text: "Preparo la figura…"
+                    color: Theme.textFaint
+                    font.pixelSize: Theme.smallSize
+                }
+            }
             ColumnLayout {
                 Layout.fillWidth: true
                 visible: row.pending === true
@@ -285,7 +316,14 @@ Rectangle {
                         width: parent.width
                         spacing: 6
                         TxLabel { text: (reading.chosen ? "✓ " : "") + (reading.index + 1); color: Theme.textMuted; font.weight: Font.DemiBold }
-                        TxRendered { Layout.fillWidth: true; text: reading.modelData.latex || ""; kind: "latex"; mono: row.code === true }
+                        // in un disegno, solo ciò che cambia fra le letture («47 kΩ», «4,7 kΩ»), non il codice
+                        TxRendered {
+                            readonly property var parts: row.parts || []
+                            Layout.fillWidth: true
+                            text: parts.length > reading.index ? parts[reading.index] : (reading.modelData.latex || "")
+                            kind: "latex"
+                            mono: row.code === true && parts.length === 0
+                        }
                         TxLabel { visible: reading.index === 0; text: "com'è scritto"; color: Theme.textFaint; font.pixelSize: Theme.smallSize }
                     }
                 }

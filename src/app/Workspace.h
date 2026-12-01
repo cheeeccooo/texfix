@@ -250,6 +250,7 @@ public:
     Q_INVOKABLE int unadoptedFigures() const;
     Q_INVOKABLE void adoptFigures();
     Q_INVOKABLE void renderFigures();
+    Q_INVOKABLE void renderDrawing(const QString &lesson, int line);   // il disegno attorno al passo di un dubbio
     Q_INVOKABLE void acceptFigure(const QString &id, bool accepted);
     Q_INVOKABLE void acceptAllFigures(const QString &lesson, bool accepted);
     Q_INVOKABLE void useDrawing(const QString &id);

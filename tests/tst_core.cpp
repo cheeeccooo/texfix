@@ -618,6 +618,10 @@ private slots:
         QVERIFY(snippets::insideDrawing(drawn, 3));
         QVERIFY(!snippets::insideDrawing(drawn, 1));
         QVERIFY(!snippets::insideDrawing(drawn, 5));
+        // delle letture, solo ciò che cambia, preso intero: il comando con i suoi argomenti
+        QCOMPARE(snippets::differing({"to[R, l_=$R_C$, a^=\\SI{47}{\\kilo\\ohm}, *-] (Q.C);", "to[R, l_=$R_C$, a^=\\SI{4.7}{\\kilo\\ohm}, *-] (Q.C);"}),
+                 QStringList({"\\SI{47}{\\kilo\\ohm}", "\\SI{4.7}{\\kilo\\ohm}"}));
+        QCOMPARE(snippets::differing({"to[R=2, x] (a);", "to[R=5, x] (a);"}), QStringList({"2", "5"}));
         QCOMPARE(snippets::prose("un $ solo"), "un  solo");
         QCOMPARE(snippets::prose("i_C^Q e \\beta_F, -R_C, x-y_1"), "$i_{C}^{Q}$ e $\\beta_{F}$, $-R_{C}$, x-$y_{1}$");
         QCOMPARE(snippets::prose("A_vs=A_v Z_in/(R_s+Z_in), quindi"), "$A_{vs}=A_{v} Z_{in}/(R_{s}+Z_{in})$, quindi");

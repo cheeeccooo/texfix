@@ -84,6 +84,10 @@ QString origin(const Project &project, const Figure &figure);
 // fra tutte: Rivedi figure le rilegge tutte a ogni decisione.
 QString rendered(const Project &project, const QString &id, const QString &lesson = {});
 bool render(const Project &project, const QString &id);
+// Il disegno (TikZ, circuito…) che contiene la riga `line` di una lezione, anche se non è nel registro: il suo codice, e
+// la sua resa composta da sola (con `make` la fa se manca; vuota se non c'è o non compila). Per Rivedi dubbi.
+QString drawingCode(const Project &project, const QString &lesson, int line);
+QString drawingAt(const Project &project, const QString &lesson, int line, bool make);
 // L'originale da mettere accanto: il pezzo della pagina della fonte nel riquadro, o la resa del codice dell'autore.
 // `original` lo fa (dalla pagina della fonte, se la figura viene da lì); `originalPath` dice dov'è (vuoto se non c'è).
 QString originalPath(const Project &project, const Figure &figure);
