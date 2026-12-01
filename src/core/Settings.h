@@ -27,6 +27,13 @@ struct Settings {
     static Settings load(const Project &project);
     bool save(const Project &project) const;
 
+    // I pacchetti che un testo chiede con righe «% package: a, b» (un circuito, una tabella con \toprule): la regola sta
+    // solo qui. Le lezioni non scrivono \usepackage: chiedono, e il progetto li carica in texfix.sty.
+    static QStringList packagesAsked(const QString &text);
+    // Quelli chiesti da `text` che TeX ha e il progetto non carica ancora entrano fra i suoi (progetto.json, texfix.sty).
+    // Vero se ne è entrato qualcuno. La chiama la compilazione, prima di compilare (una lezione, o tutte per il documento).
+    static bool askPackages(const Project &project, const QString &text);
+
 
     // Le scelte possibili di una voce: valore e nome per l'utente.
     struct Choice {

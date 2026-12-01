@@ -2,6 +2,7 @@
 
 #include "core/Files.h"
 #include "core/Job.h"
+#include "core/Settings.h"
 #include "core/Tools.h"
 
 #include <QDateTime>
@@ -132,6 +133,21 @@ bool unchanged(const QString &pdf)
 }
 
 namespace tx {
+
+namespace {
+// Prima di compilare: i pacchetti che la lezione (o, per il documento, ogni lezione) chiede con «% package:» entrano nel
+// progetto. Una lezione con un circuito compila da subito, chiunque l'abbia scritta.
+void askPackages(const Project &project, const QString &lesson)
+{
+    QString text;
+    if (!lesson.isEmpty())
+        text = files::read(project.path(lesson));
+    else
+        for (const Lesson &l : project.lessons())
+            text += files::read(project.path(l.file)) + '\n';
+    Settings::askPackages(project, text);
+}
+}
 
 namespace {
 const char *const OUT = "build";
@@ -314,6 +330,7 @@ void Compiler::start(const QString &lesson)
     m_retried = false;
     m_timer.start();
     m_logBefore = stamp(base() + ".log");
+    askPackages(m_project, lesson);
     if (!lesson.isEmpty()) {
         QString error;
         const QString main = reducedMain(m_project, lesson, &error);
@@ -463,6 +480,7 @@ BuildResult Compiler::compileSync(const Project &project, const QString &lesson,
     result.lesson = lesson;
     result.pdf = pdfOf(project, lesson);
     const QString base = result.pdf.chopped(4);
+    askPackages(project, lesson);
     if (!lesson.isEmpty()) {
         QString error;
         const QString main = reducedMain(project, lesson, &error);

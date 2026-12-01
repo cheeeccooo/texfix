@@ -43,17 +43,7 @@ const RE &included()
     return re;
 }
 
-// I pacchetti che un disegno chiede, con una o più righe «% package: a, b».
-QStringList packagesAsked(const QString &code)
-{
-    static const RE asked(R"(^\s*%\s*package:\s*(.+)$)", RE::MultilineOption);
-    QStringList out;
-    for (auto it = asked.globalMatch(code); it.hasNext();)
-        for (const QString &name : it.next().captured(1).split(',', Qt::SkipEmptyParts))
-            if (!out.contains(name.trimmed()))
-                out << name.trimmed();
-    return out;
-}
+QStringList packagesAsked(const QString &code) { return Settings::packagesAsked(code); }
 
 const char *const REGISTRY = "salvataggi/figure.json";
 QMutex g_lock;                                         // il registro e le lezioni si scrivono uno alla volta
@@ -426,15 +416,7 @@ QString draw(const Project &project, const Settings &settings, const Style &styl
     }
 
     // i pacchetti che il disegno chiede entrano fra quelli del progetto
-    if (const QStringList asked = packagesAsked(code); !asked.isEmpty()) {
-        QMutexLocker lock(&g_lock);
-        Settings saved = Settings::load(project);
-        for (const QString &name : asked)
-            if (!saved.packages.contains(name))
-                saved.packages << name;
-        saved.save(project);
-        project.complete();
-    }
+    Settings::askPackages(project, code);
     // un disegno più largo della colonna si restringe quanto basta (le proporzioni restano)
     bool tooWide = false;
     compile(project, figure.id, code, &png, &tooWide);

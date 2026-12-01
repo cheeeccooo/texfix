@@ -358,7 +358,10 @@ QString Project::packageText(const QString &style, const QStringList &packages, 
     QString middle = QStringLiteral("\n% Lo stile del progetto\n\\RequirePackage{%1}\n").arg(style);
     // le figure: TikZ e pgfplots ci sono sempre, i pacchetti che un disegno chiede si aggiungono
     middle += QStringLiteral("\n% Le figure\n\\RequirePackage{tikz,pgfplots}\n\\usetikzlibrary{arrows.meta,calc,angles,quotes,intersections}\n"
-                             "\\pgfplotsset{compat=1.18}\n");
+                             "\\pgfplotsset{compat=1.18}\n"
+                             // uno stile senza ambiente delle figure le mette in un \begin{center}: lì una didascalia vale
+                             // come in una figura (come nella resa delle figure, figures::compile), non è un errore
+                             "\\AtBeginDocument{\\providecommand\\@captype{figure}}\n");
     for (const QString &package : packages)
         middle += QStringLiteral("\\RequirePackage{%1}\n").arg(package);
     if (!carried.isEmpty()) {                         // dopo lo stile: chi le definisce già vince

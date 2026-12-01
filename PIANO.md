@@ -488,9 +488,21 @@ più, si rimette a posto prima del passo 8, con le misure (`./build.sh misure`) 
     pacchetti dei disegni, quelli rifatti, quelli dell'autore e quelli dell'agente (la riga `% package:` che i disegni
     rifatti hanno già, raccolta in `progetto.json` e da lì in `texfix.sty`; per il codice dell'autore i pacchetti del suo
     preambolo che il codice usa).
+    **Fatto il 01/12/2026**: le lezioni avevano già le righe `% package: circuitikz` (il prompt le chiede), ma le
+    raccoglieva solo «Ridisegna». Ora la regola è una (`Settings::packagesAsked`, `askPackages`): prima di ogni
+    compilazione i pacchetti chiesti dalla lezione, o da tutte per il documento, entrano in `progetto.json` e in
+    `texfix.sty`, se TeX li ha (`kpsewhich`); la regola strutturale dice di chiedere così anche `booktabs`, mai
+    `\usepackage`. Prova `lessonPackages`. Nella prova: da 1767 errori a 16; gli altri 16 erano `\caption` in un
+    `center` (lo stile non ha un ambiente delle figure): `texfix.sty` fa valere una didascalia fuori da un ambiente
+    flottante come quella di una figura, come già nella resa delle figure. Ora 0 errori, 241 pagine.
   - Il lavoro ha detto «scritta» e «finito» per lezioni con centinaia di errori, e l'impaginazione di quegli argomenti
     è passata senza dire niente (la misura rifiuta una lezione con errori, ma il passo resta vuoto). L'esito deve dire
     «non compila» con il numero degli errori, e l'impaginazione «saltata: la lezione ha errori».
   - La conversione ha mandato al modello 118, 157 e 163 errori da correggere: un ambiente che non esiste perché manca
     un pacchetto non è un errore che il modello sistema nel testo. Si riconosce prima (`Environment … undefined`).
+  - L'ordine degli argomenti nell'albero non è quello del piano: Laplace prima di Fourier, e transistor, diodo,
+    semiconduttori al contrario. Gli argomenti scritti dall'agente (`fondi`) non passano da `course::anchor`.
+  - I pezzi dei compiti dell'agente che non hanno chiamato `chiudi_lezione` (due, per gli errori di `circuitikz`)
+    restano in arrivo come «da smistare» («Smista 3»): rismistati diventerebbero doppioni. Un pezzo di un lavoro
+    finito non è materiale nuovo: o va fra le usate con la lezione, o l'esito dice che cosa farne.
 - Poi l'utente crea il progetto vero. Texfix non prova mai sul documento vero: quello lo fa l'utente.

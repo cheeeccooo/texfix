@@ -1,11 +1,14 @@
 #include "core/Settings.h"
 
 #include "core/Files.h"
+#include "core/Tools.h"
 
 #include <QDateTime>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMutex>
+#include <QRegularExpression>
 
 namespace tx {
 
@@ -98,6 +101,48 @@ bool Settings::save(const Project &project) const
     if (!carried.isEmpty())
         root.insert("macro_portate", QJsonArray::fromStringList(carried));
     return files::writeObject(project.path(Project::STATE), root);
+}
+
+QStringList Settings::packagesAsked(const QString &text)
+{
+    QStringList out;
+    if (!text.contains(QLatin1String("package:")))     // la via corta: quasi nessuna lezione ne chiede
+        return out;
+    static const QRegularExpression asked(R"(^\s*%\s*package:\s*(.+)$)", QRegularExpression::MultilineOption);
+    for (auto it = asked.globalMatch(text); it.hasNext();)
+        for (const QString &name : it.next().captured(1).split(',', Qt::SkipEmptyParts))
+            if (!out.contains(name.trimmed()))
+                out << name.trimmed();
+    return out;
+}
+
+bool Settings::askPackages(const Project &project, const QString &text)
+{
+    const QStringList asked = packagesAsked(text);
+    if (asked.isEmpty())
+        return false;
+    static QMutex lock;                                // la conversione e gli agenti compilano insieme
+    static QHash<QString, bool> known;                 // c'è in TeX? (kpsewhich, una volta per nome)
+    const QMutexLocker locked(&lock);
+    Settings saved = load(project);
+    bool added = false;
+    static const QRegularExpression name("^[A-Za-z][A-Za-z0-9-]*$");
+    for (const QString &package : asked) {
+        if (saved.packages.contains(package) || !name.match(package).hasMatch())
+            continue;
+        // un nome che TeX non conosce romperebbe tutto il documento: si lascia stare, l'errore resta nella lezione
+        if (!known.contains(package))
+            known.insert(package, !tools::run("kpsewhich", {package + ".sty"}, project.root()).text.trimmed().isEmpty());
+        if (!known.value(package))
+            continue;
+        saved.packages << package;
+        added = true;
+    }
+    if (added) {
+        saved.save(project);
+        project.complete();                            // texfix.sty con i pacchetti nuovi
+    }
+    return added;
 }
 
 }

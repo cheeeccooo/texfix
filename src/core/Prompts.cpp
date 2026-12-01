@@ -136,7 +136,7 @@ THE SOURCE IS LATEX, NOT A SCAN. These rules override the ones above where they 
     \begin{%1}
         <the author's tikzpicture or circuitikz environment, the same drawing>
     \end{%1}
-  without the author's \begin{figure}, \centering and \caption wrappers (a caption the text needs stays as a caption after the drawing). A circuit declares `% package: circuitikz` on its own line inside the tikzpicture. Do not redraw or simplify the drawing. Never write \imgslot, and leave "figures" empty in the inventory.)").arg(style.figureWrapper());
+  without the author's \begin{figure}, \centering and \caption wrappers (a caption the text needs stays as a caption after the drawing). A circuit declares `% package: circuitikz` on its own line inside the tikzpicture, and anything else that needs a package the document does not load (a table with \toprule: booktabs) declares it the same way inside itself. Do not redraw or simplify the drawing. Never write \imgslot, and leave "figures" empty in the inventory.)").arg(style.figureWrapper());
 }
 
 QString texVerify()

@@ -1043,6 +1043,28 @@ private slots:
 
     // Lo spazio verticale, su due colonne (dove la pagina non si allunga): un riquadro che sfora di una o due righe prende
     // uno o due millimetri prima di alcune sue formule, il meno che basta; «lascia com'era» e «accetta» li tolgono e rimettono.
+    // Un pacchetto chiesto da una lezione («% package:», un circuito) entra nel progetto prima della compilazione, chiunque
+    // abbia scritto la lezione: la lezione compila. Un nome che TeX non ha non entra (romperebbe tutto il documento).
+    void lessonPackages()
+    {
+        if (!hasLatexmk() || QStandardPaths::findExecutable("kpsewhich").isEmpty())
+            QSKIP("latexmk non c'è");
+        QTemporaryDir dir;
+        const QString root = dir.filePath("prova");
+        QCOMPARE(Project::create(root), QString());
+        const Project p(root);
+        QString main = files::read(p.path("main.tex"));
+        files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/src1.tex}\n\\end{document}"));
+        files::write(p.path("src/src1.tex"), "\\section{Circuiti}\nUn partitore.\n\n\\begin{center}\n\\begin{circuitikz}\n% package: circuitikz, pacchettochenonce\n"
+                                             "\\draw (0,0) to[R, l=$R$] (2,0);\n\\end{circuitikz}\n\\end{center}\n");
+        QCOMPARE(Settings::packagesAsked(files::read(p.path("src/src1.tex"))), QStringList({"circuitikz", "pacchettochenonce"}));
+        QVERIFY(!Compiler::compileSync(p, "src/src1.tex").hasErrors());
+        QCOMPARE(Settings::load(p).packages, QStringList{"circuitikz"});
+        QVERIFY(files::read(p.path("texfix.sty")).contains("\\RequirePackage{circuitikz}"));
+        QVERIFY(!Settings::askPackages(p, files::read(p.path("src/src1.tex"))));   // già dentro: niente da fare
+        QVERIFY(!Compiler::compileSync(p, {}).hasErrors());                        // anche il documento
+    }
+
     void layoutSpacing()
     {
         if (!hasLatexmk())
