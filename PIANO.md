@@ -505,6 +505,11 @@ più, si rimette a posto prima del passo 8, con le misure (`./build.sh misure`) 
     **Fatto il 01/12/2026**: `fix::lesson`, prima del modello, chiede i pacchetti che mancano (un ambiente o un comando
     comune, `Settings::packageFor`: circuitikz, booktabs, tikz-cd…) con la riga `% package:` e prova; nella prova
     `lessonPackages` il modello non è chiamato.
+  - Impaginazione di tutta la prova (18 argomenti, 251 pagine), senza modello: 54 minuti, 87 mosse fatte, 4 proposte,
+    14 segnalate. È troppo per un lavoro che l'utente aspetta: il formato precompilato del preambolo (passo 7 ter,
+    «Ancora da fare») diventa un passo a sé, e con lui il conto di quante compilazioni fa ogni giro su una lezione vera.
+  - Dopo: il documento compila senza errori, 4 righe fuori misura; da rivedere 6 dubbi, 63 correzioni, 161 figure,
+    105 mosse. Il risultato si guarda con l'utente.
   - L'ordine degli argomenti nell'albero non è quello del piano: Laplace prima di Fourier, e transistor, diodo,
     semiconduttori al contrario. Gli argomenti scritti dall'agente (`fondi`) non passano da `course::anchor`.
   - I pezzi dei compiti dell'agente che non hanno chiamato `chiudi_lezione` (due, per gli errori di `circuitikz`)
