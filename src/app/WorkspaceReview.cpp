@@ -104,7 +104,7 @@ QVariantList Workspace::reviewItems(const QString &section, bool summary, const 
             const bool corrected = d.pending && d.how == "corretta";
             const review::Change change = corrected ? review::change(m_project, d.lesson, d.id) : review::Change{};
             rows << QVariantMap{{"type", "doubt"}, {"lesson", d.lesson}, {"id", d.id}, {"what", d.what}, {"latex", d.latex},
-                                {"readings", readings}, {"open", d.open}, {"chosen", d.chosen}, {"how", d.how}, {"line", d.line},
+                                {"readings", readings}, {"open", d.open}, {"chosen", d.chosen}, {"how", d.how}, {"line", d.line}, {"code", d.code},
                                 {"pending", d.pending}, {"why", d.why}, {"before", change.before}, {"after", change.after},
                                 {"page", d.page}, {"source", d.source}, {"piece", course::pieceAt(lesson.pieces, d.line)},
                                 {"sourcePath", d.source.endsWith(".pdf", Qt::CaseInsensitive) ? sourcePath(d.source) : QString()}};

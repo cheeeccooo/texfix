@@ -3,6 +3,7 @@
 
 #include <QList>
 #include <QHash>
+#include <QSet>
 #include <QString>
 
 // I piccoli pezzi dei pannelli Rivedi (una domanda, una lettura, un'aggiunta, una didascalia), pronti per essere
@@ -46,5 +47,10 @@ struct Token {
 // sezioni, i rimandi con la loro etichetta, i disegni e le immagini come «[disegno]», le unità di siunitx come
 // formule. Un comando che non si conosce si toglie e ne restano gli argomenti.
 QList<Token> tokens(const QString &text, Kind kind);
+
+// Gli ambienti dei disegni (TikZ, circuiti, grafici): dentro c'è codice, non testo da disegnare come prosa.
+const QSet<QString> &drawingEnvironments();
+// Vero se la riga `line` (da 1) sta dentro un disegno.
+bool insideDrawing(const QStringList &lines, int line);
 
 }

@@ -319,8 +319,7 @@ struct Tokenizer {
             }
             return;
         }
-        static const QSet<QString> drawings{"tikzpicture", "circuitikz", "pgfpicture", "axis", "picture", "forest", "tikzcd"};
-        if (begin && drawings.contains(base)) {        // un disegno: il nome al posto suo
+        if (begin && drawingEnvironments().contains(base)) {        // un disegno: il nome al posto suo
             const QString close = "\\end{" + env + "}";
             const qsizetype end = s.indexOf(close, i);
             i = end < 0 ? s.size() : end + close.size();
@@ -722,5 +721,24 @@ QList<Token> tokens(const QString &text, Kind kind)
 }
 
 QString unitLatex(const QString &unit) { return unitsAsLatex(unit); }
+
+const QSet<QString> &drawingEnvironments()
+{
+    static const QSet<QString> all{"tikzpicture", "circuitikz", "pgfpicture", "axis", "picture", "forest", "tikzcd"};
+    return all;
+}
+
+bool insideDrawing(const QStringList &lines, int line)
+{
+    static const QRegularExpression edge(R"(\\(begin|end)\{(\w+)\})");
+    int depth = 0;
+    for (int k = 0; k < line - 1 && k < lines.size(); ++k)
+        for (auto it = edge.globalMatch(lines[k]); it.hasNext();) {
+            const auto m = it.next();
+            if (drawingEnvironments().contains(m.captured(2)))
+                depth += m.captured(1) == "begin" ? 1 : -1;
+        }
+    return depth > 0;
+}
 
 }

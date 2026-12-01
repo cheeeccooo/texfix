@@ -7,6 +7,7 @@
 #include "core/Convert.h"
 #include "core/Figures.h"
 #include "core/Files.h"
+#include "core/Snippets.h"
 #include "core/Layout.h"
 #include "core/Model.h"
 #include "core/Pages.h"
@@ -84,6 +85,7 @@ QList<Doubt> doubts(const Project &project, const QString &lesson)
 {
     QList<Doubt> out;
     const QString text = files::read(project.path(lesson));
+    QStringList lines;                                 // spezzato solo se serve
     const QString own = project.path(Convert::doubtsFile(lesson));
     for (const QString &path : doubtFiles(project, lesson))
       for (const QJsonValue &v : files::readObject(path).value("dubbi").toArray()) {
@@ -105,6 +107,11 @@ QList<Doubt> doubts(const Project &project, const QString &lesson)
         d.chosen = o.value("scelta").toInt(-1);
         d.how = o.value("come").toString();
         d.line = lineOnce(text, d.latex);
+        if (d.line > 0) {
+            if (lines.isEmpty())
+                lines = text.split('\n');
+            d.code = snippets::insideDrawing(lines, d.line);
+        }
         out << d;
     }
     return out;

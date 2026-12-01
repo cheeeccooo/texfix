@@ -178,7 +178,7 @@ Rectangle {
             spacing: Theme.gap
             TxRendered { text: row.what || ""; weight: Font.Medium; zoom: 0.62 }
             TxLabel { Layout.fillWidth: true; text: "Com'è scritto adesso"; color: Theme.textFaint; font.pixelSize: Theme.smallSize }
-            TxRendered { text: row.latex || ""; kind: "latex"; zoom: 0.62 }
+            TxRendered { text: row.latex || ""; kind: "latex"; mono: row.code === true; zoom: 0.62 }   // in un disegno: il codice
             ColumnLayout {
                 Layout.fillWidth: true
                 visible: row.pending === true
@@ -285,7 +285,7 @@ Rectangle {
                         width: parent.width
                         spacing: 6
                         TxLabel { text: (reading.chosen ? "✓ " : "") + (reading.index + 1); color: Theme.textMuted; font.weight: Font.DemiBold }
-                        TxRendered { Layout.fillWidth: true; text: reading.modelData.latex || ""; kind: "latex" }
+                        TxRendered { Layout.fillWidth: true; text: reading.modelData.latex || ""; kind: "latex"; mono: row.code === true }
                         TxLabel { visible: reading.index === 0; text: "com'è scritto"; color: Theme.textFaint; font.pixelSize: Theme.smallSize }
                     }
                 }

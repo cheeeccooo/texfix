@@ -613,6 +613,11 @@ private slots:
     {
         using T = snippets::Token;
         QCOMPARE(snippets::prose("Vale ω0 o V_CB al 50%? Con $x_1$."), "Vale $\\omega_{0}$ o $V_{CB}$ al 50\\%? Con $x_1$.");
+        // un passo dentro un disegno è codice: Rivedi dubbi lo mostra com'è
+        const QStringList drawn{"Testo.", "\\begin{circuitikz}", "\\draw (0,0) to[R] (2,0);", "\\end{circuitikz}", "Dopo."};
+        QVERIFY(snippets::insideDrawing(drawn, 3));
+        QVERIFY(!snippets::insideDrawing(drawn, 1));
+        QVERIFY(!snippets::insideDrawing(drawn, 5));
         QCOMPARE(snippets::prose("un $ solo"), "un  solo");
         QCOMPARE(snippets::prose("i_C^Q e \\beta_F, -R_C, x-y_1"), "$i_{C}^{Q}$ e $\\beta_{F}$, $-R_{C}$, x-$y_{1}$");
         QCOMPARE(snippets::prose("A_vs=A_v Z_in/(R_s+Z_in), quindi"), "$A_{vs}=A_{v} Z_{in}/(R_{s}+Z_{in})$, quindi");
