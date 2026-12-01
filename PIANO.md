@@ -476,4 +476,21 @@ più, si rimette a posto prima del passo 8, con le misure (`./build.sh misure`) 
   - I 9 compiti «fondi» (argomenti nuovi fusi dall'agente) partono solo quando la conversione ha finito (`core/Run`, «con
     i nomi che restano liberi»), ma i loro file hanno già il nome (`src16`–`src24` nel piano): potrebbero girare insieme
     alla conversione, e il lavoro durerebbe meno. Da vedere se la regola serve ancora.
+  - «Avvia» finito (ripreso dopo la pausa dell'utente, 51 minuti in tutto): 18,40 $ contro 11,58 stimati. Conversione
+    10,00 $ (stimata 4,77: ×2,1; 42 trascrizioni 6,59, 33 verifiche 2,12, 15 scalette 0,93, correzioni 0,37); agente
+    8,40 $ per 9 argomenti fusi, 0,48–1,46 l'uno (stimato 6,81: ×1,23). `learn` ha corretto le stime della qualità
+    bilanciata (lezioni ×1,55, agente ×1,12). 18 argomenti, 225 pagine. Le fonti sopra i blocchi dell'agente ci sono quasi
+    sempre (5 blocchi senza su circa 600).
+  - **Il documento non compila: 1767 errori in 15 argomenti su 18.** Una causa sola: `circuitikz` non è caricato (più
+    `booktabs` in un argomento). La conversione tiene il codice dei disegni dell'autore («Tieni il codice»), che usa
+    `circuitikz`, ma i pacchetti del preambolo dell'autore non arrivano al progetto; l'agente scrive circuiti in
+    `circuitikz`, vede l'errore e non può toccare il preambolo (lo dice nell'esito). Da fare: una regola sola per i
+    pacchetti dei disegni, quelli rifatti, quelli dell'autore e quelli dell'agente (la riga `% package:` che i disegni
+    rifatti hanno già, raccolta in `progetto.json` e da lì in `texfix.sty`; per il codice dell'autore i pacchetti del suo
+    preambolo che il codice usa).
+  - Il lavoro ha detto «scritta» e «finito» per lezioni con centinaia di errori, e l'impaginazione di quegli argomenti
+    è passata senza dire niente (la misura rifiuta una lezione con errori, ma il passo resta vuoto). L'esito deve dire
+    «non compila» con il numero degli errori, e l'impaginazione «saltata: la lezione ha errori».
+  - La conversione ha mandato al modello 118, 157 e 163 errori da correggere: un ambiente che non esiste perché manca
+    un pacchetto non è un errore che il modello sistema nel testo. Si riconosce prima (`Environment … undefined`).
 - Poi l'utente crea il progetto vero. Texfix non prova mai sul documento vero: quello lo fa l'utente.
