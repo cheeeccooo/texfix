@@ -1,4 +1,5 @@
 #include "core/Fix.h"
+#include "core/Settings.h"
 #include "core/Prompts.h"
 #include "core/Blocks.h"
 
@@ -180,6 +181,36 @@ Result lesson(const Project &project, const Settings &settings, Model &model, co
         if (control)
             control->log(QFileInfo(file).fileName() + ": " + line);
     };
+
+    // prima, senza modello, i pacchetti che mancano: un ambiente o un comando comune usato senza la riga «% package:» (un
+    // circuito, una tabella con \toprule) dà centinaia di errori che il modello non sistema nel testo
+    if (current.errors > 0) {
+        static const QRegularExpression environment(R"(Environment (\w+) undefined)"), command(R"(\\(toprule|midrule|bottomrule|cmidrule)\b)");
+        QStringList lines = files::read(path).split('\n');
+        const QStringList asked = Settings::packagesAsked(lines.join('\n'));
+        QList<std::pair<QString, QRegularExpression>> missing;   // il pacchetto, e dove lo si usa la prima volta
+        for (const Issue &issue : std::as_const(current.issues))
+            if (const auto m = environment.match(issue.text); m.hasMatch())
+                if (const QString package = Settings::packageFor(m.captured(1)); !package.isEmpty())
+                    missing << std::pair{package, QRegularExpression("\\\\begin\\{" + m.captured(1) + "\\}")};
+        if (const auto m = command.match(lines.join('\n')); m.hasMatch())
+            missing << std::pair{Settings::packageFor(m.captured(1)), command};
+        bool changed = false;
+        QSet<QString> done;
+        for (const auto &[package, use] : std::as_const(missing)) {
+            if (asked.contains(package) || done.contains(package))
+                continue;
+            done.insert(package);
+            for (int k = 0; k < lines.size(); ++k)
+                if (use.match(lines[k]).hasMatch()) {
+                    lines.insert(k, indentOf(lines[k]) + "% package: " + package);
+                    changed = true;
+                    break;
+                }
+        }
+        if (changed && attempt(project, file, lines.join('\n'), current, control, QStringLiteral("Chiedo i pacchetti che mancano (%1)").arg(said(current))))
+            log(QStringLiteral("errori rimasti %1").arg(current.errors));
+    }
 
     // gli errori: il modello, due giri al più
     for (int round = 0; round < 2 && current.errors > 0; ++round) {

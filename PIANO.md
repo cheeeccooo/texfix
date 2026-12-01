@@ -498,8 +498,13 @@ più, si rimette a posto prima del passo 8, con le misure (`./build.sh misure`) 
   - Il lavoro ha detto «scritta» e «finito» per lezioni con centinaia di errori, e l'impaginazione di quegli argomenti
     è passata senza dire niente (la misura rifiuta una lezione con errori, ma il passo resta vuoto). L'esito deve dire
     «non compila» con il numero degli errori, e l'impaginazione «saltata: la lezione ha errori».
+    **Fatto il 01/12/2026**: nella finestra del lavoro il passo dell'impaginazione dice «Saltata: …» (rosso), e l'esito
+    ha «scritta, ma non compila: N errori» e «Impaginazione saltata per «…»: il perché».
   - La conversione ha mandato al modello 118, 157 e 163 errori da correggere: un ambiente che non esiste perché manca
     un pacchetto non è un errore che il modello sistema nel testo. Si riconosce prima (`Environment … undefined`).
+    **Fatto il 01/12/2026**: `fix::lesson`, prima del modello, chiede i pacchetti che mancano (un ambiente o un comando
+    comune, `Settings::packageFor`: circuitikz, booktabs, tikz-cd…) con la riga `% package:` e prova; nella prova
+    `lessonPackages` il modello non è chiamato.
   - L'ordine degli argomenti nell'albero non è quello del piano: Laplace prima di Fourier, e transistor, diodo,
     semiconduttori al contrario. Gli argomenti scritti dall'agente (`fondi`) non passano da `course::anchor`.
   - I pezzi dei compiti dell'agente che non hanno chiamato `chiudi_lezione` (due, per gli errori di `circuitikz`)

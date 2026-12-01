@@ -145,4 +145,13 @@ bool Settings::askPackages(const Project &project, const QString &text)
     return added;
 }
 
+QString Settings::packageFor(const QString &name)
+{
+    static const QHash<QString, QString> known{{"circuitikz", "circuitikz"}, {"tikzcd", "tikz-cd"}, {"toprule", "booktabs"},
+                                               {"midrule", "booktabs"}, {"bottomrule", "booktabs"}, {"cmidrule", "booktabs"},
+                                               {"tabularx", "tabularx"}, {"longtable", "longtable"}, {"multicols", "multicol"},
+                                               {"wrapfigure", "wrapfig"}, {"subfigure", "subcaption"}, {"forest", "forest"}};
+    return known.value(name);
+}
+
 }

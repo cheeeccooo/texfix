@@ -33,6 +33,9 @@ struct Settings {
     // Quelli chiesti da `text` che TeX ha e il progetto non carica ancora entrano fra i suoi (progetto.json, texfix.sty).
     // Vero se ne è entrato qualcuno. La chiama la compilazione, prima di compilare (una lezione, o tutte per il documento).
     static bool askPackages(const Project &project, const QString &text);
+    // Il pacchetto che porta un ambiente o un comando comune che il documento non ha («circuitikz», «toprule»…), vuoto se
+    // non è fra questi: per chiederlo senza modello quando una lezione lo usa senza la riga «% package:».
+    static QString packageFor(const QString &name);
 
 
     // Le scelte possibili di una voce: valore e nome per l'utente.

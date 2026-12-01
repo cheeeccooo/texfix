@@ -250,6 +250,7 @@ Result execute(const Project &project, const Settings &settings, const Style &st
     // un compito dell'agente
     std::atomic<bool> stopped{false};
     QString halted;                                    // perché il lavoro si è fermato da sé (una fonte che non si apre)
+    QStringList unpaged;                               // le lezioni che l'impaginazione ha saltato, con il perché
     QMutex haltMutex;
     auto runTask = [&](int index) {
         QJsonObject t;
@@ -432,7 +433,12 @@ Result execute(const Project &project, const Settings &settings, const Style &st
                 Step paging(control, QStringLiteral("Impagino «%1»").arg(lesson.title), true);
                 try {
                     const layout::Result paged = layout::lesson(project, style, lesson.file, control);
-                    paging.done(QStringLiteral("%1 mosse, %2 da rivedere").arg(paged.done).arg(paged.proposed));
+                    if (!paged.failure.isEmpty()) {    // una lezione con errori non si misura: si dice, non si tace
+                        paging.done(QStringLiteral("Saltata: %1").arg(paged.failure), false);
+                        unpaged << QStringLiteral("«%1» (`%2`): %3").arg(lesson.title, lesson.file, paged.failure);
+                    } else {
+                        paging.done(QStringLiteral("%1 mosse, %2 da rivedere").arg(paged.done).arg(paged.proposed));
+                    }
                 } catch (const std::exception &e) {
                     rethrowStops();
                     paging.done(QString::fromUtf8(e.what()), false);
@@ -476,13 +482,16 @@ Result execute(const Project &project, const Settings &settings, const Style &st
             text << "- " + line;
         for (const Convert::Lesson &l : std::as_const(out.converted.lessons))
             text << (l.file.isEmpty() ? QStringLiteral("- %1: non convertita (%2)").arg(l.source, l.failure)
-                                      : QStringLiteral("- %1 (`%2`): scritta").arg(l.title, l.file));   // il numero era provvisorio
+                     : l.errors > 0 ? QStringLiteral("- %1 (`%2`): scritta, ma non compila: %3").arg(l.title, l.file, l.errors == 1 ? QStringLiteral("un errore") : QStringLiteral("%1 errori").arg(l.errors))
+                                    : QStringLiteral("- %1 (`%2`): scritta").arg(l.title, l.file));   // il numero era provvisorio
         for (const QJsonValue &v : state.value("compiti").toArray()) {
             const QJsonObject t = v.toObject();
             text << QStringLiteral("- %1: %2").arg(t.value("titolo").toString(), t.value("stato").toString() == "fatta" ? "fatto" : "non riuscito");
             if (!t.value("esito").toString().trimmed().isEmpty())
                 text << "\n" + t.value("esito").toString().trimmed() + "\n";
         }
+        for (const QString &line : std::as_const(unpaged))
+            text << "- Impaginazione saltata per " + line;
         plan = plans::load(project, id);
         plan["stato"] = "esito";
         plan["esito"] = text.join('\n');

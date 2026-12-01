@@ -1063,6 +1063,25 @@ private slots:
         QVERIFY(files::read(p.path("texfix.sty")).contains("\\RequirePackage{circuitikz}"));
         QVERIFY(!Settings::askPackages(p, files::read(p.path("src/src1.tex"))));   // già dentro: niente da fare
         QVERIFY(!Compiler::compileSync(p, {}).hasErrors());                        // anche il documento
+
+        // una lezione che li usa senza chiederli: la correzione li chiede da sé, senza modello
+        main = files::read(p.path("main.tex"));
+        files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/src2.tex}\n\\end{document}"));
+        files::write(p.path("src/src2.tex"), "\\section{Tabelle}\n\\begin{center}\n    \\begin{tabular}{cc}\n        \\toprule\n        a & b\\\\\n"
+                                             "        \\bottomrule\n    \\end{tabular}\n\\end{center}\n");
+        files::write(dir.filePath("claude"), "#!/bin/sh\nexit 1\n");
+        QFile(dir.filePath("claude")).setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        qputenv("TEXFIX_CLAUDE", dir.filePath("claude").toUtf8());
+        JobControl control;
+        Model model("veloce", root, &control);
+        const fix::Result r = fix::lesson(p, Settings(), model, "src/src2.tex", &control);
+        qunsetenv("TEXFIX_CLAUDE");
+        QVERIFY(r.errorsBefore > 0);
+        QCOMPARE(r.errorsAfter, 0);
+        QCOMPARE(model.calls().size(), 0);
+        QVERIFY(files::read(p.path("src/src2.tex")).contains("    % package: booktabs\n    \\begin{tabular}") ||
+                files::read(p.path("src/src2.tex")).contains("        % package: booktabs\n        \\toprule"));
+        QVERIFY(Settings::load(p).packages.contains("booktabs"));
     }
 
     void layoutSpacing()
