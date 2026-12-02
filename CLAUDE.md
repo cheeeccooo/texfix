@@ -3,12 +3,14 @@
 La riscrittura di Texfix come app nata app. Che cosa deve fare: `SPEC.md`. La vecchia app (`../texfix`) è il riferimento
 quando un dettaglio manca: si legge il suo codice prima di scrivere il modulo corrispondente (SPEC §8), non lo si copia.
 Questo file descrive il codice com'è: si aggiorna insieme al codice.
-Il lavoro in corso, a passi, è in `PIANO.md`: si legge prima di cominciare e si aggiorna a ogni passo.
+Il lavoro in corso, a passi, è in `PIANO.md`, una lista da spuntare (`- [ ]`, `- [x]`): si legge prima di cominciare,
+si aggiorna a ogni passo e si rifà la sua vista con `tools/piano.sh` (`build/piano.html`: da fare in cima, fatto in fondo e sbiadito).
 
 ## Comandi
 
 ```sh
 tools/nuova-prova.sh [cartella]   # ricrea il progetto di prova (../prova-texfix-nuovo) con lo stile styles
+tools/piano.sh [--apri]           # la vista di PIANO.md come lista: da fare in cima, fatto in fondo e sbiadito
 ./install.sh | install.bat    # installa ciò che manca (dice prima che cosa), compila, prova; poi avvia, update, uninstall
 ./build.sh                    # configura (la prima volta) e compila in build/, al massimo 4 processi (macOS, Linux)
 ./build.sh prove              # compila e lancia le prove del motore (build/texfix_tests)
