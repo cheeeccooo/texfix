@@ -4,7 +4,15 @@
 //   build/texfix_bench            misura e confronta
 //   build/texfix_bench --scrivi   misura e riscrive i tempi di riferimento
 //   build/texfix_bench --progetto CARTELLA   scrive lì il progetto finto ed esce (per provare le revisioni con i gesti)
+//   build/texfix_bench --impagina CARTELLA [LEZIONE…]   impagina da capo le lezioni di un progetto (una copia di prova!)
+//                                                    e dice quanto ci mette: tempo, compilazioni, domande a SyncTeX
+//   build/texfix_bench --figure CARTELLA      rifà le rese di tutte le figure di un progetto (una copia!), come «Preparo le
+//                                             figure», e dice quanto ci mette
 #include "core/Blocks.h"
+#include <QSet>
+#include <atomic>
+#include <QDir>
+#include "core/Job.h"
 #include "core/Figures.h"
 #include "core/Files.h"
 #include "core/Fix.h"
@@ -15,8 +23,11 @@
 #include "core/Settings.h"
 #include "core/Sources.h"
 #include "core/Course.h"
+#include "core/Compiler.h"
+#include "core/SyncTex.h"
 #include "core/Snippets.h"
 #include "core/Style.h"
+#include "core/StyleSwitch.h"
 #include "core/TexLog.h"
 
 #include <QCoreApplication>
@@ -49,6 +60,128 @@ int main(int argc, char **argv)
 {
     QCoreApplication app(argc, argv);
     QTextStream out(stdout);
+    // le risposte di SyncTeX dentro il motore contro quelle del programma, per ogni riga di alcune lezioni compilate
+    if (const qsizetype at = app.arguments().indexOf("--confronta-synctex"); at > 0 && at + 1 < app.arguments().size()) {
+        const Project p(app.arguments()[at + 1]);
+        int lines = 0, differ = 0;
+        QElapsedTimer inside, program;
+        for (const QString &lesson : app.arguments().mid(at + 2)) {
+            const QString pdf = Compiler::pdfOf(p, lesson);
+            const int n = int(files::read(p.path(lesson)).count('\n')) + 1;
+            for (int line = 1; line <= n; ++line) {
+                inside.start();
+                const QList<synctex::Spot> a = synctex::allToPdf(p.root(), pdf, lesson, line);
+                const qint64 ta = inside.nsecsElapsed();
+                program.start();
+                const QList<synctex::Spot> b = synctex::programToPdf(p.root(), pdf, lesson, line);
+                const qint64 tb = program.nsecsElapsed();
+                static qint64 sa = 0, sb = 0;
+                sa += ta;
+                sb += tb;
+                ++lines;
+                bool same = a.size() == b.size();
+                for (qsizetype k = 0; same && k < a.size(); ++k)
+                    same = a[k].page == b[k].page && qAbs(a[k].x - b[k].x) < 0.01 && qAbs(a[k].y - b[k].y) < 0.01 && qAbs(a[k].height - b[k].height) < 0.01;
+                if (!same && ++differ <= 5)
+                    out << lesson << ":" << line << " dentro " << a.size() << " programma " << b.size() << "\n";
+                if (line == n)
+                    out << lesson << QStringLiteral(": dentro %1 ms, programma %2 ms in tutto\n").arg(sa / 1e6, 0, 'f', 1).arg(sb / 1e6, 0, 'f', 1);
+            }
+        }
+        out << lines << " righe, " << differ << " diverse\n";
+        return differ ? 1 : 0;
+    }
+    // i disegni composti cambiano solo i segni di SyncTeX dentro i disegni: per ogni riga di testo, ciò che c'era senza e
+    // non c'è con deve stare dove sta un segno di una riga di un disegno (le scritte del disegno attribuite al testo)
+    if (const qsizetype at = app.arguments().indexOf("--confronta-disegni"); at > 0 && at + 1 < app.arguments().size()) {
+        const Project p(app.arguments()[at + 1]);
+        QStringList lessons = app.arguments().mid(at + 2);
+        if (lessons.isEmpty())
+            for (const Lesson &l : p.lessons())
+                lessons << l.file;
+        int lines = 0, wrong = 0, spurious = 0;
+        for (const QString &lesson : lessons) {
+            const QStringList text = files::read(p.path(lesson)).split('\n');
+            const QList<int> depth = snippets::drawingDepths(text);
+            auto key = [](const synctex::Spot &s) { return QStringLiteral("%1 %2 %3").arg(s.page).arg(s.x, 0, 'f', 2).arg(s.y, 0, 'f', 2); };
+            auto take = [&](bool drawings) {
+                qputenv("TEXFIX_DISEGNI", drawings ? "si" : "no");
+                const BuildResult built = Compiler::compileSync(p, lesson);
+                const QString pdf = Compiler::pdfOf(p, lesson), keep = pdf + (drawings ? ".con.pdf" : ".senza.pdf");
+                QFile::remove(keep);
+                QFile::copy(pdf, keep);
+                QFile::remove(keep.chopped(4) + ".synctex.gz");
+                QFile::copy(pdf.chopped(4) + ".synctex.gz", keep.chopped(4) + ".synctex.gz");
+                QList<QSet<QString>> out;
+                for (int line = 1; line <= text.size(); ++line) {
+                    QSet<QString> spots;
+                    for (const synctex::Spot &s : synctex::allToPdf(p.root(), keep, lesson, line))
+                        spots.insert(key(s));
+                    out << spots;
+                }
+                return out;
+            };
+            const QList<QSet<QString>> without = take(false), with = take(true);
+            QSet<QString> pictures;                    // i segni delle righe dei disegni, senza
+            for (int i = 0; i < text.size(); ++i)
+                if (depth[i] > 0 || depth[i + 1] > 0)
+                    pictures += without[i];
+            for (int i = 0; i < text.size(); ++i) {
+                if (depth[i] > 0 || depth[i + 1] > 0)
+                    continue;
+                ++lines;
+                const QSet<QString> gone = without[i] - with[i], added = with[i] - without[i];
+                for (const QString &g : gone)
+                    (pictures.contains(g) ? spurious : wrong) += 1;
+                if (!added.isEmpty() || std::any_of(gone.cbegin(), gone.cend(), [&](const QString &g) { return !pictures.contains(g); })) {
+                    if (wrong + added.size() <= 6 + 0)
+                        out << lesson << ":" << i + 1 << " in più " << added.size() << ", tolti fuori dai disegni " << (gone - pictures).size() << "\n";
+                    wrong += int(added.size());
+                }
+            }
+        }
+        qunsetenv("TEXFIX_DISEGNI");
+        out << lines << " righe di testo; segni tolti perché stavano in un disegno: " << spurious << "; altre differenze: " << wrong << "\n";
+        return wrong ? 1 : 0;
+    }
+    if (const qsizetype at = app.arguments().indexOf("--figure"); at > 0 && at + 1 < app.arguments().size()) {
+        const Project p(app.arguments()[at + 1]);
+        QList<figures::Figure> todo;
+        for (const figures::Figure &f : figures::all(p))
+            if (!figures::lessonOf(p, f.id).isEmpty())
+                todo << f;
+        QDir(p.path("build/lavori/figure")).removeRecursively();
+        QElapsedTimer all;
+        all.start();
+        std::atomic<int> made{0};
+        parallelFor(int(todo.size()), [&](int i) { made += figures::render(p, todo[i].id) ? 1 : 0; });
+        out << QStringLiteral("%1 figure in %2 s, %3 rese\n").arg(todo.size()).arg(all.elapsed() / 1000.0, 0, 'f', 1).arg(made.load());
+        return 0;
+    }
+    if (const qsizetype at = app.arguments().indexOf("--impagina"); at > 0 && at + 1 < app.arguments().size()) {
+        const Project p(app.arguments()[at + 1]);
+        if (!p.isValid())
+            return 2;
+        QStringList lessons = app.arguments().mid(at + 2);
+        if (lessons.isEmpty())
+            for (const Lesson &l : p.lessons())
+                lessons << l.file;
+        const Style style = styleswitch::current(p);
+        QElapsedTimer all;
+        all.start();
+        const layout::Stats before = layout::stats();
+        const QList<layout::Result> results = layout::lessons(p, style, lessons, nullptr);
+        const layout::Stats after = layout::stats();
+        int done = 0, proposed = 0;
+        for (const layout::Result &r : results) {
+            done += r.done;
+            proposed += r.proposed;
+        }
+        out << QStringLiteral("%1 lezioni in %2 s: %3 mosse fatte, %4 da rivedere; %5 compilazioni (%6 rifatte davvero), %7 domande a SyncTeX\n")
+                   .arg(lessons.size()).arg(all.elapsed() / 1000.0, 0, 'f', 1).arg(done).arg(proposed)
+                   .arg(after.compiles - before.compiles).arg(after.realCompiles - before.realCompiles).arg(after.syncQueries - before.syncQueries);
+        return 0;
+    }
     QTemporaryDir dir;
     const qsizetype asked = app.arguments().indexOf("--progetto");
     const QString root = asked > 0 && asked + 1 < app.arguments().size() ? app.arguments()[asked + 1] : dir.filePath("prova");

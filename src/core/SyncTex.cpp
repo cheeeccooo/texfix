@@ -2,6 +2,10 @@
 
 #include "core/Tools.h"
 
+extern "C" {
+#include <synctex_parser.h>
+}
+
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
@@ -9,6 +13,9 @@
 #include <QList>
 #include <QMap>
 #include <QMutex>
+
+#include <atomic>
+#include <memory>
 
 namespace tx::synctex {
 
@@ -41,27 +48,17 @@ bool available(const QString &pdf)
 // e a ogni prova misurata, e ogni domanda è un processo.
 namespace {
 QMutex answersLock;
+std::atomic<int> g_queries{0};
 QHash<QString, QList<Spot>> &answers()
 {
     static QHash<QString, QList<Spot>> all;
     return all;
 }
-}
 
-QList<Spot> allToPdf(const QString &root, const QString &pdf, const QString &file, int line)
+// Con il programma `synctex view`, un processo per domanda: com'era prima, per confrontare (TEXFIX_SYNCTEX=programma).
+QList<Spot> viaProgram(const QString &root, const QString &pdf, const QString &file, int line)
 {
     QList<Spot> out;
-    const QFileInfo info(pdf);
-    const QFileInfo sync(info.absolutePath() + '/' + info.completeBaseName() + ".synctex.gz");
-    if (!info.exists() || !sync.exists())
-        return out;
-    const QString key = QStringLiteral("%1\n%2 %3 %4 %5\n%6\n%7\n%8").arg(sync.absoluteFilePath()).arg(sync.lastModified().toMSecsSinceEpoch())
-                            .arg(sync.size()).arg(info.lastModified().toMSecsSinceEpoch()).arg(info.size()).arg(root, file).arg(line);
-    {
-        const QMutexLocker lock(&answersLock);
-        if (const auto it = answers().constFind(key); it != answers().cend())
-            return *it;
-    }
     // il nome com'è scritto nell'\input (relativo alla radice), poi quello assoluto
     for (const QString &name : {file, QDir(root).absoluteFilePath(file)}) {
         const tools::Output run = tools::run("synctex", {"view", "-i", QStringLiteral("%1:0:%2").arg(line).arg(name), "-o", pdf}, root);
@@ -81,6 +78,78 @@ QList<Spot> allToPdf(const QString &root, const QString &pdf, const QString &fil
         if (!out.isEmpty())
             break;
     }
+    return out;
+}
+
+// Dentro il motore, con la libreria di `synctex`: il file si legge una volta (per data e dimensione) e ogni domanda è
+// una ricerca in memoria. Le risposte sono quelle del programma: gli stessi valori che stampa `synctex view`.
+struct Scanner {
+    QString stamp;
+    synctex_scanner_p scanner = nullptr;
+    QMutex lock;                                       // una domanda alla volta per file: la libreria non è fatta per i thread
+    ~Scanner() { if (scanner) synctex_scanner_free(scanner); }
+};
+QList<Spot> inside(const QString &pdf, const QFileInfo &sync, const QString &file, int line, const QString &root)
+{
+    static QMutex all;
+    static QHash<QString, std::shared_ptr<Scanner>> scanners;
+    const QString stamp = QStringLiteral("%1 %2").arg(sync.lastModified().toMSecsSinceEpoch()).arg(sync.size());
+    std::shared_ptr<Scanner> s;
+    {
+        const QMutexLocker locked(&all);
+        s = scanners.value(sync.absoluteFilePath());
+        if (!s || s->stamp != stamp) {
+            s = std::make_shared<Scanner>();
+            s->stamp = stamp;
+            s->scanner = synctex_scanner_new_with_output_file(QFile::encodeName(pdf).constData(), nullptr, 1);
+            if (scanners.size() > 64)                  // i PDF di ieri: si ricomincia
+                scanners.clear();
+            scanners.insert(sync.absoluteFilePath(), s);
+        }
+    }
+    QList<Spot> out;
+    const QMutexLocker locked(&s->lock);
+    if (!s->scanner)
+        return out;
+    for (const QString &name : {file, QDir(root).absoluteFilePath(file)}) {
+        if (synctex_display_query(s->scanner, QFile::encodeName(name).constData(), line, 0, 0) > 0)
+            while (synctex_node_p node = synctex_scanner_next_result(s->scanner)) {
+                Spot spot;
+                spot.ok = true;
+                spot.page = synctex_node_page(node);
+                spot.x = synctex_node_box_visible_h(node);
+                spot.height = synctex_node_box_visible_height(node) + synctex_node_box_visible_depth(node);
+                spot.y = synctex_node_box_visible_v(node) + synctex_node_box_visible_depth(node) - spot.height;
+                spot.file = file;
+                spot.line = line;
+                out << spot;
+            }
+        if (!out.isEmpty())
+            break;
+    }
+    return out;
+}
+}
+
+int queries() { return g_queries.load(); }
+QList<Spot> programToPdf(const QString &root, const QString &pdf, const QString &file, int line) { return viaProgram(root, pdf, file, line); }
+
+QList<Spot> allToPdf(const QString &root, const QString &pdf, const QString &file, int line)
+{
+    QList<Spot> out;
+    const QFileInfo info(pdf);
+    const QFileInfo sync(info.absolutePath() + '/' + info.completeBaseName() + ".synctex.gz");
+    if (!info.exists() || !sync.exists())
+        return out;
+    const QString key = QStringLiteral("%1\n%2 %3 %4 %5\n%6\n%7\n%8").arg(sync.absoluteFilePath()).arg(sync.lastModified().toMSecsSinceEpoch())
+                            .arg(sync.size()).arg(info.lastModified().toMSecsSinceEpoch()).arg(info.size()).arg(root, file).arg(line);
+    {
+        const QMutexLocker lock(&answersLock);
+        if (const auto it = answers().constFind(key); it != answers().cend())
+            return *it;
+    }
+    ++g_queries;
+    out = qEnvironmentVariable("TEXFIX_SYNCTEX") == "programma" ? viaProgram(root, pdf, file, line) : inside(pdf, sync, file, line, root);
     const QMutexLocker lock(&answersLock);
     if (answers().size() > 50000)                    // le risposte di PDF ormai rifatti: si ricomincia
         answers().clear();

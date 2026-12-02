@@ -1,4 +1,9 @@
 #include "core/Job.h"
+#include <vector>
+#include <QMutex>
+#include <QThread>
+#include <atomic>
+#include <thread>
 #include "core/Words.h"
 #include "core/Model.h"
 #include "core/Tools.h"
@@ -148,4 +153,37 @@ void Step::send(const QString &state, const QString &outcome) const
     m_control->event(e);
 }
 
+
+void parallelFor(int count, const std::function<void(int)> &each)
+{
+    const int workers = qBound(1, QThread::idealThreadCount() - 1, count);
+    std::atomic<int> next{0};
+    std::atomic<bool> broken{false};
+    std::exception_ptr failure;
+    QMutex failureLock;
+    auto work = [&] {
+        while (!broken) {
+            const int i = next++;
+            if (i >= count)
+                return;
+            try {
+                each(i);
+            } catch (...) {
+                broken = true;
+                const QMutexLocker locked(&failureLock);
+                if (!failure)
+                    failure = std::current_exception();
+                return;
+            }
+        }
+    };
+    std::vector<std::thread> threads;
+    for (int t = 1; t < workers; ++t)
+        threads.emplace_back(work);
+    work();
+    for (std::thread &t : threads)
+        t.join();
+    if (failure)
+        std::rethrow_exception(failure);
+}
 }

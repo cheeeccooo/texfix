@@ -4,6 +4,7 @@
 #include "core/Job.h"
 #include "core/Settings.h"
 #include "core/Tools.h"
+#include "core/TexLog.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -15,6 +16,8 @@
 #include <QSet>
 #include <QRegularExpression>
 #include <QThread>
+
+#include <atomic>
 
 #include <optional>
 
@@ -64,6 +67,7 @@ QString fileStamp(const QString &path)
     return out;
 }
 QMutex memoLock;
+std::atomic<int> g_asked{0}, g_made{0};
 QHash<QString, Memo> &memos()
 {
     static QHash<QString, Memo> all;
@@ -470,8 +474,89 @@ QProcessEnvironment Compiler::environment()
     return env;
 }
 
+
+namespace {
+// La via veloce, per le compilazioni di misura di una lezione (impaginazione, correzioni, l'agente che compila): pdflatex
+// direttamente, una passata come latexmk con $max_repeat=1, e i disegni già composti (drawings.tex: in un argomento con
+// 17 circuiti, da 4,2 a 1,4 s). Il preambolo già compilato (formatFor) lo usano solo le rese delle figure. Vale se il
+// progetto ha ancora il .latexmkrc di Texfix (un altro motore, delle regole dell'utente: si resta su latexmk), e si può
+// spegnere con TEXFIX_COMPILA=latexmk per confrontare.
+bool fastWay(const Project &project)
+{
+    if (qEnvironmentVariable("TEXFIX_COMPILA") == "latexmk")
+        return false;
+    const QString rc = tx::files::read(project.path(".latexmkrc"));
+    return rc.isEmpty() || rc == tx::Project::defaultLatexmkrc();
+}
+
+QString preambleOf(const QString &main)
+{
+    const qsizetype at = main.indexOf(QLatin1String("\\begin{document}"));
+    return at < 0 ? QString() : main.left(at);
+}
+
+// Il formato del preambolo (relativo alla radice, senza «.fmt»), fatto se manca; vuoto se non si può (mylatexformat che
+// manca, un preambolo che il formato non regge: allora si compila come sempre). Dipende dal preambolo e dagli stili e
+// dai pacchetti del progetto (i .sty nella radice, texfix.sty compreso).
+QString formatIn(const Project &project, const QString &preamble)
+{
+    static QMutex lock;
+    static QSet<QString> failed;
+    QString key = preamble;
+    for (const QFileInfo &f : QDir(project.root()).entryInfoList({"*.sty", "*.cls"}, QDir::Files, QDir::Name))
+        key += '\n' + f.fileName() + '\n' + tx::files::read(f.absoluteFilePath());
+    const QString name = "texfix-" + tx::files::footprint(key.toUtf8());
+    const QString rel = QStringLiteral("build/formato/") + name;
+    const QMutexLocker locked(&lock);
+    if (QFileInfo::exists(project.path(rel + ".fmt")))
+        return rel;
+    if (failed.contains(name) || tools::run("kpsewhich", {"mylatexformat.ltx"}, project.root()).text.trimmed().isEmpty())
+        return {};
+    QDir().mkpath(project.path("build/formato"));
+    // pochi formati: quelli dei preamboli usati da poco (le lezioni, le rese delle figure con un pacchetto in più)
+    const QStringList kept = QDir(project.path("build/formato")).entryList({"texfix-*.fmt"}, QDir::Files, QDir::Time);
+    for (qsizetype k = 3; k < kept.size(); ++k)
+        for (const QString &ext : {".fmt", ".log", ".tex"})
+            QFile::remove(project.path("build/formato/" + kept[k].chopped(4) + ext));
+    tx::files::write(project.path(rel + ".tex"), preamble + "\\begin{document}\n");
+    tools::run("pdftex", {"-ini", "-interaction=nonstopmode", "-jobname=" + name, "-output-directory=build/formato", "&pdflatex",
+                          "mylatexformat.ltx", rel + ".tex"}, project.root(), 120000);
+    if (!QFileInfo::exists(project.path(rel + ".fmt"))) {
+        failed.insert(name);
+        return {};
+    }
+    return rel;
+}
+
+// I disegni della lezione: le righe da mettere dopo \begin{document} perché si riusino quelli già composti, e il giro
+// che li compone quando mancano. `run` compila (programma, argomenti), con «Ferma».
+struct Drawings {
+    QString use;                                       // le righe per il documento ridotto; vuote: niente da riusare
+};
+bool hasDrawings(const QString &text)
+{
+    return text.contains(QLatin1String("\\begin{tikzpicture}")) || text.contains(QLatin1String("\\begin{circuitikz}"));
+}
+QString drawingsSupport(const Project &project)
+{
+    const QString rel = QStringLiteral("build/disegni/texfix-disegni.tex");
+    const QString text = tx::files::read(QStringLiteral(":/drawings.tex"));
+    if (tx::files::read(project.path(rel)) != text)
+        tx::files::write(project.path(rel), text);
+    return rel;
+}
+}
+
+QString Compiler::formatFor(const Project &project, const QString &preamble)
+{
+    return fastWay(project) ? formatIn(project, preamble) : QString();
+}
+
+std::pair<int, int> Compiler::counts() { return {g_asked.load(), g_made.load()}; }
+
 BuildResult Compiler::compileSync(const Project &project, const QString &lesson, JobControl *control)
 {
+    ++g_asked;
     BuildResult result;
     // per chi guarda il lavoro: un passo, se non è già dentro uno che la copre (una prova che si misura)
     std::optional<Step> step;
@@ -481,62 +566,151 @@ BuildResult Compiler::compileSync(const Project &project, const QString &lesson,
     result.pdf = pdfOf(project, lesson);
     const QString base = result.pdf.chopped(4);
     askPackages(project, lesson);
+    const bool fast = !lesson.isEmpty() && fastWay(project);
+    QString main;
     if (!lesson.isEmpty()) {
         QString error;
-        const QString main = reducedMain(project, lesson, &error);
+        main = reducedMain(project, lesson, &error);
         if (!error.isEmpty()) {
             result.failure = error;
             if (step)
                 step->done(error, false);
             return result;
         }
-        if (files::read(base + ".main.tex") != main)   // riscritto uguale cambierebbe la data, e la memoria non varrebbe
-            files::write(base + ".main.tex", main);
-    }
-    if (unchanged(result.pdf)) {
-        const QMutexLocker lock(&memoLock);
-        return memos().value(result.pdf).result;
+        // niente formato qui: mylatexformat rifà l'inizio del documento a modo suo (un nodo che LaTeX mette in cima alla
+        // prima pagina finisce più avanti), e lo spazio di qualche pagina si distribuisce diversamente: le misure devono
+        // essere quelle del documento vero (provato su labss, 2/12/2026: 5 lezioni su 18 impaginate diversamente)
     }
     QElapsedTimer timer;
     timer.start();
-    const QDateTime logBefore = stamp(base + ".log");
-    int exitCode = 0;
+    // una compilazione, con «Ferma» e il tempo massimo: l'uscita, o -1 se non parte
     bool interrupted = false;
-    const QHash<QString, QByteArray> auxBefore = auxiliaries(base);
-    // due volte al più: un .aux troncato (una compilazione interrotta a metà) si butta e si ricompila, una volta
-    for (int attempt = 0; attempt < 2; ++attempt) {
+    auto launch = [&](const QString &program, const QStringList &args, const QString &logBase) {
         QProcess process;
         tools::ownGroup(process);
         process.setProcessEnvironment(environment());
         process.setWorkingDirectory(project.root());
         process.setStandardOutputFile(QProcess::nullDevice());
         process.setStandardErrorFile(QProcess::nullDevice());
-        tools::start(process, "latexmk", arguments(lesson));
-        if (!process.waitForStarted(10000)) {
-            result.failure = QStringLiteral("Non trovo latexmk: serve una distribuzione TeX (MacTeX, TeX Live o MiKTeX).");
-            if (step)
-                step->done(result.failure, false);
-            return result;
-        }
+        tools::start(process, program, args);
+        if (!process.waitForStarted(10000))
+            return -1;
         if (control)
             control->track(process.processId());
         while (!process.waitForFinished(200)) {
             if ((control && control->stopped()) || timer.elapsed() > 10 * 60 * 1000) {
                 tools::stopGroup(process.processId());
                 process.waitForFinished(2000);
-                tx::dropAux(base);                     // interrotta a metà: il suo .aux può essere troncato
+                tx::dropAux(logBase);                  // interrotta a metà: il suo .aux può essere troncato
                 interrupted = true;
                 break;
             }
         }
-        exitCode = process.exitStatus() == QProcess::NormalExit ? process.exitCode() : 0;
+        const int exit = process.exitStatus() == QProcess::NormalExit ? process.exitCode() : 0;
         if (control) {
             control->untrack(process.processId());
             control->check();
         }
-        if (attempt > 0 || !texlog::brokenAux(files::read(base + ".log")))
+        return exit;
+    };
+    const QString stem = QFileInfo(base).fileName();
+    auto pdflatex = [&](const QString &job, const QString &dir, const QString &file, bool sync) {
+        QStringList args;
+        args << "-interaction=nonstopmode" << "-file-line-error" << "-recorder" << QStringLiteral("-synctex=%1").arg(sync ? 1 : 0)
+             << "-jobname=" + job << "-output-directory=" + dir << file;
+        return args;
+    };
+    // i disegni già composti: se mancano (o il preambolo è cambiato) un giro li compone, una volta per lezione
+    if (fast && hasDrawings(files::read(project.path(lesson))) && qEnvironmentVariable("TEXFIX_DISEGNI") != "no") {   // per confrontare: senza
+        const QString support = drawingsSupport(project);
+        const QString dir = QStringLiteral("build/disegni"), cache = dir + '/' + stem + ".pdf", map = dir + '/' + stem + ".map.tex";
+        const QString mapText = files::read(project.path(map));
+        // il preambolo e gli stili del progetto: cambiati, i disegni si ricompongono
+        QString preambleText = preambleOf(main);
+        for (const QFileInfo &f : QDir(project.root()).entryInfoList({"*.sty", "*.cls"}, QDir::Files, QDir::Name))
+            preambleText += '\n' + files::read(f.absoluteFilePath());
+        const QString preambleKey = files::footprint(preambleText.toUtf8());
+        // si rifà se manca, se è di un altro preambolo, o se la compilazione di prima ha trovato disegni nuovi (due volte
+        // di fila gli stessi: un disegno che cambia a ogni prova non vale un giro)
+        const QString missingNow = files::read(project.path(dir + '/' + stem + ".mancanti"));
+        const bool stale = !mapText.startsWith("% " + preambleKey + '\n') || (!missingNow.isEmpty() && missingNow == files::read(project.path(dir + '/' + stem + ".mancanti-prima")));
+        if (stale && files::read(project.path(dir + '/' + stem + ".non-composti")) != files::footprint(files::read(project.path(lesson)).toUtf8())) {
+            const QString gen = dir + '/' + stem + "-gen";
+            QString genMain = main;
+            genMain.replace(QLatin1String("\\begin{document}"), QStringLiteral("\\begin{document}\n\\input{%1}\\texfixdrawings{gen}{}").arg(support));
+            files::write(project.path(gen + ".tex"), genMain);
+            QFile::remove(project.path(gen + ".pdf"));
+            const int exit = launch("pdflatex", pdflatex(stem + "-gen", dir, gen + ".tex", false), project.path(gen));
+            const QString log = files::read(project.path(gen + ".log"));
+            QStringList lines{"% " + preambleKey};
+            // per impronta del codice: un disegno si riconosce ovunque sia (il numero d'ordine nel log è per chi legge)
+            static const QRegularExpression made(R"(^TEXFIX disegno (\d+) ([0-9A-F]{32}) (\d+) (\S+) (\S+) (\S+)\s*$)", QRegularExpression::MultilineOption);
+            for (auto it = made.globalMatch(log); it.hasNext();) {
+                const auto m = it.next();
+                lines << QStringLiteral("\\expandafter\\def\\csname texfix@m%1\\endcsname{{%2}{%3}{%4}{%5}}").arg(m.captured(2), m.captured(3), m.captured(4), m.captured(5), m.captured(6));
+            }
+            const QList<Issue> issues = texlog::parse(log);
+            const bool clean = exit >= 0 && !interrupted && QFileInfo::exists(project.path(gen + ".pdf"))
+                               && std::none_of(issues.cbegin(), issues.cend(), [](const Issue &i) { return i.kind == Issue::Error; });
+            if (clean)
+                QFile::remove(project.path(cache));
+            if (clean && QFile::rename(project.path(gen + ".pdf"), project.path(cache))) {
+                files::write(project.path(map), lines.join('\n') + '\n');
+                QFile::remove(project.path(dir + '/' + stem + ".mancanti"));
+                QFile::remove(project.path(dir + '/' + stem + ".mancanti-prima"));
+            } else {                                   // un disegno con errori non si tiene: la lezione si compone tutta
+                QFile::remove(project.path(map));
+                files::write(project.path(dir + '/' + stem + ".non-composti"), files::footprint(files::read(project.path(lesson)).toUtf8()));
+            }
+            if (interrupted) {
+                result.failure = QStringLiteral("Compilazione fermata.");
+                if (step)
+                    step->done(result.failure, false);
+                return result;
+            }
+        }
+        if (QFileInfo::exists(project.path(map)) && QFileInfo::exists(project.path(cache)))
+            main.replace(QLatin1String("\\begin{document}"), QStringLiteral("\\begin{document}\n\\input{%1}\\makeatletter\\input{%2}\\makeatother\\texfixdrawings{use}{%3}")
+                                                               .arg(support, map, cache));
+    }
+    if (!lesson.isEmpty() && files::read(base + ".main.tex") != main)   // riscritto uguale cambierebbe la data, e la memoria non varrebbe
+        files::write(base + ".main.tex", main);
+    if (unchanged(result.pdf)) {
+        const QMutexLocker lock(&memoLock);
+        return memos().value(result.pdf).result;
+    }
+    ++g_made;
+    const QDateTime logBefore = stamp(base + ".log");
+    int exitCode = 0;
+    const QHash<QString, QByteArray> auxBefore = auxiliaries(base);
+    // due volte al più: un .aux troncato (una compilazione interrotta a metà) si butta e si ricompila, una volta
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        exitCode = fast ? launch("pdflatex", pdflatex(stem, QString::fromLatin1(LESSONS), QStringLiteral("%1/%2.main.tex").arg(LESSONS, stem), true), base)
+                        : launch("latexmk", arguments(lesson), base);
+        if (exitCode < 0) {
+            result.failure = QStringLiteral("Non trovo latexmk: serve una distribuzione TeX (MacTeX, TeX Live o MiKTeX).");
+            if (step)
+                step->done(result.failure, false);
+            return result;
+        }
+        if (interrupted || attempt > 0 || !texlog::brokenAux(files::read(base + ".log")))
             break;
         tx::dropAux(base);
+    }
+    // i disegni che mancavano (nuovi o cambiati): la volta dopo, se sono gli stessi, un giro li compone
+    if (fast && !lesson.isEmpty()) {
+        static const QRegularExpression missing(R"(^TEXFIX disegno mancante ([0-9A-F]{32}))", QRegularExpression::MultilineOption);
+        QStringList found;
+        for (auto it = missing.globalMatch(files::read(base + ".log")); it.hasNext();)
+            found << it.next().captured(1);
+        const QString dir = project.path("build/disegni/" + stem);
+        const QString was = files::read(dir + ".mancanti");
+        if (!was.isEmpty())
+            files::write(dir + ".mancanti-prima", was);
+        if (found.isEmpty())
+            QFile::remove(dir + ".mancanti");
+        else
+            files::write(dir + ".mancanti", found.join('\n'));
     }
     result.issues = texlog::parse(files::read(base + ".log"));
     if (exitCode != 0 && unwritable(base + ".log", logBefore))

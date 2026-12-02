@@ -438,24 +438,30 @@ Result execute(const Project &project, const Settings &settings, const Style &st
         // impaginati (scritti dall'agente, o con una lezione arrivata dopo quella della conversione), uno alla volta
         if (settings.layout == "da_sola") {
             const QStringList touched = History::changedSince(project.root(), copy);
-            for (const Lesson &lesson : project.lessons()) {
-                if (!touched.contains(lesson.file) || !layout::needed(project, lesson.file))
-                    continue;
-                if (control && (control->stopped() || control->pausedUntil().isValid()))
-                    break;
-                Site here(lesson.file);
-                Step paging(control, QStringLiteral("Impagino «%1»").arg(lesson.title), true);
+            QStringList todo;
+            QHash<QString, QString> titles;
+            for (const Lesson &lesson : project.lessons())
+                if (touched.contains(lesson.file) && layout::needed(project, lesson.file)) {
+                    todo << lesson.file;
+                    titles.insert(lesson.file, lesson.title);
+                }
+            if (!todo.isEmpty() && !(control && (control->stopped() || control->pausedUntil().isValid()))) {
+                // più argomenti insieme, uno per processore; ognuno è un passo per chi guarda
                 try {
-                    const layout::Result paged = layout::lesson(project, style, lesson.file, control);
-                    if (!paged.failure.isEmpty()) {    // una lezione con errori non si misura: si dice, non si tace
-                        paging.done(QStringLiteral("Saltata: %1").arg(paged.failure), false);
-                        unpaged << QStringLiteral("«%1» (`%2`): %3").arg(lesson.title, lesson.file, paged.failure);
+                const QList<layout::Result> paged = layout::lessons(project, style, todo, control, [&](int i, const layout::Result &r) {
+                    Step paging(control, QStringLiteral("Impagino «%1»").arg(titles.value(todo[i])), true);
+                    if (!r.failure.isEmpty()) {        // una lezione con errori non si misura: si dice, non si tace
+                        paging.done(QStringLiteral("Saltata: %1").arg(r.failure), false);
+                        const QMutexLocker lock(&haltMutex);
+                        unpaged << QStringLiteral("Impaginazione saltata per «%1» (`%2`): %3").arg(titles.value(todo[i]), todo[i], r.failure);
                     } else {
-                        paging.done(QStringLiteral("%1 mosse, %2 da rivedere").arg(paged.done).arg(paged.proposed));
+                        paging.done(QStringLiteral("%1 mosse, %2 da rivedere").arg(r.done).arg(r.proposed));
                     }
-                } catch (const std::exception &e) {
+                });
+                Q_UNUSED(paged);
+                } catch (const std::exception &e) {    // una lezione che si rompe non ferma il lavoro: si dice
                     rethrowStops();
-                    paging.done(QString::fromUtf8(e.what()), false);
+                    unpaged << QStringLiteral("L'impaginazione si è interrotta: %1").arg(QString::fromUtf8(e.what()));
                 }
             }
         }
@@ -505,7 +511,7 @@ Result execute(const Project &project, const Settings &settings, const Style &st
                 text << "\n" + t.value("esito").toString().trimmed() + "\n";
         }
         for (const QString &line : std::as_const(unpaged))
-            text << "- Impaginazione saltata per " + line;
+            text << "- " + line;
         plan = plans::load(project, id);
         plan["stato"] = "esito";
         plan["esito"] = text.join('\n');

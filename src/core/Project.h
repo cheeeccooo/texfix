@@ -71,6 +71,9 @@ public:
     QStringList complete() const;
     // Il testo di texfix.sty: lo stile del progetto e ciò che è di Texfix (\lezione stampa solo la data, se c'è: il numero
     // di lezione non dice niente dentro un argomento).
+    // Il .latexmkrc che Texfix scrive in un progetto nuovo: se è ancora quello, le lezioni si misurano con pdflatex
+    // direttamente (Compiler::compileSync), senza latexmk.
+    static QString defaultLatexmkrc();
     static QString packageText(const QString &style, const QStringList &packages = {}, const QStringList &carried = {});
 
     // Le lezioni sono una regola sola: gli \input{src/…} non commentati dopo \begin{document} di main.tex, in

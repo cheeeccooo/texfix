@@ -13,6 +13,9 @@
 #include <exception>
 #include <functional>
 #include <optional>
+#include <QThread>
+#include <atomic>
+#include <thread>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -49,7 +52,17 @@ bool attempt(const QString &path, const QString &previous, const QString &candid
 const char *const REGISTRY = "salvataggi/impaginazione.json";
 
 QJsonObject registry(const Project &project) { return files::readObject(project.path(REGISTRY)); }
-void saveRegistry(const Project &project, const QJsonObject &o) { files::writeObject(project.path(REGISTRY), o); }
+// Solo la voce della lezione `file`, nel registro come è adesso: più lezioni si impaginano insieme, e ognuna riscrive
+// solo la sua (sotto il lucchetto di files::updateObject).
+void saveRegistry(const Project &project, const QString &file, const QJsonObject &o)
+{
+    files::updateObject(project.path(REGISTRY), [&](QJsonObject &now) {
+        if (o.contains(file))
+            now[file] = o.value(file);
+        else
+            now.remove(file);
+    });
+}
 
 // La lezione senza ciò che vi scrive il programma per ricordare: le righe dell'impaginazione, e il segno di una figura
 // («% img src4-02» in fondo alla riga del suo \begin). Così dare il segno alle figure non cambia la lezione da impaginare.
@@ -1627,6 +1640,25 @@ bool Pass::dropStale(bool last)
     return dropped;
 }
 
+Stats stats()
+{
+    const auto [asked, made] = Compiler::counts();
+    return {asked, made, synctex::queries()};
+}
+
+QList<Result> lessons(const Project &project, const Style &style, const QStringList &files, JobControl *control,
+                      const std::function<void(int, const Result &)> &done)
+{
+    std::vector<Result> out(files.size());             // ogni thread scrive solo la sua: niente di condiviso
+    parallelFor(int(files.size()), [&](int i) {
+        const Site here(files[i]);
+        out[i] = lesson(project, style, files[i], control);
+        if (done)
+            done(i, out[i]);
+    });
+    return QList<Result>(out.begin(), out.end());
+}
+
 Result lesson(const Project &project, const Style &style, const QString &file, JobControl *control)
 {
     Result result;
@@ -1712,7 +1744,7 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
     QJsonObject entry{{"mosse", list}};
     stamp(project, file, &entry, files::read(path));
     all[file] = entry;
-    saveRegistry(project, all);
+    saveRegistry(project, file, all);
     return result;
 }
 
@@ -1802,7 +1834,7 @@ QString decide(const Project &project, const QString &file, const QString &block
             list[i] = move;
             entry["mosse"] = list;
             all[file] = entry;
-            saveRegistry(project, all);
+            saveRegistry(project, file, all);
             return {};
         }
         const QString path = project.path(file);
@@ -1829,7 +1861,7 @@ QString decide(const Project &project, const QString &file, const QString &block
         if (measured)                                  // togliere una riga può portarsi via una riga vuota
             stamp(project, file, &entry, lines.join('\n'));
         all[file] = entry;
-        saveRegistry(project, all);
+        saveRegistry(project, file, all);
         return {};
     }
     return QStringLiteral("Questa mossa non c'è più.");
@@ -1913,7 +1945,7 @@ static void drop(const Project &project, const QString &file, const QStringList 
             kept.append(v);
     entry["mosse"] = kept;
     all[file] = entry;
-    saveRegistry(project, all);
+    saveRegistry(project, file, all);
     // le pagine in piccolo restano: rifacendo la mossa si sovrascrivono, e se la mossa torna (⌘Z) servono ancora
 }
 
@@ -1940,7 +1972,7 @@ int dropAfter(const Project &project, const QString &file, const QString &block,
         stamp(project, file, &entry, text);
     entry["da_rifare"] = true;
     registryNow[file] = entry;
-    saveRegistry(project, registryNow);
+    saveRegistry(project, file, registryNow);
     return int(gone.size());
 }
 
@@ -2003,7 +2035,7 @@ int reset(const Project &project, const QString &file)
     QJsonObject all = registry(project);
     const int moves = int(all.value(file).toObject().value("mosse").toArray().size());
     all.remove(file);
-    saveRegistry(project, all);
+    saveRegistry(project, file, all);
     QDir(project.path("build/impaginazione/" + QFileInfo(file).completeBaseName())).removeRecursively();
     return qMax(removed, moves);
 }
@@ -2049,7 +2081,7 @@ void setEntry(const Project &project, const QString &file, const QString &entry)
         all.remove(file);
     else
         all[file] = value;
-    saveRegistry(project, all);
+    saveRegistry(project, file, all);
 }
 
 }

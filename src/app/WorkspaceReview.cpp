@@ -42,6 +42,8 @@
 #include <cmath>
 #include <QDirIterator>
 #include <QFileInfo>
+
+#include <atomic>
 #include <QJsonDocument>
 #include <QDate>
 #include <QJsonArray>
@@ -337,8 +339,12 @@ void Workspace::renderFigures()
         return;
     holdNext({});                                      // le rese stanno in build/
     startJob(QStringLiteral("Preparo le figure"), [this, todo, project = m_project](JobControl *control) {
-        const QString stopped = eachOne(control, todo.size(), [&](qsizetype i) { return todo[i].id; }, [&](qsizetype i) {
+        // più figure insieme, una per processore: ognuna è una compilazione a sé
+        std::atomic<int> finished{0};
+        const QString stopped = eachOne(control, 1, [&](qsizetype) { return QStringLiteral("%1 figure insieme").arg(todo.size()); }, [&](qsizetype) {
+          parallelFor(int(todo.size()), [&](int i) {
             control->check();
+            control->progress(double(finished++) / double(todo.size()), todo[i].id);
             figures::render(project, todo[i].id);
             if (!figures::origin(project, todo[i]).isEmpty()) {
                 QString page;
@@ -349,6 +355,7 @@ void Workspace::renderFigures()
                 }
                 figures::original(project, todo[i], page);
             }
+          });
         });
         return std::function<void()>([this, stopped] { jobDone({}, stopped.startsWith(QLatin1String("Lavoro fermato")) ? QString() : stopped.trimmed(), false); });
     });
@@ -579,12 +586,18 @@ void Workspace::paginateLessons(const QStringList &lessons, const QString &title
     startJob(title, [this, lessons, project = m_project, style = m_style](JobControl *control) {
         int done = 0, proposed = 0;
         QStringList failed;
-        const QString stopped = eachOne(control, lessons.size(), [&](qsizetype i) { return QFileInfo(lessons[i]).fileName(); }, [&](qsizetype i) {
-            const layout::Result r = layout::lesson(project, style, lessons[i], control);
-            done += r.done;
-            proposed += r.proposed;
-            if (!r.failure.isEmpty())
-                failed << QFileInfo(lessons[i]).fileName();
+        // più lezioni insieme, una per processore (layout::lessons); l'avanzamento a ogni lezione finita
+        std::atomic<int> finished{0};
+        const QString stopped = eachOne(control, 1, [&](qsizetype) { return QStringLiteral("%1 lezioni insieme").arg(lessons.size()); }, [&](qsizetype) {
+            const QList<layout::Result> results = layout::lessons(project, style, lessons, control, [&](int i, const layout::Result &) {
+                control->progress(double(++finished) / double(lessons.size()), QFileInfo(lessons[i]).fileName());
+            });
+            for (qsizetype i = 0; i < results.size(); ++i) {
+                done += results[i].done;
+                proposed += results[i].proposed;
+                if (!results[i].failure.isEmpty())
+                    failed << QFileInfo(lessons[i]).fileName();
+            }
         });
         return std::function<void()>([=, this] {
             QString text = stopped + QStringLiteral("Impaginazione: %1, %2 da rivedere.").arg(plural(done, "mossa fatta", "mosse fatte")).arg(proposed);

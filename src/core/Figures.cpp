@@ -7,6 +7,8 @@
 #include "core/Course.h"
 
 #include "core/Files.h"
+#include "core/Settings.h"
+#include "core/Compiler.h"
 #include "core/Snippets.h"
 #include "core/Rules.h"
 #include "core/TexLog.h"
@@ -138,18 +140,26 @@ QString compile(const Project &project, const QString &id, const QString &code, 
     QString preamble = files::read(project.path("main.tex"));
     const qsizetype start = preamble.indexOf("\\begin{document}");
     preamble = start > 0 ? preamble.left(start) : QStringLiteral("\\documentclass[11pt,a4paper]{article}\n\\usepackage{texfix}\n");
+    // i pacchetti chiesti entrano nel progetto (texfix.sty li carica): il preambolo resta quello del documento, e si
+    // compila con il suo formato; uno che TeX non ha si aggiunge qui, e l'errore si vede nella resa
+    Settings::askPackages(project, code);
+    const QStringList loaded = Settings::load(project).packages;
     for (const QString &name : packagesAsked(code))
-        if (!preamble.contains("{" + name + "}"))
+        if (!preamble.contains("{" + name + "}") && !loaded.contains(name))
             preamble += "\\usepackage{" + name + "}\n";
-    files::write(dir + "/fig.tex", preamble + "\\pagestyle{empty}\n\\begin{document}\n\\setlength{\\columnseprule}{0pt}\\thispagestyle{empty}\n"
+    const QString format = Compiler::formatFor(project, preamble);
+    files::write(dir + "/fig.tex", preamble + "\\begin{document}\n\\pagestyle{empty}\\setlength{\\columnseprule}{0pt}\\thispagestyle{empty}\n"
                                  // una didascalia dentro la figura (\caption) qui non ha la figura attorno: vale come dentro
                                  "\\makeatletter\\def\\@captype{figure}\\makeatother\n\\begin{center}\n" + code + "\n\\end{center}\n\\end{document}\n");
     QFile::remove(dir + "/fig.pdf");
     // percorsi relativi alla cartella del progetto, da cui pdflatex parte: TeX non legge un percorso con «~» (iCloud)
     const QDir root(project.root());
-    tools::run("pdflatex", {"-interaction=nonstopmode", "-halt-on-error", "-file-line-error", "-output-directory=" + root.relativeFilePath(dir),
-                            root.relativeFilePath(dir + "/fig.tex")},
-               project.root(), 120000);
+    QStringList args{"-interaction=nonstopmode", "-halt-on-error", "-file-line-error", "-output-directory=" + root.relativeFilePath(dir)};
+    if (!format.isEmpty())
+        args.prepend("-fmt=" + format);
+    tools::run("pdflatex", args + QStringList{root.relativeFilePath(dir + "/fig.tex")}, project.root(), 120000);
+    if (!format.isEmpty() && !QFileInfo::exists(dir + "/fig.pdf") && !QFileInfo::exists(dir + "/fig.log"))   // il formato non si carica
+        tools::run("pdflatex", args.mid(1) + QStringList{root.relativeFilePath(dir + "/fig.tex")}, project.root(), 120000);
     if (!QFileInfo::exists(dir + "/fig.pdf")) {
         for (const Issue &issue : texlog::parse(files::read(dir + "/fig.log")))
             if (issue.kind == Issue::Error)

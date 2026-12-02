@@ -40,6 +40,11 @@ public:
 
     static QString pdfOf(const Project &project, const QString &lesson);
     // La stessa compilazione, aspettando la fine: per i lavori, in un thread di lavoro. Si ferma con il lavoro.
+    // Quante compilazioni sono state chieste a compileSync, e quante sono state fatte davvero (non tenute): per le misure.
+    static std::pair<int, int> counts();
+    // Il preambolo già compilato (relativo alla radice, per `pdflatex -fmt=`), fatto se manca; vuoto se non si può o se
+    // il progetto non compila con pdflatex. Lo usano le lezioni da misurare e le rese delle figure.
+    static QString formatFor(const Project &project, const QString &preamble);
     static BuildResult compileSync(const Project &project, const QString &lesson, class JobControl *control = nullptr);
     // Com'è andata, in poche parole: «pulita», «2 errori · 3 righe fuori misura» (anche per le prove di core/Fix).
     static QString said(int errors, int rows);

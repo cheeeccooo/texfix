@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include "core/Job.h"
 #include "core/Project.h"
 #include "core/Style.h"
@@ -50,6 +51,16 @@ QString blockName(const Style &style, const QString &kind, const QString &title)
 QList<Placed> measure(const Project &project, const Style &style, const QString &lesson, JobControl *control = nullptr, QString *failure = nullptr);
 
 Result lesson(const Project &project, const Style &style, const QString &file, JobControl *control = nullptr);
+// Più lezioni insieme, una per processore (ogni lezione compila il suo PDF, e il registro si scrive voce per voce): i
+// risultati nello stesso ordine di `files`. `done` è chiamata (da un thread qualunque) quando una lezione finisce.
+// «Ferma» le ferma tutte; l'eccezione esce dopo che tutte si sono fermate.
+QList<Result> lessons(const Project &project, const Style &style, const QStringList &files, JobControl *control = nullptr,
+                      const std::function<void(int, const Result &)> &done = {});
+// Per le misure: compilazioni chieste e fatte davvero, domande andate a SyncTeX.
+struct Stats {
+    int compiles = 0, realCompiles = 0, syncQueries = 0;
+};
+Stats stats();
 // La lezione non è nel registro o è cambiata dopo l'ultima impaginazione.
 bool needed(const Project &project, const QString &file);
 QList<Move> moves(const Project &project, const QString &file);

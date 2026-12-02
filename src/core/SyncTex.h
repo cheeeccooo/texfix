@@ -6,6 +6,7 @@
 // compilazione lascia accanto al PDF.
 namespace tx::synctex {
 
+
 struct Spot {
     bool ok = false;
     int page = 0;                          // da 1
@@ -21,4 +22,8 @@ Spot toPdf(const QString &root, const QString &pdf, const QString &file, int lin
 QList<Spot> allToPdf(const QString &root, const QString &pdf, const QString &file, int line);
 Spot toSource(const QString &root, const QString &pdf, int page, double x, double y);
 
+// Quante domande sono andate davvero a SyncTeX (non tenute): per le misure.
+int queries();
+// La stessa domanda di allToPdf al programma `synctex view` (un processo): per confrontare le risposte nelle misure.
+QList<Spot> programToPdf(const QString &root, const QString &pdf, const QString &file, int line);
 }

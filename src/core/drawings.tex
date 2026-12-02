@@ -1,0 +1,79 @@
+% Texfix: i disegni di una lezione composti una volta e riusati nelle compilazioni di misura (impaginazione, correzioni).
+% Lo scrive il programma; si carica dopo \begin{document}, solo nel documento ridotto di una lezione.
+%   \texfixdrawings{gen}{file}: ogni disegno diventa anche una pagina a sé di questo PDF, composto dov'è (stessi
+%                               caratteri, stessa larghezza); le pagine del documento si buttano. Il log dice per ognuno
+%                               l'impronta del suo codice, la pagina e la profondità.
+%   \texfixdrawings{use}{file}: un disegno con un'impronta già composta diventa quella pagina, alla stessa misura; gli
+%                               altri si compongono come sempre, e il log dice che mancano.
+% Un disegno è un ambiente tikzpicture o circuitikz scritto con \begin, non dentro un altro disegno.
+\makeatletter
+\ifdefined\texfix@pics\else
+  \newcount\texfix@pics \newcount\texfix@pages
+  \newif\iftexfix@inpic
+  \newbox\texfix@box
+  \newtoks\texfix@body
+\fi
+\ExplSyntaxOn
+\cs_gset_eq:NN \texfix@shipout \tex_shipout:D
+\ExplSyntaxOff
+\def\texfix@hookenv#1{%
+  \expandafter\ifx\csname #1\endcsname\relax\else
+    \expandafter\let\csname texfix@orig#1\expandafter\endcsname\csname #1\endcsname
+    \expandafter\let\csname texfix@origend#1\expandafter\endcsname\csname end#1\endcsname
+    \expandafter\def\csname #1\endcsname{\texfix@start{#1}}%
+  \fi}
+\def\texfix@start#1{%
+  \def\texfix@target{#1}%
+  \iftexfix@inpic \def\texfix@next{\csname texfix@orig#1\endcsname}%
+  \else\ifx\@currenvir\texfix@target \def\texfix@next{\global\advance\texfix@pics 1 \texfix@body{}\texfix@scan}%
+  \else \def\texfix@next{\csname texfix@orig#1\endcsname}\fi\fi
+  \texfix@next}
+% il corpo fino al suo \end, con gli \end di ciò che sta dentro (scope…)
+\long\def\texfix@scan#1\end#2{%
+  \texfix@body\expandafter{\the\texfix@body#1}%
+  \def\texfix@tmp{#2}%
+  \ifx\texfix@tmp\texfix@target
+    \expandafter\texfix@got
+  \else
+    \texfix@body\expandafter{\the\texfix@body\end{#2}}%
+    \expandafter\texfix@scan
+  \fi}
+\def\texfix@got{%
+  \edef\texfix@md{\pdfmdfivesum{\detokenize\expandafter{\the\texfix@body}}}%
+  \texfix@act
+  \expandafter\let\csname end\texfix@target\endcsname\relax
+  \expandafter\end\expandafter{\texfix@target}}
+\def\texfix@run#1{\texfix@inpictrue\csname texfix@orig\texfix@target\endcsname#1\csname texfix@origend\texfix@target\endcsname}
+\def\texfix@typeset{\expandafter\texfix@run\expandafter{\the\texfix@body}}
+% alla misura esatta che aveva composto (larghezza, altezza, profondità), assegnata al riquadro: graphicx arrotonderebbe
+% di qualche millesimo di punto, e un'impaginazione al limite cambierebbe per niente
+\def\texfix@build#1#2#3#4{%
+  \setbox\texfix@box\hbox{\includegraphics[page=#1]{\texfix@file}}%
+  \wd\texfix@box=#3\relax \ht\texfix@box=\dimexpr#4-(#2)\relax \dp\texfix@box=#2\relax}
+\def\texfix@image#1#2#3#4{\texfix@build{#1}{#2}{#3}{#4}\leavevmode\box\texfix@box}
+\def\texfixdrawings#1#2{%
+  \def\texfix@file{#2}%
+  \def\texfix@mode{#1}%
+  \texfix@hookenv{circuitikz}\texfix@hookenv{tikzpicture}%
+  \def\texfix@gen{gen}%
+  \ifx\texfix@mode\texfix@gen
+    \AddToHook{shipout/before}{\DiscardShipoutBox}%
+    \def\texfix@act{%
+      \setbox\texfix@box\hbox{\texfix@typeset}%
+      \ifdim\wd\texfix@box>\z@ \ifdim\dimexpr\ht\texfix@box+\dp\texfix@box\relax>\z@
+        \global\advance\texfix@pages 1
+        {\pdfpagewidth=\wd\texfix@box \pdfpageheight=\dimexpr\ht\texfix@box+\dp\texfix@box\relax
+         \hoffset=-1in \voffset=-1in \texfix@shipout\hbox{\copy\texfix@box}}%
+        \typeout{TEXFIX disegno \the\texfix@pics\space\texfix@md\space\the\texfix@pages\space\the\dp\texfix@box\space\the\wd\texfix@box\space\the\dimexpr\ht\texfix@box+\dp\texfix@box\relax}%
+      \fi\fi
+      \box\texfix@box}%
+  \else
+    \def\texfix@act{%
+      \expandafter\ifx\csname texfix@m\texfix@md\endcsname\relax
+        \typeout{TEXFIX disegno mancante \texfix@md}%
+        \texfix@typeset
+      \else
+        \expandafter\expandafter\expandafter\texfix@image\csname texfix@m\texfix@md\endcsname
+      \fi}%
+  \fi}
+\makeatother

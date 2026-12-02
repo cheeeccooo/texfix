@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(Texfix VERSION 0.1.0 LANGUAGES CXX)
+project(Texfix VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -56,8 +56,40 @@ qt_add_library(texfix_core STATIC
 # Le regole editoriali predefinite entrano nel motore come :/regole/…
 file(GLOB_RECURSE RULE_FILES CONFIGURE_DEPENDS RELATIVE ${CMAKE_SOURCE_DIR} regole/*.md profili/*.md stili/*.json stili/*.sty)
 qt_add_resources(texfix_core "regole" PREFIX "/" FILES ${RULE_FILES})
+# la parte TeX dei disegni già composti, per le compilazioni di misura di una lezione (Compiler::compileSync)
+qt_add_resources(texfix_core "disegni" PREFIX "/" BASE src/core FILES src/core/drawings.tex)
 target_include_directories(texfix_core PUBLIC src)
 target_link_libraries(texfix_core PUBLIC Qt6::Core Qt6::Gui Qt6::Pdf)
+
+# SyncTeX letto dentro il motore (licenza MIT), la stessa libreria del programma `synctex` a versione fissa: le risposte
+# sono quelle di `synctex view`, ma senza un processo per domanda (l'impaginazione ne fa migliaia). Vuole zlib: quella
+# del sistema, o scaricata dove non c'è (Windows).
+include(FetchContent)
+FetchContent_Declare(synctex
+    URL https://github.com/jlaurens/synctex/archive/c3641da45b41cd61f9e625fe722d0a8d54cedaa9.tar.gz
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    SOURCE_SUBDIR no-cmake-here)
+FetchContent_MakeAvailable(synctex)
+find_package(ZLIB QUIET)
+if(NOT ZLIB_FOUND)
+    set(ZLIB_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(zlib
+        URL https://github.com/madler/zlib/archive/refs/tags/v1.3.1.tar.gz
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+    FetchContent_MakeAvailable(zlib)
+    target_include_directories(zlibstatic SYSTEM PUBLIC ${zlib_SOURCE_DIR} ${zlib_BINARY_DIR})
+    add_library(ZLIB::ZLIB ALIAS zlibstatic)
+endif()
+add_library(synctexparser STATIC ${synctex_SOURCE_DIR}/synctex_parser.c ${synctex_SOURCE_DIR}/synctex_parser_utils.c)
+set_target_properties(synctexparser PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+target_include_directories(synctexparser SYSTEM PUBLIC ${synctex_SOURCE_DIR})
+target_link_libraries(synctexparser PUBLIC ZLIB::ZLIB)
+if(MSVC)
+    target_compile_options(synctexparser PRIVATE /w)
+else()
+    target_compile_options(synctexparser PRIVATE -w)
+endif()
+target_link_libraries(texfix_core PRIVATE synctexparser)
 
 option(TEXFIX_APP "Compila anche il programma, non solo il motore e le prove" ON)
 if(TEXFIX_APP)

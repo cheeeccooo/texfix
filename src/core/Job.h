@@ -139,4 +139,8 @@ private:
     bool m_open = false, m_covers, m_previous = false;
 };
 
+
+// `count` lavori indipendenti, uno per processore (ne resta uno per la finestra): `each(i)` da più thread insieme. Il
+// primo errore (anche «Ferma») ferma la distribuzione ed esce dopo che quelli in corso sono finiti.
+void parallelFor(int count, const std::function<void(int)> &each);
 }

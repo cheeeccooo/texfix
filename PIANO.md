@@ -507,11 +507,32 @@ Il passo dopo comincia solo quando il precedente è fatto, salvo dove è detto.
       pezzi del compito ancora in arrivo (anche se la lezione è già andata nel suo argomento con un altro nome). Il
       registro delle fonti si scrive sotto lo stesso lucchetto di `procedure.json` (`files::updateObject`). Prova
       `settlePieces`, che fallisce senza la correzione. Nella prova generale i tre pezzi sono fra le usate.
-    - [ ] **L'impaginazione più svelta.** Tutta la prova (18 argomenti, 251 pagine), senza modello, ha preso 54 minuti:
-      87 mosse fatte, 4 proposte, 14 segnalate. Una compilazione di una lezione costa circa 1 s, e 0,66 s sono il solo
-      preambolo: un formato precompilato del preambolo (`mylatexformat`, rifatto quando cambiano `main.tex` o gli stili)
-      la porterebbe a circa un terzo. Va provato su tutti e tre i sistemi (MiKTeX su Windows) e con i pacchetti che il
-      formato non regge. Con lui il conto di quante compilazioni fa ogni giro su una lezione vera.
+    - [x] **L'impaginazione più svelta** (02/12/2026). Misurata su una copia della prova, da capo (`texfix_bench
+      --impagina`): tutti i 18 argomenti da 54 minuti a 265 s, l'argomento 3 (17 circuiti) da 99 a 30 s. Dove andava il
+      tempo: in una compilazione di 4,2 s i disegni ne prendevano 2,9; e ogni domanda a SyncTeX era un processo (2656 in un
+      argomento, 26 s). Che cosa è cambiato:
+      - più argomenti insieme, uno per processore (`layout::lessons`, `parallelFor`; il registro si scrive voce per voce
+        sotto il lucchetto): «Impagina» e la fine di «Avvia»; anche «Preparo le figure» (161 rese: da 4–5 minuti a 70 s);
+      - SyncTeX dentro il motore, con la libreria di `synctex` (scaricata da CMake, con zlib): le stesse risposte del
+        programma su 2749 righe di tre argomenti, 0,35 ms invece di 20;
+      - i disegni composti una volta (`drawings.tex`) e riusati, alla misura esatta: una compilazione da 4,2 a 1,4 s;
+      - `pdflatex` direttamente invece di latexmk, per le compilazioni di misura delle lezioni.
+      Le decisioni sono le stesse della compilazione di prima in 15 argomenti su 18. Negli altri 3 cambiano perché, con i
+      disegni veri, SyncTeX attribuisce le scritte di un disegno anche al testo vicino (segni a pagina 11 dentro un
+      circuito per righe che stanno a pagina 12): la vecchia via prendeva per «a cavallo» un capoverso che non lo era. Le
+      pagine finali di quei tre argomenti, rimisurate con il metodo di prima, hanno 15 cose da sistemare contro 18.
+      SIMD e simili non servono: il tempo è tutto in TeX, un processo per compilazione; il nostro codice è sotto l'1%.
+    - [ ] **Il preambolo già compilato anche per le lezioni.** Il formato (`mylatexformat`) toglierebbe ancora il 45%
+      (tutta la prova da 265 a circa 140 s), ma rifà l'inizio del documento a modo suo: manca in cima alla prima pagina il
+      `\write` e il colore che `\begin{document}` mette, e lo spazio di alcune pagine si distribuisce diversamente (5
+      argomenti su 18 impaginati in modo diverso). Rimettere quei due nodi non basta (20 righe su 339 diverse in arg9). Da
+      riprendere solo trovando come renderlo identico: le misure devono essere quelle del documento vero.
+    - [ ] **Un argomento solo più svelto.** «Impagina di nuovo» su una lezione non ha il parallelo fra lezioni: le prove di
+      una mossa (pagina più lunga, spazio, a capo) si potrebbero compilare insieme in copie della lezione, e tenere la
+      prima che regge nell'ordine di oggi.
+    - [ ] **Su Linux e Windows.** La via veloce non è provata fuori dal Mac: zlib scaricata dove manca (Windows), la
+      libreria di `synctex`, `pdflatex -recorder`, `kpsewhich` e `mylatexformat` con MiKTeX. La CI compila e lancia le
+      prove (che passano dalla via veloce): da guardare il primo giro.
     - [ ] **La stima della conversione.** Stimata 4,77 $, costata 10,00 $ (×2,1: 42 trascrizioni 6,59, 33 verifiche 2,12,
       15 scalette 0,93, correzioni 0,37). `learn` ha corretto solo in parte (lezioni ×1,55): `TEX_LINES`, `PAGE`,
       `LESSON_BASE` vanno rifatti su questi numeri. L'agente: stimato 6,81 $, costato 8,40 (×1,23), 0,48–1,46 $ per

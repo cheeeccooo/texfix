@@ -353,6 +353,8 @@ QStringList Project::complete() const
     return added;
 }
 
+QString Project::defaultLatexmkrc() { return QString::fromUtf8(LATEXMKRC); }
+
 QString Project::packageText(const QString &style, const QStringList &packages, const QStringList &carried)
 {
     QString middle = QStringLiteral("\n% Lo stile del progetto\n\\RequirePackage{%1}\n").arg(style);
