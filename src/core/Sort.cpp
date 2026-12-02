@@ -828,11 +828,12 @@ namespace {
 // voci (stimata 0,95 con la base dei compiti e una pagina per voce); qui con un po' di margine.
 // Un argomento nuovo fuso dall'agente da più fonti, misurato il 29/11/2026 (due fonti della stessa lezione, 220-290 righe di
 // .tex e tre pagine a mano): 0,48-0,64 $, circa metà di ciò che costerebbe la conversione della stessa lettura, più poco.
-// Lo stesso rapporto per la lettura dei compiti nelle lezioni del corso (non ancora misurati: AGENT_BASE resta).
+// Lo stesso rapporto per la lettura dei compiti nelle lezioni del corso.
 // Misurati di nuovo nella prova generale (1/12/2026, 11 fonti di labss, qualità bilanciata): la conversione di 15 lezioni
 // stimata 4,77 $ ne è costata 10,00 (fissi 1,20; la lettura 8,65 contro 3,57: ×2,4, una verifica per blocco e le pagine
-// lette più volte), l'agente con 9 argomenti fusi 8,40 contro 6,81 (AGENT_READ rifatto sulla lettura nuova).
-constexpr double PAGE = 0.29, TEX_LINES = 0.55, TEXT_LINES = 0.19, AGENT_BASE = 0.35, LESSON_BASE = 0.08, PLAN_PART = 0.10, PLAN_ENTRY = 0.02,
+// lette più volte), l'agente con 9 argomenti fusi 8,40 contro 6,81 (AGENT_READ rifatto sulla lettura nuova). Un compito
+// dell'agente in una lezione che c'è (un esercizio aggiunto), misurato il 2/12/2026: 0,18 e 0,26 $, AGENT_BASE 0,22.
+constexpr double PAGE = 0.29, TEX_LINES = 0.55, TEXT_LINES = 0.19, AGENT_BASE = 0.22, LESSON_BASE = 0.08, PLAN_PART = 0.10, PLAN_ENTRY = 0.02,
                  AGENT_READ = 0.26, FUSE_BASE = 0.05;
 // le correzioni imparate valgono per questo modo di stimare: cambiato il modo, ripartono
 constexpr int ESTIMATE_FORMAT = 3;

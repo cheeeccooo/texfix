@@ -329,6 +329,14 @@ private slots:
         const blocks::Units units{{"theorem", "definition"}, {"center"}};
         const QString tex = "\\subsection{Uno}\nTesto prima,\nsu due righe.\n\n\\begin{definition}[Norma]\n    x\n    \\begin{itemize}\\item a\\end{itemize}\n\\end{definition}\n"
                             "% @L3.7 · vecchio.pdf p.9\nAncora testo.\n\\begin{center}\n    \\imgslot{f01}{0.6}{d}\n\\end{center}\n\\caption{c}\n\\begin{align*}\na\n\\end{align*}\n";
+        {   // un blocco nuovo in un argomento con più lezioni prende il numero della sua lezione e il primo indice libero
+            const QString topic = "\\section{T}\n\\lezione{1}{30/09/2026}\n% @L3.4\nUno.\n\n\\lezione{3}{14/10/2026}\n% @L · esercizi\nDue.\n\n% @L3.2\nTre.\n";
+            const QString marked = blocks::mark(topic, 0, units);
+            QVERIFY2(marked.contains("% @L3.5 · esercizi\nDue."), qPrintable(marked));
+            QVERIFY(marked.contains("% @L3.4\nUno."));
+            const QString fresh = blocks::mark("\\lezione{1}{30/09/2026}\n% @L · x\nUno.\n", 0, units);
+            QVERIFY2(fresh.contains("% @L1.1 · x"), qPrintable(fresh));
+        }
         QCOMPARE(environmentBalance(QString("\\begin{definition}[Norma]")), 1);
         QCOMPARE(environmentBalance(QString("    x")), 0);
         QCOMPARE(environmentBalance(QString("\\begin{itemize}\\item a\\end{itemize} % \\end{x}")), 0);
@@ -2248,7 +2256,7 @@ private slots:
         // i prezzi misurati nella prova generale (Sort.cpp): una pagina 0,29, cento righe di testo 0,19; l'agente ne paga 0,26
         QVERIFY(qAbs(e.lessons - (0.08 + 5 * 0.29)) < 1e-9);                              // una lezione nuova di cinque pagine
         // duecento righe, cento, lette dall'agente; un compito sulla lezione 1
-        QVERIFY(qAbs(e.agent - (0.26 * (2 * 0.19 + 0.19) + 0.35)) < 1e-9);
+        QVERIFY(qAbs(e.agent - (0.26 * (2 * 0.19 + 0.19) + 0.22)) < 1e-9);
         QVERIFY(qAbs(sort::estimate(p, plan, "veloce").total() - 0.45 * e.total()) < 1e-9);
         // un argomento nuovo da due fonti (le pagine e il testo: due pezzi) lo fonde l'agente; le pagine di una fonte contano
         // una volta sola anche se due concetti le dividono

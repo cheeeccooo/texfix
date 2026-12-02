@@ -558,8 +558,12 @@ Il passo dopo comincia solo quando il precedente è fatto, salvo dove è detto.
     - [x] **Su Linux e Windows** (02/12/2026). La CI ha trovato due cose su Windows: `synctex_parser` con MSVC si aspetta
       la macro `ATTRIBUTE_FORMAT_PRINTF` degli header di TeX Live (`cmake/synctex_msvc.h`, vuota) e vuole `shlwapi`. Ora è
       verde sui tre sistemi, e `fastCompileExact` passa anche su Linux e Windows: il formato è identico anche lì.
-    - [ ] **Con il modello vero, i compiti nelle lezioni che ci sono.** Quanto costa all'agente aggiungere a una lezione
-      del corso (`AGENT_BASE` in `sort::estimate`, mai misurato): la prova aveva solo argomenti nuovi. Costa: stima prima.
+    - [x] **Con il modello vero, i compiti nelle lezioni che ci sono** (02/12/2026, su `../prova-agente`: tre argomenti
+      della prova e una fonte con due esercizi). Smista 0,55 $ in 45 s, «Avvia» 0,45 $ in 2 minuti e mezzo contro 0,71
+      stimati: i due compiti 0,18 e 0,26 $, quindi `AGENT_BASE` da 0,35 a 0,22. Gli esercizi sono andati nella lezione del
+      loro giorno, con la fonte sopra il blocco e i rimandi alle etichette che c'erano. Trovato e sistemato: un blocco
+      nuovo in un argomento prendeva il numero della prima lezione del file («L0.1»); ora quello della lezione che lo
+      contiene, con il primo indice libero (`blocks::mark`, prova `blockMarkers`).
     - [x] **L'utente rivede la prova** con mouse e tastiera: 6 dubbi, 63 correzioni, 161 figure, 105 mosse. Ciò che trova
       diventa una voce qui. Fatto il 02/12/2026:
       oltre alle frecce e ai dubbi sui disegni (sistemati), le revisioni funzionano.

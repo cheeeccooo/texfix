@@ -269,26 +269,40 @@ QString markerLine(const QString &id, const QString &source)
 QString mark(const QString &tex, int lesson, const Units &units, const std::function<QString(const Block &)> &source, int *next)
 {
     const QList<Block> all = parse(tex, units);
-    int n = next ? *next : 0;
-    if (!next) {                                       // dopo l'ultimo della lezione già nel file
-        static const RE own(R"(^L(\d+)\.(\d+)$)");
-        for (const Block &block : all)
-            if (const auto m = own.match(block.id); m.hasMatch() && m.captured(1).toInt() == lesson)
-                n = qMax(n, m.captured(2).toInt());
-        ++n;
-    }
     QStringList lines = tex.split('\n');
+    // il numero di ogni blocco: quello della lezione che lo contiene (il \lezione{N} più vicino sopra di lui, in un file
+    // con più lezioni: un argomento), se no `lesson`; poi il primo indice libero per quel numero nel file. Prima ogni
+    // blocco nuovo prendeva il numero della prima lezione del file («L0.1» in un argomento)
+    QList<int> pieceAt(lines.size() + 1, lesson);
+    for (int i = 0, current = lesson; i < lines.size(); ++i) {
+        if (lines[i].contains(QLatin1String("\\lezione")))
+            if (const LessonMark m = lessonIn(lines[i]); m.found && m.number.toInt() > 0)
+                current = m.number.toInt();
+        pieceAt[i + 1] = current;
+    }
+    QHash<int, int> nextOf;                            // per numero di lezione: il prossimo indice
+    static const RE own(R"(^L(\d+)\.(\d+)$)");
+    for (const Block &block : all)
+        if (const auto m = own.match(block.id); m.hasMatch())
+            nextOf[m.captured(1).toInt()] = qMax(nextOf.value(m.captured(1).toInt()), m.captured(2).toInt());
+    int n = next ? *next : 0;
+    auto id = [&](int line) {
+        if (next)                                      // chi numera da sé (la conversione, una lezione sola)
+            return QStringLiteral("L%1.%2").arg(lesson).arg(n++);
+        const int number = pieceAt.value(line, lesson);
+        return QStringLiteral("L%1.%2").arg(number).arg(++nextOf[number]);
+    };
     QList<std::pair<int, QString>> inserts;            // dal fondo, così le righe sopra non si spostano
     for (const Block &block : all) {
         if (block.marker && block.id.isEmpty()) {     // un marcatore senza numero: il numero, la fonte resta
             const QString indent = indentOf(lines[block.marker - 1]);
-            lines[block.marker - 1] = indent + markerLine(QStringLiteral("L%1.%2").arg(lesson).arg(n++), block.source);
+            lines[block.marker - 1] = indent + markerLine(id(block.marker), block.source);
             continue;
         }
         if (block.marker)
             continue;
         const QString indent = indentOf(lines[block.line - 1]);
-        inserts.prepend({block.line - 1, indent + markerLine(QStringLiteral("L%1.%2").arg(lesson).arg(n++), source ? source(block) : QString())});
+        inserts.prepend({block.line - 1, indent + markerLine(id(block.line), source ? source(block) : QString())});
     }
     for (const auto &[at, marker] : inserts)
         lines.insert(at, marker);
