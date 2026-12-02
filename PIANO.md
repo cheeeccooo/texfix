@@ -555,9 +555,9 @@ Il passo dopo comincia solo quando il precedente è fatto, salvo dove è detto.
       di una mossa si potrebbero compilare insieme, ma oggi ogni prova scrive la lezione stessa e la misura legge quella:
       servirebbero copie della lezione con il loro nome per SyncTeX. Una lezione ora costa 14–30 s (prima 27–99): rinviato
       finché non serve, perché le mosse di una lezione dipendono una dall'altra e il guadagno sarebbe una parte.
-    - [ ] **Su Linux e Windows.** La via veloce non è provata fuori dal Mac: zlib scaricata dove manca (Windows), la
-      libreria di `synctex`, `pdflatex -recorder`, `kpsewhich` e `mylatexformat` con MiKTeX. La CI compila e lancia le
-      prove (che passano dalla via veloce): da guardare il primo giro. Serve un push (lo fa l'utente).
+    - [x] **Su Linux e Windows** (02/12/2026). La CI ha trovato due cose su Windows: `synctex_parser` con MSVC si aspetta
+      la macro `ATTRIBUTE_FORMAT_PRINTF` degli header di TeX Live (`cmake/synctex_msvc.h`, vuota) e vuole `shlwapi`. Ora è
+      verde sui tre sistemi, e `fastCompileExact` passa anche su Linux e Windows: il formato è identico anche lì.
     - [ ] **Con il modello vero, i compiti nelle lezioni che ci sono.** Quanto costa all'agente aggiungere a una lezione
       del corso (`AGENT_BASE` in `sort::estimate`, mai misurato): la prova aveva solo argomenti nuovi. Costa: stima prima.
     - [x] **L'utente rivede la prova** con mouse e tastiera: 6 dubbi, 63 correzioni, 161 figure, 105 mosse. Ciò che trova
