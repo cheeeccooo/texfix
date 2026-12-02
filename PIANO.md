@@ -560,6 +560,7 @@ Il passo dopo comincia solo quando il precedente è fatto, salvo dove è detto.
       prove (che passano dalla via veloce): da guardare il primo giro. Serve un push (lo fa l'utente).
     - [ ] **Con il modello vero, i compiti nelle lezioni che ci sono.** Quanto costa all'agente aggiungere a una lezione
       del corso (`AGENT_BASE` in `sort::estimate`, mai misurato): la prova aveva solo argomenti nuovi. Costa: stima prima.
-    - [ ] **L'utente rivede la prova** con mouse e tastiera: 6 dubbi, 63 correzioni, 161 figure, 105 mosse. Ciò che trova
-      diventa una voce qui.
+    - [x] **L'utente rivede la prova** con mouse e tastiera: 6 dubbi, 63 correzioni, 161 figure, 105 mosse. Ciò che trova
+      diventa una voce qui. Fatto il 02/12/2026:
+      oltre alle frecce e ai dubbi sui disegni (sistemati), le revisioni funzionano.
     - [ ] **L'utente crea il progetto vero.**
