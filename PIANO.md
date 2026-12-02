@@ -533,25 +533,27 @@ Il passo dopo comincia solo quando il precedente è fatto, salvo dove è detto.
       tutti gli `\if` del kernel e della classe, la pagina in costruzione): solo se è identico il formato si usa. Su
       tutta la prova: 18 argomenti con le stesse mosse con e senza formato, da 245 a 136 s (54 minuti all'inizio). Prova
       `fastCompileExact`.
+    - [x] **La stima della conversione** (02/12/2026). Stimata 4,77 $, costata 10,00 $: tolti i 0,08 $ fissi per lezione,
+      la lettura stimata 3,57 $ è costata 8,65 (×2,4). `TEX_LINES`, `TEXT_LINES`, `PAGE` ×2,4; `AGENT_READ` da 0,5 a 0,26
+      perché l'agente (8,40 $ contro 6,81) legge con gli stessi prezzi; `ESTIMATE_FORMAT` 3, così le correzioni imparate
+      sui prezzi di prima ripartono.
+    - [x] **Le finestre per dollaro** (02/12/2026). Texfix aveva imparato il 10% della finestra di 5 ore per dollaro, la
+      prova misurava il 4%: le finestre sono di tutto l'account, e ciò che si usa fuori da Texfix (questa sessione di
+      Claude, mentre il lavoro girava) gonfia ogni salto, mai il contrario. Ora si tengono le ultime 12 osservazioni (con
+      almeno 0,20 $ spesi) e si usa la più bassa di un quarto, non la media mobile; un file di prima riparte da zero.
+      Prova `usageEvents` con un salto gonfiato.
+    - [x] **I compiti «fondi» insieme alla conversione** (02/12/2026). Aspettano solo se la conversione colloca una
+      lezione nello stesso argomento (due file per un argomento nuovo, se nascessero insieme); gli altri partono subito.
+      Provato solo con le prove dei lavori: lo dirà il prossimo «Avvia» vero.
+    - [x] **Il grafo del piano con molti concetti** (02/12/2026). Quando i concetti sono molti più dei nomi ai lati, una
+      fonte sta all'altezza del suo primo concetto e un argomento della scaletta alla media dei suoi, nello stesso ordine e
+      senza sovrapporsi: scorrendo, ognuno compare accanto a ciò che lo riguarda. Foto su un piano finto con 270 concetti.
     - [ ] **Un argomento solo più svelto.** «Impagina di nuovo» su una lezione non ha il parallelo fra lezioni: le prove di
       una mossa (pagina più lunga, spazio, a capo) si potrebbero compilare insieme in copie della lezione, e tenere la
       prima che regge nell'ordine di oggi.
     - [ ] **Su Linux e Windows.** La via veloce non è provata fuori dal Mac: zlib scaricata dove manca (Windows), la
       libreria di `synctex`, `pdflatex -recorder`, `kpsewhich` e `mylatexformat` con MiKTeX. La CI compila e lancia le
       prove (che passano dalla via veloce): da guardare il primo giro.
-    - [ ] **La stima della conversione.** Stimata 4,77 $, costata 10,00 $ (×2,1: 42 trascrizioni 6,59, 33 verifiche 2,12,
-      15 scalette 0,93, correzioni 0,37). `learn` ha corretto solo in parte (lezioni ×1,55): `TEX_LINES`, `PAGE`,
-      `LESSON_BASE` vanno rifatti su questi numeri. L'agente: stimato 6,81 $, costato 8,40 (×1,23), 0,48–1,46 $ per
-      argomento fuso.
-    - [ ] **Le finestre per dollaro.** La finestra del lavoro diceva per 6,48 $ «circa 3 finestre di 5 ore, il 150%»;
-      misurato è il 3,7–4,5% della finestra per dollaro, cioè circa il 25–30%. Da guardare `usage::perDollar` (come
-      impara) e `Workspace::windowsFor`.
-    - [ ] **I compiti «fondi» insieme alla conversione.** Partono solo quando la conversione ha finito (`core/Run`, «con i
-      nomi che restano liberi»), ma i loro file hanno già il nome (`src16`–`src24` nel piano): potrebbero girare insieme,
-      e il lavoro durerebbe meno. Da vedere se la regola serve ancora.
-    - [ ] **Il grafo del piano con molti concetti.** Con 271 concetti è alto quasi diecimila punti: fonti e scaletta stanno
-      centrate in mezzo e dall'alto non si vedono (la colonna «Le fonti» sembra vuota). Fonti e scaletta che restano in
-      vista mentre si scorre, o i concetti raccolti per argomento quando sono tanti.
     - [ ] **Con il modello vero, i titoli della scaletta.** Che la conversione dia ai pezzi i titoli dei soli concetti loro
       (passo 4: il titolo preso dal resto della pagina). Si guarda sulle lezioni della prova, senza spendere.
     - [ ] **Con il modello vero, i compiti nelle lezioni che ci sono.** Quanto costa all'agente aggiungere a una lezione

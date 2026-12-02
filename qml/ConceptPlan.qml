@@ -554,9 +554,40 @@ Rectangle {
                 readonly property real leftX: 12
                 readonly property real midX: leftX + nodeW + gapW
                 readonly property real rightX: width - nodeW - 12
-                // la colonna di un nome e la sua altezza: ogni colonna sta al centro dell'altezza del grafo
+                // la colonna di un nome e la sua altezza: ogni colonna sta al centro dell'altezza del grafo; ma se i concetti sono
+                // molti più dei nomi ai lati, ogni fonte e ogni argomento sta all'altezza dei suoi concetti (nello stesso
+                // ordine, senza sovrapporsi): con 271 concetti il grafo è alto quasi diecimila punti, e al centro non si vedevano
                 function columnOf(key) { return root.leftKeys.includes(key) ? 0 : root.midKeys.includes(key) ? 1 : 2 }
+                function midYOf(key) { return pad + (bodyH - root.midKeys.length * midH) / 2 + root.midKeys.indexOf(key) * midH + midH / 2 }
+                readonly property var placed: {
+                    const out = {}
+                    if (!three || middleH <= sideH * 1.5)
+                        return out
+                    // una fonte all'altezza del suo primo concetto (dove comincia: i suoi concetti possono stare in tutto il
+                    // grafo), un argomento della scaletta alla media dei suoi (stanno insieme)
+                    for (const list of [root.leftKeys, root.rightKeys]) {
+                        const first = list === root.leftKeys
+                        const want = list.map(k => {
+                            const ys = []
+                            for (const l of lines) {
+                                if (l.a === k && columnOf(l.b) === 1) ys.push(midYOf(l.b))
+                                if (l.b === k && columnOf(l.a) === 1) ys.push(midYOf(l.a))
+                            }
+                            return !ys.length ? -1 : first ? Math.min(...ys) : ys.reduce((x, y) => x + y, 0) / ys.length
+                        })
+                        const top = pad + rowH / 2, bottom = pad + bodyH - rowH / 2
+                        const y = []
+                        for (let i = 0; i < list.length; ++i)          // dall'alto: dove vuole, ma sotto il precedente
+                            y.push(Math.max(want[i] < 0 ? (i ? y[i - 1] + rowH : top) : want[i], i ? y[i - 1] + rowH : top))
+                        for (let i = list.length - 1; i >= 0; --i)     // dal basso: dentro il grafo, sopra il seguente
+                            y[i] = Math.min(y[i], i < list.length - 1 ? y[i + 1] - rowH : bottom)
+                        list.forEach((k, i) => out[k] = y[i])
+                    }
+                    return out
+                }
                 function yOf(key) {
+                    if (placed[key] !== undefined)
+                        return placed[key]
                     const c = columnOf(key)
                     const list = c === 0 ? root.leftKeys : c === 1 ? root.midKeys : root.rightKeys
                     const h = c === 1 ? midH : rowH

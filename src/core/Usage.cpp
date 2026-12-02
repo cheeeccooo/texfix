@@ -1,4 +1,7 @@
 #include "core/Usage.h"
+#include <QVariantList>
+#include <algorithm>
+#include <QJsonArray>
 
 #include <QDir>
 #include <QFileInfo>
@@ -29,9 +32,20 @@ struct Anchor {
     double spent = 0;
 };
 Anchor g_hoursFrom, g_weekFrom;
+QList<double> g_seenHours, g_seenWeek;                  // gli ultimi rapporti osservati, per finestra
+
+// Il rapporto di un insieme di osservazioni. Le finestre sono di tutto l'account: ciò che si usa fuori da Texfix (un'altra
+// sessione di Claude) fa salire l'utilizzo senza che Texfix l'abbia speso, mai il contrario; un salto osservato è quindi
+// il rapporto vero o di più. Si prende il più basso di un quarto delle ultime osservazioni, non la media (prima, con una
+// media mobile, aveva imparato il 10% a dollaro dove la prova generale misurava il 4%).
+double lowQuarter(QList<double> seen)
+{
+    std::sort(seen.begin(), seen.end());
+    return seen.isEmpty() ? 0 : seen[(seen.size() - 1) / 4];
+}
 
 // un salto abbastanza grande, con abbastanza speso, insegna il rapporto; una finestra azzerata ricomincia
-void learn(Anchor &from, const Window &now, double step, double &rate)
+void learn(Anchor &from, const Window &now, double step, double &rate, QList<double> &seenList)
 {
     if (!now.known())
         return;
@@ -39,11 +53,21 @@ void learn(Anchor &from, const Window &now, double step, double &rate)
         from = {now.used, now.resets, 0};
         return;
     }
-    if (now.used - from.used < step || from.spent < 0.03)
+    if (now.used - from.used < step || from.spent < 0.2)  // abbastanza speso: un salto piccolo è quasi tutto d'altri
         return;
-    const double seen = (now.used - from.used) / from.spent;
-    rate = rate > 0 ? 0.6 * rate + 0.4 * seen : seen;   // un salto strano (la chat da un'altra parte) non sposta tutto
+    seenList << (now.used - from.used) / from.spent;
+    while (seenList.size() > 12)
+        seenList.removeFirst();
+    rate = lowQuarter(seenList);
     from = {now.used, now.resets, 0};
+}
+
+QVariantList toVariants(const QList<double> &list)
+{
+    QVariantList out;
+    for (double v : list)
+        out << v;
+    return out;
 }
 
 QString file()
@@ -86,8 +110,13 @@ void load()
     g_state.hours = windowOf(saved.value("five_hour").toObject());
     g_state.week = windowOf(saved.value("seven_day").toObject());
     g_state.seen = QDateTime::fromString(saved.value("seen").toString(), Qt::ISODate);
-    g_rate.hours = saved.value("per_dollaro").toObject().value("five_hour").toDouble();
-    g_rate.week = saved.value("per_dollaro").toObject().value("seven_day").toDouble();
+    // le osservazioni; un file di prima ha solo il rapporto, imparato con la media: non si tiene
+    for (const QJsonValue &v : saved.value("osservati").toObject().value("five_hour").toArray())
+        g_seenHours << v.toDouble();
+    for (const QJsonValue &v : saved.value("osservati").toObject().value("seven_day").toArray())
+        g_seenWeek << v.toDouble();
+    g_rate.hours = lowQuarter(g_seenHours);
+    g_rate.week = lowQuarter(g_seenWeek);
 }
 }
 
@@ -142,12 +171,14 @@ void record(const QJsonObject &line)
             while (g_samples.size() > 2 && g_samples.first().first.secsTo(g_state.seen) > 5 * 3600)
                 g_samples.removeFirst();
         }
-        learn(g_hoursFrom, g_state.hours, 0.03, g_rate.hours);
-        learn(g_weekFrom, g_state.week, 0.01, g_rate.week);
+        learn(g_hoursFrom, g_state.hours, 0.03, g_rate.hours, g_seenHours);
+        learn(g_weekFrom, g_state.week, 0.01, g_rate.week, g_seenWeek);
         QDir().mkpath(QFileInfo(file()).path());      // i dati del programma, la prima volta
         files::writeObject(file(), QJsonObject{{"five_hour", toJson(g_state.hours)}, {"seven_day", toJson(g_state.week)},
                                                                          {"seen", g_state.seen.toString(Qt::ISODate)},
-                                                                         {"per_dollaro", QJsonObject{{"five_hour", g_rate.hours}, {"seven_day", g_rate.week}}}});
+                                                                         {"per_dollaro", QJsonObject{{"five_hour", g_rate.hours}, {"seven_day", g_rate.week}}},
+                                                                         {"osservati", QJsonObject{{"five_hour", QJsonArray::fromVariantList(toVariants(g_seenHours))},
+                                                                                                   {"seven_day", QJsonArray::fromVariantList(toVariants(g_seenWeek))}}}});
         callback = g_callback;
     }
     if (callback)
@@ -280,6 +311,8 @@ void setFile(const QString &path)
     g_samples.clear();
     g_rate = {};
     g_hoursFrom = g_weekFrom = {};
+    g_seenHours.clear();
+    g_seenWeek.clear();
 }
 
 }

@@ -2245,9 +2245,10 @@ private slots:
         // le correzioni di un modo di stimare di prima non valgono
         files::write(files::dataDir() + "/stime.json", R"({"normale": {"lessons": 3, "agent": 3}})");
         sort::Estimate e = sort::estimate(p, plan, "normale");
-        QVERIFY(qAbs(e.lessons - (0.08 + 5 * 0.12)) < 1e-9);                              // una lezione nuova di cinque pagine
-        // duecento righe, cento, lette dall'agente a metà prezzo; un compito sulla lezione 1
-        QVERIFY(qAbs(e.agent - (0.5 * (2 * 0.08 + 0.08) + 0.35)) < 1e-9);
+        // i prezzi misurati nella prova generale (Sort.cpp): una pagina 0,29, cento righe di testo 0,19; l'agente ne paga 0,26
+        QVERIFY(qAbs(e.lessons - (0.08 + 5 * 0.29)) < 1e-9);                              // una lezione nuova di cinque pagine
+        // duecento righe, cento, lette dall'agente; un compito sulla lezione 1
+        QVERIFY(qAbs(e.agent - (0.26 * (2 * 0.19 + 0.19) + 0.35)) < 1e-9);
         QVERIFY(qAbs(sort::estimate(p, plan, "veloce").total() - 0.45 * e.total()) < 1e-9);
         // un argomento nuovo da due fonti (le pagine e il testo: due pezzi) lo fonde l'agente; le pagine di una fonte contano
         // una volta sola anche se due concetti le dividono
@@ -2259,7 +2260,7 @@ private slots:
         mixed["comuni"] = QJsonArray();
         const sort::Estimate fused = sort::estimate(p, mixed, "normale");
         QCOMPARE(fused.lessons, 0.0);
-        QVERIFY2(qAbs(fused.agent - (0.05 + 0.5 * (6 * 0.12 + 0.08))) < 1e-9, qPrintable(QString::number(fused.agent)));
+        QVERIFY2(qAbs(fused.agent - (0.05 + 0.26 * (6 * 0.29 + 0.19))) < 1e-9, qPrintable(QString::number(fused.agent)));
 
         // un lavoro costato il doppio per le lezioni: la stima dopo si sposta a metà strada
         sort::learn("normale", e, {e.lessons * 2, e.agent});
@@ -2356,6 +2357,15 @@ private slots:
         QVERIFY(qAbs(usage::perDollar().hours - 0.2) < 1e-9);
         usage::setFile(dir.filePath("utilizzo.json"));                                  // si ricorda
         QVERIFY(qAbs(usage::perDollar().hours - 0.2) < 1e-9);
+        // un salto gonfiato da ciò che si usa fuori da Texfix (+30% per 0,50 $) non alza il rapporto: si tiene il più basso
+        event(0.20, 0.22, hours + 18000);
+        spent(0.5);
+        event(0.50, 0.23, hours + 18000);
+        QVERIFY(qAbs(usage::perDollar().hours - 0.2) < 1e-9);
+        spent(1.0);                                                                     // uno più basso sì: 0,1 a dollaro
+        event(0.60, 0.24, hours + 18000);
+        QVERIFY(qAbs(usage::perDollar().hours - 0.1) < 1e-9);
+        event(0.05, 0.25, hours + 36000);                                               // per il tetto, qui sotto
 
         // il tetto: al 30% la finestra (al 5%) va bene, al 4% no
         event(0.05, 0.02, hours);                                                       // la settimana lontana dal tetto

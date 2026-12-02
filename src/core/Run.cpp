@@ -239,10 +239,10 @@ Result execute(const Project &project, const Settings &settings, const Style &st
     }
     // gli argomenti in cui la conversione colloca le sue lezioni: lì un compito dell'agente aspetta che abbia finito (un
     // file, uno alla volta)
-    QSet<QString> converted;
+    QSet<QString> converted, convertedNew;              // gli argomenti che ci sono, e i titoli di quelli nuovi
     for (auto it = wanted.begin(); it != wanted.end(); ++it)
-        if (pending.contains(it.key()) && !it->topic.isEmpty())
-            converted.insert(it->topic);
+        if (pending.contains(it.key()))
+            (it->topic.isEmpty() ? convertedNew : converted).insert(it->topic.isEmpty() ? it->title.trimmed() : it->topic);
     // la conversione, in un thread suo
     std::future<Convert::Result> converting = std::async(std::launch::async, [&] {
         return pending.isEmpty() ? Convert::Result{} : Convert(project, settings, style, control).run(pending, wanted);
@@ -408,12 +408,20 @@ Result execute(const Project &project, const Settings &settings, const Style &st
     };
     // le parti di un piano dell'agente hanno la stessa «lezione» (nessuna): una alla volta
     auto waits = [&](const QJsonObject &t) { return converted.contains(t.value("lezione").toString()); };
-    runTasks({"integra", "piano"}, [&](const QJsonObject &t) { return !waits(t); });
+    // un argomento fuso dall'agente aspetta solo se la conversione colloca una lezione nello stesso argomento (due file per
+    // un argomento nuovo, se nascessero insieme); gli altri partono subito, insieme alla conversione (nella prova generale
+    // i 9 compiti aspettavano la fine della conversione)
+    const QJsonObject placements = files::readObject(project.path(newlesson::PROCEDURES)).value("collocazioni").toObject();
+    auto fuseWaits = [&](const QJsonObject &t) {
+        const QJsonObject where = placements.value(t.value("lezione").toString()).toObject();
+        return converted.contains(where.value("argomento").toString()) || convertedNew.contains(where.value("titolo").toString().trimmed());
+    };
+    runTasks({"integra", "piano", "fondi"}, [&](const QJsonObject &t) { return t.value("tipo").toString() == "fondi" ? !fuseWaits(t) : !waits(t); });
     out.converted = converting.get();
     if (!stopped && !out.converted.stopped && !(control && (control->stopped() || control->pausedUntil().isValid()))) {
         tasks = state.value("compiti").toArray();
-        // ciò che aspettava la conversione, e le lezioni nuove dell'agente: dopo, con i nomi che restano liberi
-        runTasks({"integra", "fondi"}, [&](const QJsonObject &t) { return t.value("tipo").toString() == "fondi" || waits(t); });
+        // ciò che aspettava la conversione: dopo
+        runTasks({"integra", "fondi"}, [&](const QJsonObject &t) { return t.value("tipo").toString() == "fondi" ? fuseWaits(t) : waits(t); });
     }
     if (control)
         control->onPause = previousPause;
