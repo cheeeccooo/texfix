@@ -491,14 +491,19 @@ Il passo dopo comincia solo quando il precedente è fatto, salvo dove è detto.
     - [x] **Le frecce nelle revisioni** (02/12/2026, trovato dall'utente). Un editor di un `.tex` nascosto dietro una
       revisione teneva i tasti: le frecce spostavano il suo cursore e non arrivavano alla revisione. Ora la scheda che si
       vede prende i tasti (`EditorPane.focusCurrent`). Il gesto `tasto NOME` preme un tasto vero, scorciatoie comprese.
+    - [x] **L'ordine degli argomenti dell'agente** (02/12/2026). Nella prova l'albero non aveva l'ordine del piano
+      (Laplace prima di Fourier; transistor, diodo, semiconduttori al contrario). Due cause: `newlesson::settle` leggeva
+      `procedure.json` all'inizio e lo riscriveva alla fine con la copia vecchia, cancellando l'argomento che
+      `course::place` aveva appena ricordato (così gli argomenti dopo non lo trovavano come riferimento); e la conversione
+      e gli agenti lo scrivevano insieme senza turni. Ora ogni scrittura è `files::updateObject` (rileggi, cambia,
+      riscrivi, sotto un lucchetto). In più un compito «fondi» che prende un nome nuovo (il suo l'ha preso la conversione)
+      porta con sé la sua collocazione. Prova: `topicOrder`, che senza la correzione dà Laplace prima di Fourier. La prova
+      generale riordinata secondo la scaletta.
     - [ ] **L'impaginazione più svelta.** Tutta la prova (18 argomenti, 251 pagine), senza modello, ha preso 54 minuti:
       87 mosse fatte, 4 proposte, 14 segnalate. Una compilazione di una lezione costa circa 1 s, e 0,66 s sono il solo
       preambolo: un formato precompilato del preambolo (`mylatexformat`, rifatto quando cambiano `main.tex` o gli stili)
       la porterebbe a circa un terzo. Va provato su tutti e tre i sistemi (MiKTeX su Windows) e con i pacchetti che il
       formato non regge. Con lui il conto di quante compilazioni fa ogni giro su una lezione vera.
-    - [ ] **L'ordine degli argomenti dell'agente.** Nella prova l'albero non ha l'ordine del piano: Laplace prima di
-      Fourier, transistor, diodo e semiconduttori al contrario. Gli argomenti scritti dall'agente (`fondi`) non entrano in
-      `argomenti_nuovi` di `procedure.json` e non passano da `course::anchor`.
     - [ ] **I pezzi rimasti in arrivo.** I compiti dell'agente che non hanno chiamato `chiudi_lezione` (due, per gli
       errori di `circuitikz`) lasciano i loro pezzi in arrivo come «da smistare» («Smista 3»): rismistati sarebbero
       doppioni. Un pezzo di un lavoro finito non è materiale nuovo: va fra le usate con la lezione, o l'esito dice che

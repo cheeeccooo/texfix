@@ -2674,6 +2674,23 @@ private slots:
             titles << l.title;
         QCOMPARE(titles, (QStringList{"Limiti", "Clinica", "Neurobiologia", "Terapia"}));
         QCOMPARE(course::anchor(p, group, -1, "src/arg1.tex"), "src/arg1.tex");       // fuori da un gruppo: il posto dato
+
+        // gli argomenti scritti dall'agente: chiusi con settle, in disordine, con la collocazione del piano. settle non
+        // deve cancellare l'argomento che course::place ha appena ricordato (rileggeva una copia vecchia)
+        const QStringList agents{"Fourier", "Laplace", "Filtri"};
+        QJsonObject placements;
+        for (int i = 0; i < agents.size(); ++i)
+            placements.insert(QStringLiteral("src/src%1.tex").arg(20 + i), QJsonObject{{"titolo", agents[i]}, {"gruppo", QJsonArray::fromStringList(agents)}, {"posto", i}});
+        newlesson::addPlacements(p, placements);
+        for (int i : {1, 2, 0}) {                                                      // Laplace, Filtri, poi Fourier
+            const QString file = QStringLiteral("src/src%1.tex").arg(20 + i);
+            files::write(p.path(file), "\\section{" + agents[i] + "}\n\\lezione{}{}\nTesto.\n");
+            newlesson::settle(p, Style::classic(), file, {});
+        }
+        titles.clear();
+        for (const Lesson &l : p.lessons())
+            titles << l.title;
+        QCOMPARE(titles.mid(titles.size() - 3), agents);
     }
 
     // Dentro un argomento: i pezzi delle lezioni in ordine di data, lo stesso giorno insieme, un approfondimento in fondo

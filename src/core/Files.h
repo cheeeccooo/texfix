@@ -3,6 +3,8 @@
 #include <QJsonObject>
 #include <QString>
 
+#include <functional>
+
 // Letture e scritture dei file del progetto. Ogni scrittura è sicura: o il file nuovo intero, o quello di prima.
 namespace tx::files {
 
@@ -21,6 +23,9 @@ QString dataDir();
 // Un file JSON con un oggetto: letto (vuoto se non c'è o non si legge), scritto in modo sicuro e leggibile.
 QJsonObject readObject(const QString &path, bool *ok = nullptr);
 bool writeObject(const QString &path, const QJsonObject &object);
+// Leggi, cambia, riscrivi, sotto un lucchetto solo per tutto il programma: chi scrive lo stesso file da più thread (la
+// conversione e gli agenti di un lavoro) non si cancella a vicenda ciò che l'altro ha appena scritto.
+bool updateObject(const QString &path, const std::function<void(QJsonObject &)> &change);
 // L'impronta SHA-1 in esadecimale. Un oggetto per thread: QCryptographicHash::hash, con OpenSSL, ricarica il fornitore a
 // ogni chiamata e costa cento volte di più (SPEC §3.7 [C]).
 QByteArray sha1(const QByteArray &data);

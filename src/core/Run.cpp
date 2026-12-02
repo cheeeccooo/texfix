@@ -293,6 +293,13 @@ Result execute(const Project &project, const Settings &settings, const Style &st
                 fresh = QStringLiteral("src/src%1.tex").arg(++n);
             while (QFileInfo::exists(project.path(fresh)));
             message.replace(lesson, fresh);
+            files::updateObject(project.path(newlesson::PROCEDURES), [&](QJsonObject &saved) {   // il suo posto lo segue
+                QJsonObject placements = saved.value("collocazioni").toObject();
+                if (placements.contains(lesson)) {
+                    placements.insert(fresh, placements.take(lesson));
+                    saved["collocazioni"] = placements;
+                }
+            });
             lesson = fresh;
         }
         if (control)

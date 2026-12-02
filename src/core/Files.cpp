@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QMutex>
 #include <QSaveFile>
 #include <QStandardPaths>
 
@@ -95,6 +96,15 @@ QString sha1File(const QString &path)
 
 QJsonObject readObject(const QString &path, bool *ok) { return QJsonDocument::fromJson(read(path, ok).toUtf8()).object(); }
 bool writeObject(const QString &path, const QJsonObject &object) { return write(path, QString::fromUtf8(QJsonDocument(object).toJson())); }
+
+bool updateObject(const QString &path, const std::function<void(QJsonObject &)> &change)
+{
+    static QRecursiveMutex lock;                       // ricorsivo: un cambiamento può chiamare chi ne fa un altro
+    const QMutexLocker locked(&lock);
+    QJsonObject object = readObject(path);
+    change(object);
+    return writeObject(path, object);
+}
 
 QString dataDir()
 {

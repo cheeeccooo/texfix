@@ -159,9 +159,7 @@ QStringList settle(const Project &project, const Style &style, const QString &le
     const QString marked = blocks::mark(text, info.number, style.units());
     if (marked != text && files::write(project.path(lesson), marked))
         did << QStringLiteral("aggiunti i marcatori dei blocchi che mancavano");
-    QJsonObject saved = files::readObject(project.path(PROCEDURES));
-    QJsonObject placements = saved.value("collocazioni").toObject();
-    const QJsonObject where = placements.value(lesson).toObject();
+    const QJsonObject where = files::readObject(project.path(PROCEDURES)).value("collocazioni").toObject().value(lesson).toObject();
     if (addToMain(project, lesson))
         did << QStringLiteral("lezione aggiunta al documento");
     if (const int images = figures::bringImages(project, lesson))
@@ -200,9 +198,12 @@ QStringList settle(const Project &project, const Style &style, const QString &le
         }
         did << (where.value("argomento").toString().isEmpty() ? QStringLiteral("la lezione è diventata l'argomento «%1»").arg(where.value("titolo").toString())
                                                                : QStringLiteral("la lezione è andata nel suo posto in %1").arg(where.value("argomento").toString()));
-        placements.remove(lesson);
-        saved["collocazioni"] = placements;
-        files::writeObject(project.path(PROCEDURES), saved);
+        // riletto qui: intanto course::place ha ricordato l'argomento nuovo, e un altro thread può aver scritto il suo
+        files::updateObject(project.path(PROCEDURES), [&](QJsonObject &saved) {
+            QJsonObject placements = saved.value("collocazioni").toObject();
+            placements.remove(lesson);
+            saved["collocazioni"] = placements;
+        });
     }
     sources::usedBy(project, used, final.isEmpty() ? lesson : final);
     return did.isEmpty() ? QStringList{QStringLiteral("era già tutto a posto")} : did;
@@ -212,12 +213,12 @@ void addPlacements(const Project &project, const QJsonObject &added)
 {
     if (added.isEmpty())
         return;
-    QJsonObject saved = files::readObject(project.path(PROCEDURES));
-    QJsonObject placements = saved.value("collocazioni").toObject();
-    for (auto it = added.begin(); it != added.end(); ++it)
-        placements.insert(it.key(), it.value());
-    saved["collocazioni"] = placements;
-    files::writeObject(project.path(PROCEDURES), saved);
+    files::updateObject(project.path(PROCEDURES), [&](QJsonObject &saved) {
+        QJsonObject placements = saved.value("collocazioni").toObject();
+        for (auto it = added.begin(); it != added.end(); ++it)
+            placements.insert(it.key(), it.value());
+        saved["collocazioni"] = placements;
+    });
 }
 
 QList<TexLecture> texLectures(const Project &project, const QString &file)

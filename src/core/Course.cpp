@@ -76,11 +76,11 @@ QList<Section> sectionsOf(const QString &file, const QStringList &lines)
 
 void rememberTopic(const Project &project, const QString &title, const QString &file)
 {
-    QJsonObject saved = files::readObject(project.path(NEW_TOPICS));
-    QJsonObject topics = saved.value("argomenti_nuovi").toObject();
-    topics.insert(title.trimmed(), file);
-    saved["argomenti_nuovi"] = topics;
-    files::writeObject(project.path(NEW_TOPICS), saved);
+    files::updateObject(project.path(NEW_TOPICS), [&](QJsonObject &saved) {
+        QJsonObject topics = saved.value("argomenti_nuovi").toObject();
+        topics.insert(title.trimmed(), file);
+        saved["argomenti_nuovi"] = topics;
+    });
 }
 
 void trimEnd(QStringList &lines)
