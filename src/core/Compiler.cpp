@@ -477,8 +477,8 @@ QProcessEnvironment Compiler::environment()
 
 namespace {
 // La via veloce, per le compilazioni di misura di una lezione (impaginazione, correzioni, l'agente che compila): pdflatex
-// direttamente, una passata come latexmk con $max_repeat=1, e i disegni già composti (drawings.tex: in un argomento con
-// 17 circuiti, da 4,2 a 1,4 s). Il preambolo già compilato (formatFor) lo usano solo le rese delle figure. Vale se il
+// direttamente, una passata come latexmk con $max_repeat=1, con il preambolo già compilato in un formato se è identico
+// (formatIn: da 1,1 a 0,4 s) e i disegni già composti (drawings.tex: in un argomento con 17 circuiti, da 4,2 a 1,4 s). Vale se il
 // progetto ha ancora il .latexmkrc di Texfix (un altro motore, delle regole dell'utente: si resta su latexmk), e si può
 // spegnere con TEXFIX_COMPILA=latexmk per confrontare.
 bool fastWay(const Project &project)
@@ -495,37 +495,141 @@ QString preambleOf(const QString &main)
     return at < 0 ? QString() : main.left(at);
 }
 
-// Il formato del preambolo (relativo alla radice, senza «.fmt»), fatto se manca; vuoto se non si può (mylatexformat che
-// manca, un preambolo che il formato non regge: allora si compila come sempre). Dipende dal preambolo e dagli stili e
-// dai pacchetti del progetto (i .sty nella radice, texfix.sty compreso).
-QString formatIn(const Project &project, const QString &preamble)
+// Il formato del preambolo: il preambolo compilato una volta (mylatexformat), con ciò che serve perché una compilazione
+// che lo usa sia identica a una senza. Il \clearpage che la classe fa nel preambolo (\onecolumn) lascia uno stato che il
+// formato non porta con sé: due nodi in cima alla prima pagina (\write-{} e il colore), \outputpenalty, \deadcycles e la
+// scatola \@holdpg vuota. Si leggono dal log mentre il formato si crea e si rifanno dopo \endofdump (`replay`). Poi un
+// controllo: lo stato all'inizio del documento (i registri numerati, le scatole, gli \if del kernel e della classe, la
+// pagina in costruzione) dev'essere lo stesso nei due modi, se no il formato non si usa (`exact`). Provato su labss il
+// 2/12/2026: 18 argomenti impaginati con le stesse mosse.
+struct Format {
+    QString rel;                                       // relativo alla radice, senza «.fmt»; vuoto: niente formato
+    QString replay;                                    // le righe da mettere dopo \endofdump
+    bool exact = false;                                // una compilazione con il formato è identica a una senza
+};
+
+// Le righe che scrivono nel log lo stato all'inizio del documento, per il controllo
+QString stateProbe(const Project &project, const QString &preamble)
+{
+    QStringList ifs;
+    static const QRegularExpression newif(R"(\\newif\s*\\if([a-zA-Z@]+))"), cls(R"(\\documentclass\s*(?:\[[^\]]*\])?\s*\{([^}]+)\})");
+    QString sources = tx::files::read(tools::run("kpsewhich", {"latex.ltx"}, project.root()).text.trimmed());
+    if (const auto m = cls.match(preamble); m.hasMatch())
+        sources += tx::files::read(tools::run("kpsewhich", {m.captured(1).trimmed() + ".cls"}, project.root()).text.trimmed());
+    for (auto it = newif.globalMatch(sources); it.hasNext();)
+        if (const QString name = it.next().captured(1); !ifs.contains(name))
+            ifs << name;
+    QString out = QStringLiteral("\\makeatletter\\def\\texfix@d#1{\\immediate\\write-1{TEXFIXSTATO #1}}%\n");
+    for (int i = 0; i < 1000; ++i)
+        out += QStringLiteral("\\texfix@d{c%1=\\the\\count%1 d%1=\\the\\dimen%1}%\n").arg(i);
+    for (int i = 0; i < 500; ++i)
+        out += QStringLiteral("\\texfix@d{s%1=\\the\\skip%1 b%1=\\ifvoid%1 v\\else\\the\\wd%1/\\the\\ht%1/\\the\\dp%1\\fi}%\n").arg(i);
+    for (const QString &name : std::as_const(ifs))
+        out += QStringLiteral("\\texfix@d{if %1=\\expandafter\\meaning\\csname if%1\\endcsname}%\n").arg(name);
+    out += "\\texfix@d{op=\\the\\outputpenalty dc=\\the\\deadcycles pd=\\the\\prevdepth pg=\\the\\pagegoal pt=\\the\\pagetotal}%\n"
+           "\\showboxdepth=10000 \\showboxbreadth=10000 \\showlists\\makeatother\n";
+    return out;
+}
+
+Format formatIn(const Project &project, const QString &preamble)
 {
     static QMutex lock;
-    static QSet<QString> failed;
+    static QHash<QString, Format> known;
     QString key = preamble;
-    for (const QFileInfo &f : QDir(project.root()).entryInfoList({"*.sty", "*.cls"}, QDir::Files, QDir::Name))
+    for (const QFileInfo &f : QDir(project.root()).entryInfoList({"*.sty", "*.cls", "*.cfg", "*.def"}, QDir::Files, QDir::Name))
         key += '\n' + f.fileName() + '\n' + tx::files::read(f.absoluteFilePath());
+    key += "\nformato 2";                              // cambiato il modo di farlo, i formati di prima non valgono
     const QString name = "texfix-" + tx::files::footprint(key.toUtf8());
     const QString rel = QStringLiteral("build/formato/") + name;
+    const QString memo = project.root() + '\n' + name;   // per progetto: un altro con lo stesso preambolo ha il suo file
     const QMutexLocker locked(&lock);
-    if (QFileInfo::exists(project.path(rel + ".fmt")))
-        return rel;
-    if (failed.contains(name) || tools::run("kpsewhich", {"mylatexformat.ltx"}, project.root()).text.trimmed().isEmpty())
-        return {};
+    if (known.contains(memo) && (known.value(memo).rel.isEmpty() || QFileInfo::exists(project.path(rel + ".fmt"))))
+        return known.value(memo);
+    Format result;
+    const QString saved = tx::files::read(project.path(rel + ".ripristino"));   // fatto da un'altra apertura del programma
+    if (QFileInfo::exists(project.path(rel + ".fmt")) && !saved.isEmpty()) {
+        result = {rel, saved.section('\n', 1), saved.startsWith("esatto")};
+        known.insert(memo, result);
+        return result;
+    }
+    known.insert(memo, result);                        // se qualcosa va storto: niente formato, e non si ritenta
+    if (tools::run("kpsewhich", {"mylatexformat.ltx"}, project.root()).text.trimmed().isEmpty())
+        return result;
     QDir().mkpath(project.path("build/formato"));
     // pochi formati: quelli dei preamboli usati da poco (le lezioni, le rese delle figure con un pacchetto in più)
     const QStringList kept = QDir(project.path("build/formato")).entryList({"texfix-*.fmt"}, QDir::Files, QDir::Time);
     for (qsizetype k = 3; k < kept.size(); ++k)
-        for (const QString &ext : {".fmt", ".log", ".tex"})
+        for (const QString &ext : {".fmt", ".log", ".tex", ".ripristino"})
             QFile::remove(project.path("build/formato/" + kept[k].chopped(4) + ext));
-    tx::files::write(project.path(rel + ".tex"), preamble + "\\begin{document}\n");
+    // senza caratteri precaricati (cambierebbero \ex@ e simili di amsmath), con lo stato scritto nel log prima di salvare
+    tx::files::write(project.path(rel + ".tex"), preamble + "\\makeatletter\\let\\MYLATEX@fontpreloading\\relax\\makeatother\n"
+                     "\\showthe\\outputpenalty\n\\showthe\\deadcycles\n\\showthe\\prevdepth\n\\showboxdepth=10000 \\showboxbreadth=10000 \\showlists\n\\endofdump\n");
     tools::run("pdftex", {"-ini", "-interaction=nonstopmode", "-jobname=" + name, "-output-directory=build/formato", "&pdflatex",
                           "mylatexformat.ltx", rel + ".tex"}, project.root(), 120000);
-    if (!QFileInfo::exists(project.path(rel + ".fmt"))) {
-        failed.insert(name);
-        return {};
+    if (!QFileInfo::exists(project.path(rel + ".fmt")))
+        return result;
+    result.rel = rel;
+    // lo stato da rifare: i tre valori e i nodi della pagina in costruzione (solo quelli che si sanno riscrivere)
+    const QString log = tx::files::read(project.path(rel + ".log"));
+    static const QRegularExpression shown(R"(^> (-?[0-9.]+(?:pt)?)\.$)", QRegularExpression::MultilineOption);
+    QStringList values;
+    for (auto it = shown.globalMatch(log); it.hasNext() && values.size() < 3;)
+        values << it.next().captured(1);
+    QStringList replay{"\\makeatletter\\global\\setbox\\@holdpg\\box\\voidb@x\\makeatother"};
+    bool known_nodes = values.size() == 3;
+    const qsizetype list = log.indexOf("### vertical mode entered at line 0");
+    if (list >= 0) {
+        for (const QString &line : log.mid(list).split('\n').mid(1)) {
+            if (line.startsWith("prevdepth") || line.startsWith("! ") || line.startsWith("### vertical mode"))
+                break;
+            if (line.trimmed().isEmpty() || line.startsWith("### ") || line.startsWith("total height") || line.startsWith(" goal height"))
+                continue;
+            static const QRegularExpression write(R"(^\\write(-?\d*)\{\}$)"), color(R"(^\\pdfcolorstack (\d+) (push|set) \{([^}]*)\}$)"),
+                pop(R"(^\\pdfcolorstack (\d+) pop$)");
+            if (const auto m = write.match(line); m.hasMatch())
+                replay << QStringLiteral("\\write%1{}").arg(m.captured(1) == "-" ? QStringLiteral("-1") : m.captured(1));
+            else if (const auto c = color.match(line); c.hasMatch())
+                replay << QStringLiteral("\\pdfcolorstack%1 %2{%3}").arg(c.captured(1), c.captured(2), c.captured(3));
+            else if (const auto q = pop.match(line); q.hasMatch())
+                replay << QStringLiteral("\\pdfcolorstack%1 pop").arg(q.captured(1));
+            else
+                known_nodes = false;               // un nodo che non si sa rifare: niente formato per le lezioni
+        }
     }
-    return rel;
+    if (known_nodes)
+        replay << QStringLiteral("\\outputpenalty=%1 \\deadcycles=%2 \\prevdepth=%3\\relax").arg(values[0], values[1], values[2]);
+    result.replay = replay.join("\n");
+    // il controllo: lo stesso stato all'inizio del documento, con e senza formato
+    if (known_nodes) {
+        const QString dir = QStringLiteral("build/formato/prova");
+        QDir().mkpath(project.path(dir));
+        tx::files::write(project.path(dir + "/stato.tex"), stateProbe(project, preamble));
+        const QString body = QStringLiteral("\\begin{document}\\input{%1/stato.tex}\\end{document}\n").arg(dir);
+        tx::files::write(project.path(dir + "/senza.tex"), preamble + body);
+        tx::files::write(project.path(dir + "/con.tex"), preamble + "\\endofdump\n" + result.replay + '\n' + body);
+        QProcessEnvironment env = Compiler::environment();
+        env.insert("TEXFORMATS", QFileInfo(project.path(rel)).absolutePath() + QDir::listSeparator() + env.value("TEXFORMATS"));
+        auto run = [&](const QString &job, const QStringList &extra) {
+            QProcess p;
+            p.setProcessEnvironment(env);
+            p.setWorkingDirectory(project.root());
+            tools::start(p, "pdflatex", extra + QStringList{"-interaction=nonstopmode", "-output-directory=" + dir, dir + '/' + job + ".tex"});
+            p.waitForFinished(120000);
+            QStringList lines;
+            const QString text = tx::files::read(project.path(dir + '/' + job + ".log"));
+            for (const QString &line : text.split('\n'))
+                if (line.startsWith("TEXFIXSTATO "))
+                    lines << line;
+            const qsizetype at = text.indexOf("### vertical mode entered at line 0"), end = at < 0 ? -1 : text.indexOf("prevdepth", at);
+            lines << (at < 0 || end < 0 ? QString() : text.mid(at, end - at));
+            return lines;
+        };
+        const QStringList without = run("senza", {}), with = run("con", {"-fmt=" + name});
+        result.exact = without.size() > 1000 && without == with;
+    }
+    tx::files::write(project.path(rel + ".ripristino"), (result.exact ? "esatto\n" : "diverso\n") + result.replay);
+    known.insert(memo, result);
+    return result;
 }
 
 // I disegni della lezione: le righe da mettere dopo \begin{document} perché si riusino quelli già composti, e il giro
@@ -549,7 +653,7 @@ QString drawingsSupport(const Project &project)
 
 QString Compiler::formatFor(const Project &project, const QString &preamble)
 {
-    return fastWay(project) ? formatIn(project, preamble) : QString();
+    return fastWay(project) ? formatIn(project, preamble).rel : QString();
 }
 
 std::pair<int, int> Compiler::counts() { return {g_asked.load(), g_made.load()}; }
@@ -568,6 +672,7 @@ BuildResult Compiler::compileSync(const Project &project, const QString &lesson,
     askPackages(project, lesson);
     const bool fast = !lesson.isEmpty() && fastWay(project);
     QString main;
+    QString format;                                    // il preambolo già compilato, se c'è e se è identico
     if (!lesson.isEmpty()) {
         QString error;
         main = reducedMain(project, lesson, &error);
@@ -577,9 +682,15 @@ BuildResult Compiler::compileSync(const Project &project, const QString &lesson,
                 step->done(error, false);
             return result;
         }
-        // niente formato qui: mylatexformat rifà l'inizio del documento a modo suo (un nodo che LaTeX mette in cima alla
-        // prima pagina finisce più avanti), e lo spazio di qualche pagina si distribuisce diversamente: le misure devono
-        // essere quelle del documento vero (provato su labss, 2/12/2026: 5 lezioni su 18 impaginate diversamente)
+        // il preambolo già compilato, solo se il controllo l'ha trovato identico a una compilazione senza: le misure devono
+        // essere quelle del documento vero
+        if (fast && qEnvironmentVariable("TEXFIX_FORMATO") != "no") {
+            const Format f = formatIn(project, preambleOf(main));
+            if (f.exact) {
+                format = f.rel;
+                main.replace(QLatin1String("\\begin{document}"), "\\endofdump\n" + f.replay + "\n\\begin{document}");
+            }
+        }
     }
     QElapsedTimer timer;
     timer.start();
@@ -588,7 +699,10 @@ BuildResult Compiler::compileSync(const Project &project, const QString &lesson,
     auto launch = [&](const QString &program, const QStringList &args, const QString &logBase) {
         QProcess process;
         tools::ownGroup(process);
-        process.setProcessEnvironment(environment());
+        QProcessEnvironment env = environment();
+        if (!format.isEmpty())                         // il formato per nome, cercato anche lì (con un percorso in -fmt,
+            env.insert("TEXFORMATS", QFileInfo(project.path(format)).absolutePath() + QDir::listSeparator() + env.value("TEXFORMATS"));
+        process.setProcessEnvironment(env);            // -recorder non sa dove scrivere il suo .fls)
         process.setWorkingDirectory(project.root());
         process.setStandardOutputFile(QProcess::nullDevice());
         process.setStandardErrorFile(QProcess::nullDevice());
@@ -616,6 +730,8 @@ BuildResult Compiler::compileSync(const Project &project, const QString &lesson,
     const QString stem = QFileInfo(base).fileName();
     auto pdflatex = [&](const QString &job, const QString &dir, const QString &file, bool sync) {
         QStringList args;
+        if (!format.isEmpty())
+            args << "-fmt=" + QFileInfo(format).fileName();
         args << "-interaction=nonstopmode" << "-file-line-error" << "-recorder" << QStringLiteral("-synctex=%1").arg(sync ? 1 : 0)
              << "-jobname=" + job << "-output-directory=" + dir << file;
         return args;

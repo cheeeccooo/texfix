@@ -45,6 +45,8 @@ public:
     // Il preambolo già compilato (relativo alla radice, per `pdflatex -fmt=`), fatto se manca; vuoto se non si può o se
     // il progetto non compila con pdflatex. Lo usano le lezioni da misurare e le rese delle figure.
     static QString formatFor(const Project &project, const QString &preamble);
+    // L'ambiente dei programmi di TeX: le righe del log intere (gli avvisi si leggono con il loro file e la loro riga).
+    static QProcessEnvironment environment();
     static BuildResult compileSync(const Project &project, const QString &lesson, class JobControl *control = nullptr);
     // Com'è andata, in poche parole: «pulita», «2 errori · 3 righe fuori misura» (anche per le prove di core/Fix).
     static QString said(int errors, int rows);
@@ -60,7 +62,6 @@ private:
     void start(const QString &lesson);
     void launch();
     static QStringList arguments(const QString &lesson);
-    static QProcessEnvironment environment();
     void readOutput();
     void finish();
     void makeProcess();

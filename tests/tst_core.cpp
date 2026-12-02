@@ -1093,6 +1093,47 @@ private slots:
         QVERIFY(Settings::load(p).packages.contains("booktabs"));
     }
 
+    // La compilazione veloce di una lezione con il preambolo già compilato è identica a una senza: ogni riga nello stesso
+    // punto. Il formato da solo non lo era (il \clearpage della classe nel preambolo): il controllo lo dice «esatto».
+    void fastCompileExact()
+    {
+        if (!hasLatexmk() || tools::run("kpsewhich", {"mylatexformat.ltx"}, QDir::tempPath()).text.trimmed().isEmpty())
+            QSKIP("mylatexformat non c'è");
+        QTemporaryDir dir;
+        const QString root = dir.filePath("prova");
+        QCOMPARE(Project::create(root), QString());
+        const Project p(root);
+        QString main = files::read(p.path("main.tex"));
+        files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/src1.tex}\n\\end{document}"));
+        QString tex = "\\section{S}\nUn testo.\n\n\\newpage\n\\begin{figure}\n\\centering\n\\rule{5cm}{4cm}\n\\caption{Uno}\n\\end{figure}\n\n\\paragraph{Dopo}\n";
+        for (int i = 0; i < 60; ++i)
+            tex += QStringLiteral("Riga %1 di testo, lunga quanto basta per occupare una riga intera della pagina stretta.\n\n").arg(i + 1);
+        files::write(p.path("src/src1.tex"), tex);
+        auto spots = [&](bool format) {
+            qputenv("TEXFIX_FORMATO", format ? "si" : "no");
+            QFile::remove(p.path("build/lezioni/src1.pdf"));
+            const BuildResult r = Compiler::compileSync(p, "src/src1.tex");
+            qunsetenv("TEXFIX_FORMATO");
+            const QString keep = p.path(format ? "con.pdf" : "senza.pdf");
+            QFile::remove(keep);
+            QFile::copy(r.pdf, keep);
+            QFile::remove(keep.chopped(4) + ".synctex.gz");
+            QFile::copy(r.pdf.chopped(4) + ".synctex.gz", keep.chopped(4) + ".synctex.gz");
+            QStringList out;
+            for (int line = 1; line <= tex.count('\n'); ++line)
+                for (const synctex::Spot &sp : synctex::allToPdf(p.root(), keep, "src/src1.tex", line))
+                    out << QStringLiteral("%1:%2 %3 %4").arg(line).arg(sp.page).arg(sp.x, 0, 'f', 3).arg(sp.y, 0, 'f', 3);
+            return out;
+        };
+        const QStringList without = spots(false), with = spots(true);
+        QVERIFY(!without.isEmpty());
+        QCOMPARE(with, without);
+        const QStringList made = QDir(p.path("build/formato")).entryList({"*.ripristino"});
+        QCOMPARE(made.size(), 1);
+        QVERIFY(files::read(p.path("build/formato/" + made.first())).startsWith("esatto"));
+        QVERIFY(files::read(p.path("build/lezioni/src1.main.tex")).contains("\\endofdump"));
+    }
+
     void layoutSpacing()
     {
         if (!hasLatexmk())

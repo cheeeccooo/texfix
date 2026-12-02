@@ -508,7 +508,7 @@ Il passo dopo comincia solo quando il precedente è fatto, salvo dove è detto.
       registro delle fonti si scrive sotto lo stesso lucchetto di `procedure.json` (`files::updateObject`). Prova
       `settlePieces`, che fallisce senza la correzione. Nella prova generale i tre pezzi sono fra le usate.
     - [x] **L'impaginazione più svelta** (02/12/2026). Misurata su una copia della prova, da capo (`texfix_bench
-      --impagina`): tutti i 18 argomenti da 54 minuti a 265 s, l'argomento 3 (17 circuiti) da 99 a 30 s. Dove andava il
+      --impagina`): tutti i 18 argomenti da 54 minuti a 265 s (poi 136 s con il formato, sotto), l'argomento 3 (17 circuiti) da 99 a 30 s. Dove andava il
       tempo: in una compilazione di 4,2 s i disegni ne prendevano 2,9; e ogni domanda a SyncTeX era un processo (2656 in un
       argomento, 26 s). Che cosa è cambiato:
       - più argomenti insieme, uno per processore (`layout::lessons`, `parallelFor`; il registro si scrive voce per voce
@@ -522,11 +522,17 @@ Il passo dopo comincia solo quando il precedente è fatto, salvo dove è detto.
       circuito per righe che stanno a pagina 12): la vecchia via prendeva per «a cavallo» un capoverso che non lo era. Le
       pagine finali di quei tre argomenti, rimisurate con il metodo di prima, hanno 15 cose da sistemare contro 18.
       SIMD e simili non servono: il tempo è quasi tutto in TeX, un processo per compilazione; SyncTeX dentro il motore (86 mila domande) è circa il 2%.
-    - [ ] **Il preambolo già compilato anche per le lezioni.** Il formato (`mylatexformat`) toglierebbe ancora il 45%
-      (tutta la prova da 265 a circa 140 s), ma rifà l'inizio del documento a modo suo: manca in cima alla prima pagina il
-      `\write` e il colore che `\begin{document}` mette, e lo spazio di alcune pagine si distribuisce diversamente (5
-      argomenti su 18 impaginati in modo diverso). Rimettere quei due nodi non basta (20 righe su 339 diverse in arg9). Da
-      riprendere solo trovando come renderlo identico: le misure devono essere quelle del documento vero.
+    - [x] **Il preambolo già compilato anche per le lezioni** (02/12/2026, chiesto dall'utente: «devi riuscire a renderlo
+      identico»). `mylatexformat` da solo non dava pagine identiche. La causa: la classe `article` chiude il preambolo con
+      `\onecolumn`, che fa un `\clearpage`; nella compilazione normale lascia in cima alla prima pagina un `\write` vuoto e
+      il colore, `\outputpenalty` −10001, `\deadcycles` 1 e la scatola `\@holdpg` vuota. Nel formato tutto questo succede
+      mentre lo si crea e va perso, e una pagina «tenuta da parte» ricompare più avanti (a pagina 3 di arg9: una scatola
+      vuota e un `\vfill` dopo una figura, 52 punti più in basso il testo). Ora lo stato si legge dal log mentre il formato
+      si crea e si rifà dopo `\endofdump`; i caratteri non si precaricano (cambierebbero `\ex@` di amsmath); e un
+      controllo confronta lo stato all'inizio del documento nei due modi (1000 contatori e misure, 500 spazi e scatole,
+      tutti gli `\if` del kernel e della classe, la pagina in costruzione): solo se è identico il formato si usa. Su
+      tutta la prova: 18 argomenti con le stesse mosse con e senza formato, da 245 a 136 s (54 minuti all'inizio). Prova
+      `fastCompileExact`.
     - [ ] **Un argomento solo più svelto.** «Impagina di nuovo» su una lezione non ha il parallelo fra lezioni: le prove di
       una mossa (pagina più lunga, spazio, a capo) si potrebbero compilare insieme in copie della lezione, e tenere la
       prima che regge nell'ordine di oggi.
