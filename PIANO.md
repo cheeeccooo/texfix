@@ -548,14 +548,16 @@ Il passo dopo comincia solo quando il precedente è fatto, salvo dove è detto.
     - [x] **Il grafo del piano con molti concetti** (02/12/2026). Quando i concetti sono molti più dei nomi ai lati, una
       fonte sta all'altezza del suo primo concetto e un argomento della scaletta alla media dei suoi, nello stesso ordine e
       senza sovrapporsi: scorrendo, ognuno compare accanto a ciò che lo riguarda. Foto su un piano finto con 270 concetti.
-    - [ ] **Un argomento solo più svelto.** «Impagina di nuovo» su una lezione non ha il parallelo fra lezioni: le prove di
-      una mossa (pagina più lunga, spazio, a capo) si potrebbero compilare insieme in copie della lezione, e tenere la
-      prima che regge nell'ordine di oggi.
+    - [x] **I titoli della scaletta** (02/12/2026, guardati sulle 18 lezioni della prova, senza spendere): ogni argomento ha
+      sottosezioni del suo tema, nessuna presa dal resto di una pagina. Una piccolezza: in arg4 `Capacit\`a`, l'accento
+      alla maniera del `.tex` dell'autore: la regola strutturale del sorgente ora chiede le lettere accentate.
+    - [ ] **Un argomento solo più svelto.** «Impagina di nuovo» su una lezione non ha il parallelo fra lezioni. Le prove
+      di una mossa si potrebbero compilare insieme, ma oggi ogni prova scrive la lezione stessa e la misura legge quella:
+      servirebbero copie della lezione con il loro nome per SyncTeX. Una lezione ora costa 14–30 s (prima 27–99): rinviato
+      finché non serve, perché le mosse di una lezione dipendono una dall'altra e il guadagno sarebbe una parte.
     - [ ] **Su Linux e Windows.** La via veloce non è provata fuori dal Mac: zlib scaricata dove manca (Windows), la
       libreria di `synctex`, `pdflatex -recorder`, `kpsewhich` e `mylatexformat` con MiKTeX. La CI compila e lancia le
-      prove (che passano dalla via veloce): da guardare il primo giro.
-    - [ ] **Con il modello vero, i titoli della scaletta.** Che la conversione dia ai pezzi i titoli dei soli concetti loro
-      (passo 4: il titolo preso dal resto della pagina). Si guarda sulle lezioni della prova, senza spendere.
+      prove (che passano dalla via veloce): da guardare il primo giro. Serve un push (lo fa l'utente).
     - [ ] **Con il modello vero, i compiti nelle lezioni che ci sono.** Quanto costa all'agente aggiungere a una lezione
       del corso (`AGENT_BASE` in `sort::estimate`, mai misurato): la prova aveva solo argomenti nuovi. Costa: stima prima.
     - [ ] **L'utente rivede la prova** con mouse e tastiera: 6 dubbi, 63 correzioni, 161 figure, 105 mosse. Ciò che trova
