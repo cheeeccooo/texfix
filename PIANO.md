@@ -6,8 +6,9 @@ più.
 
 **Il piano è una lista da spuntare** (decisione del 02/12/2026): ogni passo e ogni sua voce è `- [ ]` da fare o `- [x]`
 fatta. `tools/piano.sh` ne fa la vista, `build/piano.html` (`--apri` la apre nel browser, che si rilegge da sé ogni
-pochi secondi): in cima ciò che resta da fare, in fondo e sbiadito ciò che è fatto, a ogni livello. Nel file l'ordine
-non conta, ma si scrive come la vista: da fare sopra, fatto sotto, il più recente per primo.
+pochi secondi): in cima ciò che resta da fare, in fondo e sbiadito ciò che è fatto, a ogni livello. Le voci restano nel loro
+ordine logico, quello del file (i passi dal primo all'ultimo, le voci di un passo nell'ordine in cui si fanno): la vista
+sposta in fondo le fatte senza cambiarne l'ordine. Una voce nuova si scrive dove va logicamente, non in fondo.
 
 Si lavora un passo alla volta. Ogni passo:
 - finisce con tutte le prove che passano (`./build.sh prove`), le foto delle viste toccate, CLAUDE.md e SPEC.md
@@ -36,104 +37,257 @@ Il passo dopo comincia solo quando il precedente è fatto, salvo dove è detto.
 
 ## La lista
 
-- [ ] **Passo 8 — La prova generale e latexgne new 2**
+- [x] **Prima del piano** · fatto
 
-    La prova generale su `../prova-latexgne` (le 11 fonti del passo 0, modello vero, qualità bilanciata), poi il progetto
-    vero. Texfix non prova mai sul documento vero: quello lo fa l'utente.
+    - Gestisci fonti (`72b48d4`): il gruppo Fonti nell'albero, il registro `salvataggi/fonti.json`, la scheda «fonti:».
+      Resta.
+    - La versione nuova di una fonte, prima maniera (`201e8a3`): la mappa sa che cosa veniva dalla vecchia, «Correggi con
+      la versione nuova», «Non più nella versione nuova», `segnala_dubbio`, la vecchia tolta con le sue figlie. Rifatta al
+      passo 6 sui principi nuovi, riusando ciò che reggeva.
 
-    - [ ] **L'impaginazione più svelta.** Tutta la prova (18 argomenti, 251 pagine), senza modello, ha preso 54 minuti:
-      87 mosse fatte, 4 proposte, 14 segnalate. Una compilazione di una lezione costa circa 1 s, e 0,66 s sono il solo
-      preambolo: un formato precompilato del preambolo (`mylatexformat`, rifatto quando cambiano `main.tex` o gli stili)
-      la porterebbe a circa un terzo. Va provato su tutti e tre i sistemi (MiKTeX su Windows) e con i pacchetti che il
-      formato non regge. Con lui il conto di quante compilazioni fa ogni giro su una lezione vera.
-    - [ ] **L'ordine degli argomenti dell'agente.** Nella prova l'albero non ha l'ordine del piano: Laplace prima di
-      Fourier, transistor, diodo e semiconduttori al contrario. Gli argomenti scritti dall'agente (`fondi`) non entrano in
-      `argomenti_nuovi` di `procedure.json` e non passano da `course::anchor`.
-    - [ ] **I pezzi rimasti in arrivo.** I compiti dell'agente che non hanno chiamato `chiudi_lezione` (due, per gli
-      errori di `circuitikz`) lasciano i loro pezzi in arrivo come «da smistare» («Smista 3»): rismistati sarebbero
-      doppioni. Un pezzo di un lavoro finito non è materiale nuovo: va fra le usate con la lezione, o l'esito dice che
-      cosa farne.
-    - [ ] **La stima della conversione.** Stimata 4,77 $, costata 10,00 $ (×2,1: 42 trascrizioni 6,59, 33 verifiche 2,12,
-      15 scalette 0,93, correzioni 0,37). `learn` ha corretto solo in parte (lezioni ×1,55): `TEX_LINES`, `PAGE`,
-      `LESSON_BASE` vanno rifatti su questi numeri. L'agente: stimato 6,81 $, costato 8,40 (×1,23), 0,48–1,46 $ per
-      argomento fuso.
-    - [ ] **Le finestre per dollaro.** La finestra del lavoro diceva per 6,48 $ «circa 3 finestre di 5 ore, il 150%»;
-      misurato è il 3,7–4,5% della finestra per dollaro, cioè circa il 25–30%. Da guardare `usage::perDollar` (come
-      impara) e `Workspace::windowsFor`.
-    - [ ] **I compiti «fondi» insieme alla conversione.** Partono solo quando la conversione ha finito (`core/Run`, «con i
-      nomi che restano liberi»), ma i loro file hanno già il nome (`src16`–`src24` nel piano): potrebbero girare insieme,
-      e il lavoro durerebbe meno. Da vedere se la regola serve ancora.
-    - [ ] **Il grafo del piano con molti concetti.** Con 271 concetti è alto quasi diecimila punti: fonti e scaletta stanno
-      centrate in mezzo e dall'alto non si vedono (la colonna «Le fonti» sembra vuota). Fonti e scaletta che restano in
-      vista mentre si scorre, o i concetti raccolti per argomento quando sono tanti.
-    - [ ] **Con il modello vero, i titoli della scaletta.** Che la conversione dia ai pezzi i titoli dei soli concetti loro
-      (passo 4: il titolo preso dal resto della pagina). Si guarda sulle lezioni della prova, senza spendere.
-    - [ ] **Con il modello vero, i compiti nelle lezioni che ci sono.** Quanto costa all'agente aggiungere a una lezione
-      del corso (`AGENT_BASE` in `sort::estimate`, mai misurato): la prova aveva solo argomenti nuovi. Costa: stima prima.
-    - [ ] **L'utente rivede la prova** con mouse e tastiera: 6 dubbi, 63 correzioni, 161 figure, 105 mosse. Ciò che trova
-      diventa una voce qui.
-    - [ ] **L'utente crea il progetto vero.**
-    - [x] **Le frecce nelle revisioni** (02/12/2026, trovato dall'utente). Un editor di un `.tex` nascosto dietro una
-      revisione teneva i tasti: le frecce spostavano il suo cursore e non arrivavano alla revisione. Ora la scheda che si
-      vede prende i tasti (`EditorPane.focusCurrent`). Il gesto `tasto NOME` preme un tasto vero, scorciatoie comprese.
-    - [x] **I dubbi dentro un disegno** (01–02/12/2026, trovato dall'utente). Rivedi dubbi mostra la figura com'è
-      (`figures::drawingAt`, composta da sola, anche fuori dal registro) e, nelle letture, solo ciò che cambia se è un
-      valore (`snippets::differing`: «47 kΩ», «4,7 kΩ»), o la figura com'è con quella lettura se cambia il disegno.
-    - [x] **L'impaginazione della prova**, dopo i pacchetti (01/12/2026): il documento compila senza errori, 251 pagine, 4
-      righe fuori misura.
-    - [x] **I pacchetti che mancano non vanno al modello** (01/12/2026). La conversione aveva mandato al modello 118, 157 e
-      163 errori nati da un pacchetto mancante. Ora `fix::lesson`, prima del modello, chiede i pacchetti che mancano (un
-      ambiente o un comando comune, `Settings::packageFor`: circuitikz, booktabs, tikz-cd…) con la riga `% package:`.
-      Prova `lessonPackages`.
-    - [x] **L'esito che dice la verità** (01/12/2026). Il lavoro diceva «scritta» e «finito» per lezioni con centinaia di
-      errori, e l'impaginazione passava senza dire niente. Ora il passo dell'impaginazione dice «Saltata: …» (rosso), e
-      l'esito «scritta, ma non compila: N errori» e «Impaginazione saltata per «…»: il perché».
-    - [x] **Una regola sola per i pacchetti** (01/12/2026). Il documento della prova non compilava: 1767 errori in 15
-      argomenti su 18, per `circuitikz` (e `booktabs`) non caricati. Le lezioni avevano già le righe `% package:` (il
-      prompt le chiede), ma le raccoglieva solo «Ridisegna». Ora prima di ogni compilazione i pacchetti chiesti dalla
-      lezione, o da tutte per il documento, entrano in `progetto.json` e in `texfix.sty`, se TeX li ha (`kpsewhich`:
-      `Settings::packagesAsked`, `askPackages`); la regola strutturale dice di chiedere così anche `booktabs`, mai
-      `\usepackage`. Gli altri 16 errori erano `\caption` in un `center`: `texfix.sty` la fa valere come in una figura.
-    - [x] **«Avvia» con il modello vero** (30/11–01/12/2026): 18,40 $ contro 11,58 stimati, 51 minuti, 18 argomenti; messo
-      in pausa dall'utente dopo 7 minuti e ripreso (pausa, ripresa e il limite della finestra provati con il modello
-      vero). Le fonti sopra i blocchi dell'agente (`% @L · fonte p.N`) ci sono quasi sempre: 5 blocchi senza su circa
-      600. Le macro dell'autore ripetute in testa a ogni pezzo restano così (decisione dell'utente del 01/12/2026): ogni
-      pezzo si legge da solo, e il modello le riceverebbe comunque a ogni chiamata.
-    - [x] **Smista con il modello vero** (30/11/2026): 4,64 $ (stimati 4–6), 8 minuti; la finestra di 5 ore dal 46 al
-      63%, la settimana dal 6 all'8%. Il piano: 271 concetti uniti, 18 argomenti nuovi.
-    - [x] **Il progetto di prova** (30/11/2026): `../prova-latexgne`, profilo Scientifico, stile `science_default`, le
-      fonti copiate in `../prova-latexgne-fonti` e controllate con `cmp`.
+- [x] **Passo 0 — Le fonti originali di latexgne** · fatto il 29/11/2026
 
-- [x] **Passo 7 ter — Riottimizzare ciò che si è rallentato** · fatto il 30/11/2026
+    Fatto: 11 file in `LabSS/fonti latexgne/`, ognuno verificato con `cmp`. `notes_LabSS (1).pdf` e `(2).pdf` sono identici
+    a `notes_LabSS_1/2.pdf`: copiati una volta sola. `DAFD_Notes` e `LezioneDFT` restano fuori (decisione dell'utente).
 
-    Chiesto dall'utente il 30/11/2026: ciò che una modifica ha rallentato, o che si è visto essere ottimizzabile ancora di
-    più, si rimette a posto prima del passo 8, con le misure (`./build.sh misure`) e i tempi delle prove.
-    - **Le misure ripetute dell'impaginazione** (`Pass::paragraphs` dopo `units`, `holes` dopo, `farFigures` a ogni giro):
-      invece di passarsi la misura da un giro all'altro, due memorie che valgono per tutto il programma. `Compiler::compileSync`
-      non ricompila se nessun file letto (il `.fls`) è cambiato e il PDF è ancora il suo: erano tre compilazioni su quattro,
-      0,09 s l'una (in layoutFormulaAndList 90 su 117, ora 8). `synctex::allToPdf` ricorda le risposte per lo stesso
-      `.synctex.gz` (in layoutLesson da 536 domande a 342). E `geometryOf` ricorda la misura della pagina (era un `pdfinfo` a
-      ogni prova). Non si ricorda una compilazione con errori (un'immagine che manca e poi arriva non è nel `.fls`), né una
-      che ha cambiato il `.aux` (latexmk rifarebbe una passata per i rimandi).
-    - **Lo spazio verticale** (`layoutSpacing`): prova prima la combinazione più forte; se non basta è una compilazione sola
-      invece di sei, se basta cerca la più leggera che regge. Stimarla dalla misura non va: un riquadro che sfora di 10 pt sta
-      intero con 1 mm, perché TeX stringe gli spazi delle formule.
-    - **«Blocchi di una lezione»**: da 0,22 a 0,16 ms (era 0,18 prima di `blocks::opens`): `blocks::parse` guarda il primo
-      carattere prima delle espressioni (marcatori, `\begin`, profondità).
-    - **La cronologia**: `History::scan` usa la data e la dimensione già lette con la cartella (2,23–2,27 ms, riferimento
-      2,33). «Una decisione, dalla scelta alle righe della sua lezione» resta fra 6,5 e 6,8 ms (riferimento 6,40): misurata a
-      pezzi, sono le scritture su disco di `choose` e `reopen` (2 ms) e due passi della cronologia (2,4 ms); nessun pezzo è
-      cambiato in questi passi.
-    - **Le prove**: quelle che cercano il caso giusto compilando molte varianti provano prima quella che l'ha dato con TeX
-      Live 2026 (`variants` in tst_core.cpp), poi le altre. layoutSpacing da 42 a 3,7 s, layoutParagraph da 36 a 3,1,
-      layoutEnlarge da 40 a 2,8, layoutLongBoxStartsFresh da 52 a 4,3. Le prove intere da 420 a 201 secondi (erano 265 prima
-      delle prove nuove).
-    - **Ancora da fare, scoperto qui**: una compilazione vera di una lezione costa circa 1 s, e 0,66 s sono il solo preambolo
-      (i pacchetti). Un formato precompilato del preambolo (`mylatexformat`, rifatto quando cambiano `main.tex` o gli stili)
-      la porterebbe a circa un terzo: l'impaginazione di una lezione e le correzioni di `core/Fix` sono quasi solo
-      compilazioni. Va provato su tutti e tre i sistemi (MiKTeX su Windows) e con i preamboli che il formato non regge
-      (pacchetti che leggono il documento all'inizio): un passo a sé, dopo il passo 8, se l'impaginazione risulta lenta
-      sul progetto vero.
+    Una cartella `LabSS/fonti latexgne/` accanto ai progetti, con le copie delle fonti originali. Si copia e basta: i
+    progetti non si toccano.
+
+    | File | Da dove |
+    |---|---|
+    | `labss1.tex`, `labss2.tex`, `labssex.tex` | `latexgne_labss_new/fonti/usate/smistate/` (uguali a quelli in `latexgne_LabSS/fonti/coda/`) |
+    | `appunti_2026-09-29.tex`, `…-09-30`, `…-10-06`, `…-10-07`, `…-10-14` | `latexgne_LabSS/fonti/usate/lezione 1-5/` |
+    | `notes_LabSS_1.pdf`, `notes_LabSS_2.pdf` | `latexgne_LabSS/fonti/usate/lezione 1-2/` |
+    | `document.pdf` (Appunti di laboratorio di segnali e sistemi, F. Faccenda, 38 pagine) | `latexgne_LabSS/fonti/usate/` |
+
+    Si controlla ogni copia con `cmp`. Da chiedere all'utente:
+    - `notes_LabSS/notes_LabSS (1).pdf` e `(2).pdf` sembrano gli stessi file di `notes_LabSS_1/2.pdf` (stessa dimensione):
+      da verificare, non da copiare due volte;
+    - `DAFD_Notes_….pdf` e `LezioneDFT_….pdf` stanno nella cartella LabSS ma non nei progetti: vanno fra le fonti? NO
+
+- [x] **Passo 1 — Censimento** · fatto il 29/11/2026
+
+    Fatto: `CENSIMENTO.md`, dopo un giro automatico e la lettura di tutte le righe di motore, programma e QML (delle prove
+    la struttura): 90 voci (11 V, 10 D, 9 M, 28 A, 15 S, 17 F). Le tre domande hanno avuto risposta il 29/11/2026: `myprofile`
+    resta solo nella libreria dell'utente; le fonti usate in `fonti/usate/` e `fonti/usate/pezzi/`; `Workspace` si divide al
+    passo 7. In fondo al censimento, che cosa entra nel passo 2.
+
+    **Solo lettura: nessuna modifica al codice.** Serve a decidere la pulizia (passo 2) e l'ottimizzazione (passo 7).
+
+    **Che cosa si guarda.** Ogni modulo di `src/core`, `src/app` e `qml`, gli strumenti dell'agente, i gesti, le prove, gli
+    script, SPEC e CLAUDE.md.
+
+    **Come si fa:**
+    - per ogni modulo: a che cosa serve, quanto è grande, chi lo chiama (grep dei simboli, LSP), quali prove lo coprono;
+    - per ogni funzione pubblica: chi la usa. Nessuno: è codice morto;
+    - si percorrono a mano i flussi che restano (crea progetto, aggiungi materiale, smista, avvia, rivedi, impagina, figure,
+      chat, versione nuova) e si segna ciò che toccano;
+    - si leggono le parti più complesse (impaginazione, conversione, `Workspace.cpp` di 3800 righe, `Run`, `Sort`) cercando
+      logiche che si possono dire più semplici.
+
+    **Ogni voce trovata ha un tipo:**
+    - **(V) vecchi progetti:** compatibilità con le versioni di prima, da togliere;
+    - **(D) per data:** strade che esistono solo perché un progetto può essere per data, da togliere;
+    - **(M) morto:** codice che nessuno usa, da togliere;
+    - **(A) da accorpare:** due posti che fanno la stessa cosa (regole ripetute, espressioni regolari dei marcatori copiate in
+      più moduli, letture di `progetto.json` sparse…);
+    - **(S) da semplificare:** logiche complesse che si possono dire in meno;
+    - **(F) falle e non sensi:** errori, casi non gestiti, comportamenti che contraddicono SPEC, stati che si perdono;
+    - **(N) necessario:** resta com'è.
+
+    **Da dove si comincia a guardare** (già noti, da verificare):
+    - (V) `Project::complete` (progetti senza stile, `DEFAULT_STYLE`), il profilo `myprofile` e `Profiles::keepMine`, le
+      macro portate da uno stile di prima (`carried`, `macro_portate`), le fonti figlie senza registro riconosciute dal nome
+      e dalle righe `% da` (`sources::map`), le pagine in piccolo fatte prima di `pagine` (`shownPages`), i casi [C] di SPEC
+      legati ai formati di prima;
+    - (D) `Settings::topics` e `byTopic()`, `reorganize::toLessons`, `Workspace::backToLessons` e `setByTopic`, la scelta
+      «per data o per argomento» in `ProfileSheet`, `addToMain` per data, `Convert::Wanted` senza argomento, i numeri delle
+      lezioni per cartella «lezione N», la regola `owns` per cartella in `sources::map`;
+    - (M) il compito «versione» in `core/Run`, `newlesson::nextNumber`/`lastFile` se il passo 4 li rende inutili, i gesti
+      di funzioni tolte, le preferenze non più lette;
+    - (A) le espressioni regolari dei marcatori dei blocchi (Workspace, Sources, NewLesson, Concepts, Blocks), le letture di
+      `in-arrivo*.json`, i «chi è la lezione di questa fonte».
+
+    **Che cosa ne esce.** `CENSIMENTO.md`: una riga per voce con tipo, posto (`file:riga`), che cosa fare, quanto costa,
+    rischio e in quale passo si fa (2 o 7). In fondo, le domande per l'utente. L'utente lo legge prima del passo 2.
+
+- [x] **Passo 2 — Pulizia** · fatto il 29/11/2026
+
+    Fatto, in sei commit, con tutte le prove che passano (81) e foto delle viste toccate:
+    - le falle piccole: le immagini di QML con `Workspace.fileUrl`, le revisioni che salvano le schede e l'editor che avvisa
+      (R1), le figure accettate come passo della cronologia (R3), F14, F17; F6 era il commento di `files::bare`, sbagliato;
+    - il codice morto (M1-M8), con F1;
+    - i progetti di prima (V1-V4, V6, V9, V10): formato 2, un progetto di un altro formato si rifiuta con un avviso e non si
+      tocca; uno stile sempre;
+    - «per data» (D1-D9): una struttura sola; ogni lezione scritta va nel suo argomento (con la conversione di adesso, alla
+      fine del lavoro: F7 resta per il passo 3);
+    - le fonti usate (S2, V5, A4, A5, A20): `fonti/usate/` e `fonti/usate/pezzi/`, `sources::archive` e `sources::find`;
+    - SPEC.md (V8).
+
+    Restano come erano, di proposito: V7 (togliere le cartelle vuote in `fonti/usate` vale ancora), V11 (un CLI `claude` di
+    prima), D10 (al passo 3). Per il passo 7: `runPauseKeepsConversation` aspetta tempi fissi e sotto carico può fallire.
+
+    Il testo di com'era previsto:
+
+    Si fanno le voci che il censimento assegna al passo 2 (elenco in fondo a `CENSIMENTO.md`).
+    - **Formato:** `progetto.json` con `"formato": 2`. All'apertura un progetto che non è del formato nuovo si rifiuta con
+      un messaggio chiaro («creato con una versione di Texfix che non è più compatibile»), senza toccarlo.
+    - **Una struttura sola:** spariscono «per data», «Riorganizza per data di lezione» e «Riorganizza per argomenti» (un
+      progetto nasce per argomenti), e le loro voci di menu, gesti e prove.
+    - Si toglie anche il codice morto trovato; le prove che lo provavano si tolgono con lui.
+
+    Un commit per gruppo di voci, così ogni taglio si annulla da solo.
+
+- [x] **Passo 3 — La struttura per argomenti con le date** · fatto il 29/11/2026
+
+    Fatto, con le proposte approvate dall'utente: `core/Course` al posto di Reorganize (pezzi, collocazione per data, lo
+    stesso giorno nello stesso pezzo, approfondimenti, numeri per data, argomenti nuovi ricordati per titolo e riordinati per
+    file); `\approfondimento` in `texfix.sty`; «Riconosci le date delle lezioni» (`Settings::dates`); la conversione colloca
+    la lezione subito dopo averla messa insieme (F7); nel lavoro un compito dell'agente aspetta la conversione sullo stesso
+    argomento (F8); i compiti dell'agente hanno la data (F9); la regola delle date nella trascrizione (D10); l'albero con le
+    lezioni dentro gli argomenti; le revisioni per argomento, con la lezione di ogni elemento (R10); «Aggiungi materiale a
+    questo argomento» (F3); gli agenti sanno della struttura. Prova nuova `lessonPieces`; foto di albero, Rivedi dubbi e PDF.
+    Dove va un concetto (lezione, approfondimento, senza data) lo deciderà la mappa al passo 4: qui c'è come farlo.
+
+    Il testo di com'era previsto:
+
+    **Da decidere all'inizio del passo** (la proposta è fra parentesi):
+    - un pezzo di lezione dentro un argomento (`\lezione{N}{data}` prima del pezzo, come oggi);
+    - una lezione senza data (`\lezione{}{}`: un pezzo senza etichetta di data, nel punto che la logica dice);
+    - un approfondimento (un comando di Texfix in `texfix.sty`, `\approfondimento{titolo}`, che ogni stile mostra uguale, in
+      fondo al pezzo della lezione);
+    - i numeri delle lezioni (l'ordine delle date in tutto il corso; una data nuova in mezzo rinumera le righe `\lezione`,
+      senza modello);
+    - l'albero (Argomenti, e dentro ogni argomento le sue lezioni con la data, gli approfondimenti contati).
+
+    **Che cosa si fa:**
+    - l'impostazione «Riconosci le date delle lezioni», accesa per default;
+    - `texfix.sty` scrive `\lezione` e `\approfondimento`;
+    - la collocazione (`reorganize::place`) sa mettere un pezzo nella lezione giusta dentro un argomento, in ordine di data,
+      e un approfondimento in fondo a una lezione;
+    - revisioni, impaginazione, figure e dubbi lavorano per file di argomento.
+
+    **Prove:** collocazione, numerazione, approfondimento, lezione senza data in mezzo.
+
+- [x] **Passo 3 bis — Le revisioni** · fatto il 29/11/2026
+
+    Fatto: R2 (ogni lavoro dice le lezioni che tiene; lì le scelte sono spente con il perché, anche nel motore), R4 (dopo ⌘Z
+    la revisione porta in vista l'elemento cambiato), R5 (una decisione rifà la sua lezione sola: circa 7 ms nel motore
+    contro più di 40, più il processo git, di prima; l'albero intero dopo, a vista ferma), R6-R8 (righe, schede e scheda
+    aperta per chiave; le pagine in piccolo con la cache), R9 (gli stessi tasti nelle quattro), R11 (la mossa porta il nome
+    del suo blocco). Provato con il progetto finto di `texfix_bench --progetto`: foto di una decisione e del suo ⌘Z, di un
+    lavoro che tiene la lezione, di Rivedi impaginazione con mosse vere e di Rivedi figure. Resta per il passo 7 la parte di
+    S1 (le righe delle revisioni costruite nel motore, dove si provano).
+
+    Il testo di com'era previsto:
+
+    Rivedi dubbi, correzioni, figure e impaginazione: le voci (R) del censimento che non sono già nel passo 2.
+    - **Funzionamento:** una decisione non si perde mai (né per un editor con modifiche in sospeso, né per un lavoro sulla
+      stessa lezione); la scheda aperta si tiene per chiave.
+    - **⌘Z:** ogni decisione è un passo con il suo nome; dopo ⌘Z la revisione mostra l'elemento tornato indietro.
+    - **Fluidità:** una decisione rilegge solo la sua lezione, una volta; le schede e le immagini non si rifanno se non sono
+      cambiate. Una misura in `texfix_bench` per «una decisione, dal clic alla vista».
+    - **Interfaccia:** gli stessi tasti e lo stesso modo di muoversi nelle quattro.
+
+    **Prove:** un progetto di prova con dubbi, aggiunte, figure e mosse (fatto a mano, senza modello); gesti e foto per ogni
+    revisione, prima e dopo ⌘Z; la misura nuova.
+
+- [x] **Passo 4 — Lo smistamento in due passi** · fatto
+
+    Fatto (29/11/2026): la lettura con le date; `concepts::unite` (il primo passo, con la proposta fra fonti diverse, tenuto
+    finché fonti e decisioni non cambiano); la mappa sui concetti uniti con «deepen»; il piano `versione_formato` 2 con
+    «uniti»; `prepare` e la stima che lo traducono (`flatten`) e dividono ogni destinazione per lezione; «una versione sola»
+    fra fonti diverse fusa dall'agente; la collocazione che ritrova un argomento nuovo dello stesso piano; il grafo in tre
+    colonne, «Le fonti fra loro», le lezioni dentro ogni destinazione; `plans::newId` (S12). F12 non serve più: la stima va
+    per concetti. Prova `sortTwoSteps`, le prove dello smistamento riscritte sui due passi, foto del piano.
+    Prova con il modello vero (29/11/2026, approvata dall'utente) su `../prova-passo4`, un progetto vuoto con due fonti
+    della stessa lezione (`appunti_2026-09-29.tex`, 568 righe, e `notes_LabSS_1.pdf`, 6 pagine a mano), qualità bilanciata:
+    il piano 0,28 $ in 50 s (18 concetti uniti, 10 fra le due fonti con che cosa aggiunge ognuna; due argomenti nuovi), «Avvia»
+    1,29 $ in 6 minuti (stimati 2,09; la seconda volta la stima imparata era 1,30 e il lavoro 1,41). Trovato e corretto:
+    un approfondimento che fa l'argomento perdeva la data (`\lezione{}{}`) e la lezione del suo giorno gli finiva sotto; un
+    pezzo con la data va prima di quelli senza; il primo `\subsection` di un approfondimento (preso dal resto della pagina)
+    si toglie, e il suo titolo è quello dell'approfondimento; la scaletta della conversione sa dei «soli questi concetti»;
+    le lezioni scritte dall'agente hanno marcatori senza la fonte, e le fonti risultavano «senza lezione»: il registro ricorda
+    le lezioni di ogni fonte (`sources::usedBy`, da `chiudi_lezione`); un originale rinominato si portava anche le figlie della
+    versione di prima; approfondimento è solo un concetto senza data (la mappa ne aveva dato uno con la data); l'agente legge
+    i nomi uniti; cantieri ed esito senza i numeri provvisori; i nomi lunghi del grafo con «…». Rifatta su `../prova-passo4b`
+    (la lettura riusata): tutto al suo posto, le fonti con i loro argomenti. Per il passo 5: la stima non distingue
+    l'argomento nuovo da più fonti (lo scrive l'agente: «agente 0» nel piano).
+
+    Il testo di com'era previsto:
+
+    **Primo passo, le fonti fra loro:**
+    - la lettura dei concetti dice anche la data in cui è stato spiegato ogni concetto;
+    - con più fonti, una chiamata (il modello più forte) le confronta e ne fa concetti unici. Ognuno ha le parti di ogni
+      fonte e, dove due fonti lo spiegano diversamente, che cosa le distingue e la proposta: una versione sola, tienile tutte,
+      salta. Con una fonte sola non c'è chiamata.
+
+    **Secondo passo, i concetti contro il progetto:**
+    - in comune con il corso: una versione sola, tienile tutte, salta (e «correggi», per le versioni nuove);
+    - collocati: argomento che c'è o nuovo (con il posto), lezione per data, approfondimento, lezione senza data;
+    - un progetto vuoto: la scaletta degli argomenti, con il programma del corso se c'è.
+
+    **Il piano** (formato «concetti» 2):
+    - il grafo in tre colonne, fonti → concetti → lezioni, con i nomi cliccabili che filtrano;
+    - i concetti uniti, con le scelte del primo passo, poi le scelte del secondo, la scaletta, il costo;
+    - un'istruzione rifà solo il passo che serve.
+
+    **«Avvia»** fa un pezzo per concetto unito (le parti di ogni fonte), poi conversione o agente come oggi, poi la
+    collocazione del passo 3. Il registro delle fonti dice per ogni pezzo i concetti e i genitori.
+
+    **Prove:** con il finto modello, tutte e due le chiamate, le scelte, `prepare`. Poi **una prova con il modello vero**
+    su un progetto di prova, con poche fonti di LabSS (costo stimato prima e chiesto all'utente).
+
+- [x] **Passo 5 — Gli strumenti intorno** · fatto
+
+    - La stima del costo, ricalcolata per i due passi (le medie imparate in `stime.json` ripartono).
+    - L'agente della chat: il suo prompt e gli strumenti (`stato_progetto`, `apri`) parlano di argomenti, lezioni e
+      approfondimenti.
+    - Gestisci fonti: le figlie mostrano i concetti uniti di cui fanno parte.
+
+    Fatto (29/11/2026): `sort::estimate` decide come `prepare` chi scrive ogni pezzo di una destinazione (un file solo senza
+    istruzioni né fusioni: la conversione; più fonti, una fusione, un'istruzione: l'agente, `FUSE_BASE` più metà della
+    lettura, `AGENT_READ`, misurati sulla prova del passo 4) e conta le pagine di una fonte una volta sola; sul piano della
+    prova dà 1,25 $ contro 1,29 reali (prima 2,09). `stime.json` ha `versione`: le correzioni del modo di prima non valgono.
+    `stato_progetto` elenca gli argomenti con dentro le lezioni (numero, data, approfondimenti); il prompt della chat dice
+    «la lezione del 29 settembre» come il pezzo di quel giorno. Il registro delle fonti ricorda per ogni pezzo i concetti
+    uniti e con quali altre fonti (`sources::UnitRef`), e Gestisci fonti lo mostra. Prove `sortEstimate`, `agentTools`,
+    `sortTwoSteps`; foto di Gestisci fonti.
+
+- [x] **Passo 6 — La versione nuova sui principi nuovi** · fatto
+
+    - Il primo passo sulla versione nuova (da sola, con le altre fonti nuove dello stesso «Smista»).
+    - Il secondo passo con i concetti del corso che vengono dalla versione vecchia (i marcatori dei blocchi, come oggi):
+      - uguale: si salta;
+      - cambiato: si corregge (la nuova vince sul contenuto; dove contraddice una decisione dell'utente, un dubbio);
+      - nuovo: si colloca (anche una lezione con una data nuova);
+      - sparito: un dubbio sul passo;
+      - un concetto che la vecchia aveva unito con un'altra fonte: si riunisce con la nuova.
+    - La vecchia si toglie con le figlie che venivano solo da lei.
+
+    **Prove:** che il risultato sia quello di uno smistamento fatto dall'inizio con la versione nuova (stesso piano, a meno
+    delle decisioni dell'utente), con il finto modello.
+
+    Fatto (30/11/2026). Il primo passo, il secondo con «update», «skip», il nuovo collocato e «gone» c'erano già (prova
+    `sortNewVersion`); mancava il sapere da dove viene un blocco nelle lezioni dell'agente, che scriveva i marcatori senza la
+    fonte. Ora l'agente scrive sopra ogni blocco nuovo `% @L · <fonte> p.N` e `chiudi_lezione` lo numera tenendo la fonte
+    (`blocks::mark`); per le lezioni di prima, un blocco senza fonte è della versione vecchia se il registro dice che la lezione
+    viene solo dalla sua famiglia (`sources::usedIn`). La regola della versione è una sola, `sources::versionOf` (A7);
+    `sources::replace` toglie la vecchia con le figlie che venivano solo da lei, fa della nuova il genitore delle figlie fuse
+    con altre fonti (ricordando la vecchia, F4) e porta alla nuova le lezioni del registro. F2 resta com'è (vedi il
+    censimento). Prova `sortVersionFamily`: la mappa sa che cosa viene dalla vecchia anche attraverso un pezzo fuso e una
+    lezione dell'agente senza fonti nei marcatori, e le famiglie dopo sono quelle di uno smistamento fatto con la nuova.
+
+- [x] **Passo 7 — Ottimizzazione e rifinitura** · fatto
+
+    - Le voci (A), (S) e (F) rimaste del censimento.
+    - I tempi (`./build.sh misure`) contro `tests/misure.txt`.
+    - Una rilettura di SPEC.md e CLAUDE.md contro il codice, perché dicano com'è.
+
+    Fatto (30/11/2026): le voci, una per una, nel censimento («Passo 7: com'è andato»); le misure non sono peggiorate e
+    c'è quella dell'albero intero; CLAUDE.md dice ciò che è in comune e dove; SPEC.md non nomina più ciò che non c'è (la
+    sezione 2 resta il formato della vecchia app, come dichiara). Trovato e corretto: «Avvia» impagina alla fine gli argomenti
+    che ha cambiato. Prove: 87.
 
 - [x] **Passo 7 bis — Ciò che il passo 7 ha lasciato indietro** · fatto il 30/11/2026
 
@@ -270,254 +424,102 @@ Il passo dopo comincia solo quando il precedente è fatto, salvo dove è detto.
       dell'onda quadra delle note del 29/09 sarebbe andata nella lezione del 29/09; **fatto:** `concepts::inferDates`;
     - F3: «Aggiungi materiale a questo argomento…» basta così, la lezione la dicono le date.
 
-- [x] **Passo 7 — Ottimizzazione e rifinitura** · fatto
+- [x] **Passo 7 ter — Riottimizzare ciò che si è rallentato** · fatto il 30/11/2026
 
-    - Le voci (A), (S) e (F) rimaste del censimento.
-    - I tempi (`./build.sh misure`) contro `tests/misure.txt`.
-    - Una rilettura di SPEC.md e CLAUDE.md contro il codice, perché dicano com'è.
+    Chiesto dall'utente il 30/11/2026: ciò che una modifica ha rallentato, o che si è visto essere ottimizzabile ancora di
+    più, si rimette a posto prima del passo 8, con le misure (`./build.sh misure`) e i tempi delle prove.
+    - **Le misure ripetute dell'impaginazione** (`Pass::paragraphs` dopo `units`, `holes` dopo, `farFigures` a ogni giro):
+      invece di passarsi la misura da un giro all'altro, due memorie che valgono per tutto il programma. `Compiler::compileSync`
+      non ricompila se nessun file letto (il `.fls`) è cambiato e il PDF è ancora il suo: erano tre compilazioni su quattro,
+      0,09 s l'una (in layoutFormulaAndList 90 su 117, ora 8). `synctex::allToPdf` ricorda le risposte per lo stesso
+      `.synctex.gz` (in layoutLesson da 536 domande a 342). E `geometryOf` ricorda la misura della pagina (era un `pdfinfo` a
+      ogni prova). Non si ricorda una compilazione con errori (un'immagine che manca e poi arriva non è nel `.fls`), né una
+      che ha cambiato il `.aux` (latexmk rifarebbe una passata per i rimandi).
+    - **Lo spazio verticale** (`layoutSpacing`): prova prima la combinazione più forte; se non basta è una compilazione sola
+      invece di sei, se basta cerca la più leggera che regge. Stimarla dalla misura non va: un riquadro che sfora di 10 pt sta
+      intero con 1 mm, perché TeX stringe gli spazi delle formule.
+    - **«Blocchi di una lezione»**: da 0,22 a 0,16 ms (era 0,18 prima di `blocks::opens`): `blocks::parse` guarda il primo
+      carattere prima delle espressioni (marcatori, `\begin`, profondità).
+    - **La cronologia**: `History::scan` usa la data e la dimensione già lette con la cartella (2,23–2,27 ms, riferimento
+      2,33). «Una decisione, dalla scelta alle righe della sua lezione» resta fra 6,5 e 6,8 ms (riferimento 6,40): misurata a
+      pezzi, sono le scritture su disco di `choose` e `reopen` (2 ms) e due passi della cronologia (2,4 ms); nessun pezzo è
+      cambiato in questi passi.
+    - **Le prove**: quelle che cercano il caso giusto compilando molte varianti provano prima quella che l'ha dato con TeX
+      Live 2026 (`variants` in tst_core.cpp), poi le altre. layoutSpacing da 42 a 3,7 s, layoutParagraph da 36 a 3,1,
+      layoutEnlarge da 40 a 2,8, layoutLongBoxStartsFresh da 52 a 4,3. Le prove intere da 420 a 201 secondi (erano 265 prima
+      delle prove nuove).
+    - **Ancora da fare, scoperto qui**: una compilazione vera di una lezione costa circa 1 s, e 0,66 s sono il solo preambolo
+      (i pacchetti). Un formato precompilato del preambolo (`mylatexformat`, rifatto quando cambiano `main.tex` o gli stili)
+      la porterebbe a circa un terzo: l'impaginazione di una lezione e le correzioni di `core/Fix` sono quasi solo
+      compilazioni. Va provato su tutti e tre i sistemi (MiKTeX su Windows) e con i preamboli che il formato non regge
+      (pacchetti che leggono il documento all'inizio): un passo a sé, dopo il passo 8, se l'impaginazione risulta lenta
+      sul progetto vero.
 
-    Fatto (30/11/2026): le voci, una per una, nel censimento («Passo 7: com'è andato»); le misure non sono peggiorate e
-    c'è quella dell'albero intero; CLAUDE.md dice ciò che è in comune e dove; SPEC.md non nomina più ciò che non c'è (la
-    sezione 2 resta il formato della vecchia app, come dichiara). Trovato e corretto: «Avvia» impagina alla fine gli argomenti
-    che ha cambiato. Prove: 87.
+- [ ] **Passo 8 — La prova generale e latexgne new 2**
 
-- [x] **Passo 6 — La versione nuova sui principi nuovi** · fatto
+    La prova generale su `../prova-latexgne` (le 11 fonti del passo 0, modello vero, qualità bilanciata), poi il progetto
+    vero. Texfix non prova mai sul documento vero: quello lo fa l'utente.
 
-    - Il primo passo sulla versione nuova (da sola, con le altre fonti nuove dello stesso «Smista»).
-    - Il secondo passo con i concetti del corso che vengono dalla versione vecchia (i marcatori dei blocchi, come oggi):
-      - uguale: si salta;
-      - cambiato: si corregge (la nuova vince sul contenuto; dove contraddice una decisione dell'utente, un dubbio);
-      - nuovo: si colloca (anche una lezione con una data nuova);
-      - sparito: un dubbio sul passo;
-      - un concetto che la vecchia aveva unito con un'altra fonte: si riunisce con la nuova.
-    - La vecchia si toglie con le figlie che venivano solo da lei.
+    - [x] **Il progetto di prova** (30/11/2026): `../prova-latexgne`, profilo Scientifico, stile `science_default`, le
+      fonti copiate in `../prova-latexgne-fonti` e controllate con `cmp`.
 
-    **Prove:** che il risultato sia quello di uno smistamento fatto dall'inizio con la versione nuova (stesso piano, a meno
-    delle decisioni dell'utente), con il finto modello.
-
-    Fatto (30/11/2026). Il primo passo, il secondo con «update», «skip», il nuovo collocato e «gone» c'erano già (prova
-    `sortNewVersion`); mancava il sapere da dove viene un blocco nelle lezioni dell'agente, che scriveva i marcatori senza la
-    fonte. Ora l'agente scrive sopra ogni blocco nuovo `% @L · <fonte> p.N` e `chiudi_lezione` lo numera tenendo la fonte
-    (`blocks::mark`); per le lezioni di prima, un blocco senza fonte è della versione vecchia se il registro dice che la lezione
-    viene solo dalla sua famiglia (`sources::usedIn`). La regola della versione è una sola, `sources::versionOf` (A7);
-    `sources::replace` toglie la vecchia con le figlie che venivano solo da lei, fa della nuova il genitore delle figlie fuse
-    con altre fonti (ricordando la vecchia, F4) e porta alla nuova le lezioni del registro. F2 resta com'è (vedi il
-    censimento). Prova `sortVersionFamily`: la mappa sa che cosa viene dalla vecchia anche attraverso un pezzo fuso e una
-    lezione dell'agente senza fonti nei marcatori, e le famiglie dopo sono quelle di uno smistamento fatto con la nuova.
-
-- [x] **Passo 5 — Gli strumenti intorno** · fatto
-
-    - La stima del costo, ricalcolata per i due passi (le medie imparate in `stime.json` ripartono).
-    - L'agente della chat: il suo prompt e gli strumenti (`stato_progetto`, `apri`) parlano di argomenti, lezioni e
-      approfondimenti.
-    - Gestisci fonti: le figlie mostrano i concetti uniti di cui fanno parte.
-
-    Fatto (29/11/2026): `sort::estimate` decide come `prepare` chi scrive ogni pezzo di una destinazione (un file solo senza
-    istruzioni né fusioni: la conversione; più fonti, una fusione, un'istruzione: l'agente, `FUSE_BASE` più metà della
-    lettura, `AGENT_READ`, misurati sulla prova del passo 4) e conta le pagine di una fonte una volta sola; sul piano della
-    prova dà 1,25 $ contro 1,29 reali (prima 2,09). `stime.json` ha `versione`: le correzioni del modo di prima non valgono.
-    `stato_progetto` elenca gli argomenti con dentro le lezioni (numero, data, approfondimenti); il prompt della chat dice
-    «la lezione del 29 settembre» come il pezzo di quel giorno. Il registro delle fonti ricorda per ogni pezzo i concetti
-    uniti e con quali altre fonti (`sources::UnitRef`), e Gestisci fonti lo mostra. Prove `sortEstimate`, `agentTools`,
-    `sortTwoSteps`; foto di Gestisci fonti.
-
-- [x] **Passo 4 — Lo smistamento in due passi** · fatto
-
-    Fatto (29/11/2026): la lettura con le date; `concepts::unite` (il primo passo, con la proposta fra fonti diverse, tenuto
-    finché fonti e decisioni non cambiano); la mappa sui concetti uniti con «deepen»; il piano `versione_formato` 2 con
-    «uniti»; `prepare` e la stima che lo traducono (`flatten`) e dividono ogni destinazione per lezione; «una versione sola»
-    fra fonti diverse fusa dall'agente; la collocazione che ritrova un argomento nuovo dello stesso piano; il grafo in tre
-    colonne, «Le fonti fra loro», le lezioni dentro ogni destinazione; `plans::newId` (S12). F12 non serve più: la stima va
-    per concetti. Prova `sortTwoSteps`, le prove dello smistamento riscritte sui due passi, foto del piano.
-    Prova con il modello vero (29/11/2026, approvata dall'utente) su `../prova-passo4`, un progetto vuoto con due fonti
-    della stessa lezione (`appunti_2026-09-29.tex`, 568 righe, e `notes_LabSS_1.pdf`, 6 pagine a mano), qualità bilanciata:
-    il piano 0,28 $ in 50 s (18 concetti uniti, 10 fra le due fonti con che cosa aggiunge ognuna; due argomenti nuovi), «Avvia»
-    1,29 $ in 6 minuti (stimati 2,09; la seconda volta la stima imparata era 1,30 e il lavoro 1,41). Trovato e corretto:
-    un approfondimento che fa l'argomento perdeva la data (`\lezione{}{}`) e la lezione del suo giorno gli finiva sotto; un
-    pezzo con la data va prima di quelli senza; il primo `\subsection` di un approfondimento (preso dal resto della pagina)
-    si toglie, e il suo titolo è quello dell'approfondimento; la scaletta della conversione sa dei «soli questi concetti»;
-    le lezioni scritte dall'agente hanno marcatori senza la fonte, e le fonti risultavano «senza lezione»: il registro ricorda
-    le lezioni di ogni fonte (`sources::usedBy`, da `chiudi_lezione`); un originale rinominato si portava anche le figlie della
-    versione di prima; approfondimento è solo un concetto senza data (la mappa ne aveva dato uno con la data); l'agente legge
-    i nomi uniti; cantieri ed esito senza i numeri provvisori; i nomi lunghi del grafo con «…». Rifatta su `../prova-passo4b`
-    (la lettura riusata): tutto al suo posto, le fonti con i loro argomenti. Per il passo 5: la stima non distingue
-    l'argomento nuovo da più fonti (lo scrive l'agente: «agente 0» nel piano).
-
-    Il testo di com'era previsto:
-
-    **Primo passo, le fonti fra loro:**
-    - la lettura dei concetti dice anche la data in cui è stato spiegato ogni concetto;
-    - con più fonti, una chiamata (il modello più forte) le confronta e ne fa concetti unici. Ognuno ha le parti di ogni
-      fonte e, dove due fonti lo spiegano diversamente, che cosa le distingue e la proposta: una versione sola, tienile tutte,
-      salta. Con una fonte sola non c'è chiamata.
-
-    **Secondo passo, i concetti contro il progetto:**
-    - in comune con il corso: una versione sola, tienile tutte, salta (e «correggi», per le versioni nuove);
-    - collocati: argomento che c'è o nuovo (con il posto), lezione per data, approfondimento, lezione senza data;
-    - un progetto vuoto: la scaletta degli argomenti, con il programma del corso se c'è.
-
-    **Il piano** (formato «concetti» 2):
-    - il grafo in tre colonne, fonti → concetti → lezioni, con i nomi cliccabili che filtrano;
-    - i concetti uniti, con le scelte del primo passo, poi le scelte del secondo, la scaletta, il costo;
-    - un'istruzione rifà solo il passo che serve.
-
-    **«Avvia»** fa un pezzo per concetto unito (le parti di ogni fonte), poi conversione o agente come oggi, poi la
-    collocazione del passo 3. Il registro delle fonti dice per ogni pezzo i concetti e i genitori.
-
-    **Prove:** con il finto modello, tutte e due le chiamate, le scelte, `prepare`. Poi **una prova con il modello vero**
-    su un progetto di prova, con poche fonti di LabSS (costo stimato prima e chiesto all'utente).
-
-- [x] **Passo 3 bis — Le revisioni** · fatto il 29/11/2026
-
-    Fatto: R2 (ogni lavoro dice le lezioni che tiene; lì le scelte sono spente con il perché, anche nel motore), R4 (dopo ⌘Z
-    la revisione porta in vista l'elemento cambiato), R5 (una decisione rifà la sua lezione sola: circa 7 ms nel motore
-    contro più di 40, più il processo git, di prima; l'albero intero dopo, a vista ferma), R6-R8 (righe, schede e scheda
-    aperta per chiave; le pagine in piccolo con la cache), R9 (gli stessi tasti nelle quattro), R11 (la mossa porta il nome
-    del suo blocco). Provato con il progetto finto di `texfix_bench --progetto`: foto di una decisione e del suo ⌘Z, di un
-    lavoro che tiene la lezione, di Rivedi impaginazione con mosse vere e di Rivedi figure. Resta per il passo 7 la parte di
-    S1 (le righe delle revisioni costruite nel motore, dove si provano).
-
-    Il testo di com'era previsto:
-
-    Rivedi dubbi, correzioni, figure e impaginazione: le voci (R) del censimento che non sono già nel passo 2.
-    - **Funzionamento:** una decisione non si perde mai (né per un editor con modifiche in sospeso, né per un lavoro sulla
-      stessa lezione); la scheda aperta si tiene per chiave.
-    - **⌘Z:** ogni decisione è un passo con il suo nome; dopo ⌘Z la revisione mostra l'elemento tornato indietro.
-    - **Fluidità:** una decisione rilegge solo la sua lezione, una volta; le schede e le immagini non si rifanno se non sono
-      cambiate. Una misura in `texfix_bench` per «una decisione, dal clic alla vista».
-    - **Interfaccia:** gli stessi tasti e lo stesso modo di muoversi nelle quattro.
-
-    **Prove:** un progetto di prova con dubbi, aggiunte, figure e mosse (fatto a mano, senza modello); gesti e foto per ogni
-    revisione, prima e dopo ⌘Z; la misura nuova.
-
-- [x] **Passo 3 — La struttura per argomenti con le date** · fatto il 29/11/2026
-
-    Fatto, con le proposte approvate dall'utente: `core/Course` al posto di Reorganize (pezzi, collocazione per data, lo
-    stesso giorno nello stesso pezzo, approfondimenti, numeri per data, argomenti nuovi ricordati per titolo e riordinati per
-    file); `\approfondimento` in `texfix.sty`; «Riconosci le date delle lezioni» (`Settings::dates`); la conversione colloca
-    la lezione subito dopo averla messa insieme (F7); nel lavoro un compito dell'agente aspetta la conversione sullo stesso
-    argomento (F8); i compiti dell'agente hanno la data (F9); la regola delle date nella trascrizione (D10); l'albero con le
-    lezioni dentro gli argomenti; le revisioni per argomento, con la lezione di ogni elemento (R10); «Aggiungi materiale a
-    questo argomento» (F3); gli agenti sanno della struttura. Prova nuova `lessonPieces`; foto di albero, Rivedi dubbi e PDF.
-    Dove va un concetto (lezione, approfondimento, senza data) lo deciderà la mappa al passo 4: qui c'è come farlo.
-
-    Il testo di com'era previsto:
-
-    **Da decidere all'inizio del passo** (la proposta è fra parentesi):
-    - un pezzo di lezione dentro un argomento (`\lezione{N}{data}` prima del pezzo, come oggi);
-    - una lezione senza data (`\lezione{}{}`: un pezzo senza etichetta di data, nel punto che la logica dice);
-    - un approfondimento (un comando di Texfix in `texfix.sty`, `\approfondimento{titolo}`, che ogni stile mostra uguale, in
-      fondo al pezzo della lezione);
-    - i numeri delle lezioni (l'ordine delle date in tutto il corso; una data nuova in mezzo rinumera le righe `\lezione`,
-      senza modello);
-    - l'albero (Argomenti, e dentro ogni argomento le sue lezioni con la data, gli approfondimenti contati).
-
-    **Che cosa si fa:**
-    - l'impostazione «Riconosci le date delle lezioni», accesa per default;
-    - `texfix.sty` scrive `\lezione` e `\approfondimento`;
-    - la collocazione (`reorganize::place`) sa mettere un pezzo nella lezione giusta dentro un argomento, in ordine di data,
-      e un approfondimento in fondo a una lezione;
-    - revisioni, impaginazione, figure e dubbi lavorano per file di argomento.
-
-    **Prove:** collocazione, numerazione, approfondimento, lezione senza data in mezzo.
-
-- [x] **Passo 2 — Pulizia** · fatto il 29/11/2026
-
-    Fatto, in sei commit, con tutte le prove che passano (81) e foto delle viste toccate:
-    - le falle piccole: le immagini di QML con `Workspace.fileUrl`, le revisioni che salvano le schede e l'editor che avvisa
-      (R1), le figure accettate come passo della cronologia (R3), F14, F17; F6 era il commento di `files::bare`, sbagliato;
-    - il codice morto (M1-M8), con F1;
-    - i progetti di prima (V1-V4, V6, V9, V10): formato 2, un progetto di un altro formato si rifiuta con un avviso e non si
-      tocca; uno stile sempre;
-    - «per data» (D1-D9): una struttura sola; ogni lezione scritta va nel suo argomento (con la conversione di adesso, alla
-      fine del lavoro: F7 resta per il passo 3);
-    - le fonti usate (S2, V5, A4, A5, A20): `fonti/usate/` e `fonti/usate/pezzi/`, `sources::archive` e `sources::find`;
-    - SPEC.md (V8).
-
-    Restano come erano, di proposito: V7 (togliere le cartelle vuote in `fonti/usate` vale ancora), V11 (un CLI `claude` di
-    prima), D10 (al passo 3). Per il passo 7: `runPauseKeepsConversation` aspetta tempi fissi e sotto carico può fallire.
-
-    Il testo di com'era previsto:
-
-    Si fanno le voci che il censimento assegna al passo 2 (elenco in fondo a `CENSIMENTO.md`).
-    - **Formato:** `progetto.json` con `"formato": 2`. All'apertura un progetto che non è del formato nuovo si rifiuta con
-      un messaggio chiaro («creato con una versione di Texfix che non è più compatibile»), senza toccarlo.
-    - **Una struttura sola:** spariscono «per data», «Riorganizza per data di lezione» e «Riorganizza per argomenti» (un
-      progetto nasce per argomenti), e le loro voci di menu, gesti e prove.
-    - Si toglie anche il codice morto trovato; le prove che lo provavano si tolgono con lui.
-
-    Un commit per gruppo di voci, così ogni taglio si annulla da solo.
-
-- [x] **Passo 1 — Censimento** · fatto il 29/11/2026
-
-    Fatto: `CENSIMENTO.md`, dopo un giro automatico e la lettura di tutte le righe di motore, programma e QML (delle prove
-    la struttura): 90 voci (11 V, 10 D, 9 M, 28 A, 15 S, 17 F). Le tre domande hanno avuto risposta il 29/11/2026: `myprofile`
-    resta solo nella libreria dell'utente; le fonti usate in `fonti/usate/` e `fonti/usate/pezzi/`; `Workspace` si divide al
-    passo 7. In fondo al censimento, che cosa entra nel passo 2.
-
-    **Solo lettura: nessuna modifica al codice.** Serve a decidere la pulizia (passo 2) e l'ottimizzazione (passo 7).
-
-    **Che cosa si guarda.** Ogni modulo di `src/core`, `src/app` e `qml`, gli strumenti dell'agente, i gesti, le prove, gli
-    script, SPEC e CLAUDE.md.
-
-    **Come si fa:**
-    - per ogni modulo: a che cosa serve, quanto è grande, chi lo chiama (grep dei simboli, LSP), quali prove lo coprono;
-    - per ogni funzione pubblica: chi la usa. Nessuno: è codice morto;
-    - si percorrono a mano i flussi che restano (crea progetto, aggiungi materiale, smista, avvia, rivedi, impagina, figure,
-      chat, versione nuova) e si segna ciò che toccano;
-    - si leggono le parti più complesse (impaginazione, conversione, `Workspace.cpp` di 3800 righe, `Run`, `Sort`) cercando
-      logiche che si possono dire più semplici.
-
-    **Ogni voce trovata ha un tipo:**
-    - **(V) vecchi progetti:** compatibilità con le versioni di prima, da togliere;
-    - **(D) per data:** strade che esistono solo perché un progetto può essere per data, da togliere;
-    - **(M) morto:** codice che nessuno usa, da togliere;
-    - **(A) da accorpare:** due posti che fanno la stessa cosa (regole ripetute, espressioni regolari dei marcatori copiate in
-      più moduli, letture di `progetto.json` sparse…);
-    - **(S) da semplificare:** logiche complesse che si possono dire in meno;
-    - **(F) falle e non sensi:** errori, casi non gestiti, comportamenti che contraddicono SPEC, stati che si perdono;
-    - **(N) necessario:** resta com'è.
-
-    **Da dove si comincia a guardare** (già noti, da verificare):
-    - (V) `Project::complete` (progetti senza stile, `DEFAULT_STYLE`), il profilo `myprofile` e `Profiles::keepMine`, le
-      macro portate da uno stile di prima (`carried`, `macro_portate`), le fonti figlie senza registro riconosciute dal nome
-      e dalle righe `% da` (`sources::map`), le pagine in piccolo fatte prima di `pagine` (`shownPages`), i casi [C] di SPEC
-      legati ai formati di prima;
-    - (D) `Settings::topics` e `byTopic()`, `reorganize::toLessons`, `Workspace::backToLessons` e `setByTopic`, la scelta
-      «per data o per argomento» in `ProfileSheet`, `addToMain` per data, `Convert::Wanted` senza argomento, i numeri delle
-      lezioni per cartella «lezione N», la regola `owns` per cartella in `sources::map`;
-    - (M) il compito «versione» in `core/Run`, `newlesson::nextNumber`/`lastFile` se il passo 4 li rende inutili, i gesti
-      di funzioni tolte, le preferenze non più lette;
-    - (A) le espressioni regolari dei marcatori dei blocchi (Workspace, Sources, NewLesson, Concepts, Blocks), le letture di
-      `in-arrivo*.json`, i «chi è la lezione di questa fonte».
-
-    **Che cosa ne esce.** `CENSIMENTO.md`: una riga per voce con tipo, posto (`file:riga`), che cosa fare, quanto costa,
-    rischio e in quale passo si fa (2 o 7). In fondo, le domande per l'utente. L'utente lo legge prima del passo 2.
-
-- [x] **Passo 0 — Le fonti originali di latexgne** · fatto il 29/11/2026
-
-    Fatto: 11 file in `LabSS/fonti latexgne/`, ognuno verificato con `cmp`. `notes_LabSS (1).pdf` e `(2).pdf` sono identici
-    a `notes_LabSS_1/2.pdf`: copiati una volta sola. `DAFD_Notes` e `LezioneDFT` restano fuori (decisione dell'utente).
-
-    Una cartella `LabSS/fonti latexgne/` accanto ai progetti, con le copie delle fonti originali. Si copia e basta: i
-    progetti non si toccano.
-
-    | File | Da dove |
-    |---|---|
-    | `labss1.tex`, `labss2.tex`, `labssex.tex` | `latexgne_labss_new/fonti/usate/smistate/` (uguali a quelli in `latexgne_LabSS/fonti/coda/`) |
-    | `appunti_2026-09-29.tex`, `…-09-30`, `…-10-06`, `…-10-07`, `…-10-14` | `latexgne_LabSS/fonti/usate/lezione 1-5/` |
-    | `notes_LabSS_1.pdf`, `notes_LabSS_2.pdf` | `latexgne_LabSS/fonti/usate/lezione 1-2/` |
-    | `document.pdf` (Appunti di laboratorio di segnali e sistemi, F. Faccenda, 38 pagine) | `latexgne_LabSS/fonti/usate/` |
-
-    Si controlla ogni copia con `cmp`. Da chiedere all'utente:
-    - `notes_LabSS/notes_LabSS (1).pdf` e `(2).pdf` sembrano gli stessi file di `notes_LabSS_1/2.pdf` (stessa dimensione):
-      da verificare, non da copiare due volte;
-    - `DAFD_Notes_….pdf` e `LezioneDFT_….pdf` stanno nella cartella LabSS ma non nei progetti: vanno fra le fonti? NO
-
-- [x] **Prima del piano** · fatto
-
-    - Gestisci fonti (`72b48d4`): il gruppo Fonti nell'albero, il registro `salvataggi/fonti.json`, la scheda «fonti:».
-      Resta.
-    - La versione nuova di una fonte, prima maniera (`201e8a3`): la mappa sa che cosa veniva dalla vecchia, «Correggi con
-      la versione nuova», «Non più nella versione nuova», `segnala_dubbio`, la vecchia tolta con le sue figlie. Rifatta al
-      passo 6 sui principi nuovi, riusando ciò che reggeva.
+    - [x] **Smista con il modello vero** (30/11/2026): 4,64 $ (stimati 4–6), 8 minuti; la finestra di 5 ore dal 46 al
+      63%, la settimana dal 6 all'8%. Il piano: 271 concetti uniti, 18 argomenti nuovi.
+    - [x] **«Avvia» con il modello vero** (30/11–01/12/2026): 18,40 $ contro 11,58 stimati, 51 minuti, 18 argomenti; messo
+      in pausa dall'utente dopo 7 minuti e ripreso (pausa, ripresa e il limite della finestra provati con il modello
+      vero). Le fonti sopra i blocchi dell'agente (`% @L · fonte p.N`) ci sono quasi sempre: 5 blocchi senza su circa
+      600. Le macro dell'autore ripetute in testa a ogni pezzo restano così (decisione dell'utente del 01/12/2026): ogni
+      pezzo si legge da solo, e il modello le riceverebbe comunque a ogni chiamata.
+    - [x] **Una regola sola per i pacchetti** (01/12/2026). Il documento della prova non compilava: 1767 errori in 15
+      argomenti su 18, per `circuitikz` (e `booktabs`) non caricati. Le lezioni avevano già le righe `% package:` (il
+      prompt le chiede), ma le raccoglieva solo «Ridisegna». Ora prima di ogni compilazione i pacchetti chiesti dalla
+      lezione, o da tutte per il documento, entrano in `progetto.json` e in `texfix.sty`, se TeX li ha (`kpsewhich`:
+      `Settings::packagesAsked`, `askPackages`); la regola strutturale dice di chiedere così anche `booktabs`, mai
+      `\usepackage`. Gli altri 16 errori erano `\caption` in un `center`: `texfix.sty` la fa valere come in una figura.
+    - [x] **L'esito che dice la verità** (01/12/2026). Il lavoro diceva «scritta» e «finito» per lezioni con centinaia di
+      errori, e l'impaginazione passava senza dire niente. Ora il passo dell'impaginazione dice «Saltata: …» (rosso), e
+      l'esito «scritta, ma non compila: N errori» e «Impaginazione saltata per «…»: il perché».
+    - [x] **I pacchetti che mancano non vanno al modello** (01/12/2026). La conversione aveva mandato al modello 118, 157 e
+      163 errori nati da un pacchetto mancante. Ora `fix::lesson`, prima del modello, chiede i pacchetti che mancano (un
+      ambiente o un comando comune, `Settings::packageFor`: circuitikz, booktabs, tikz-cd…) con la riga `% package:`.
+      Prova `lessonPackages`.
+    - [x] **L'impaginazione della prova**, dopo i pacchetti (01/12/2026): il documento compila senza errori, 251 pagine, 4
+      righe fuori misura.
+    - [x] **I dubbi dentro un disegno** (01–02/12/2026, trovato dall'utente). Rivedi dubbi mostra la figura com'è
+      (`figures::drawingAt`, composta da sola, anche fuori dal registro) e, nelle letture, solo ciò che cambia se è un
+      valore (`snippets::differing`: «47 kΩ», «4,7 kΩ»), o la figura com'è con quella lettura se cambia il disegno.
+    - [x] **Le frecce nelle revisioni** (02/12/2026, trovato dall'utente). Un editor di un `.tex` nascosto dietro una
+      revisione teneva i tasti: le frecce spostavano il suo cursore e non arrivavano alla revisione. Ora la scheda che si
+      vede prende i tasti (`EditorPane.focusCurrent`). Il gesto `tasto NOME` preme un tasto vero, scorciatoie comprese.
+    - [ ] **L'impaginazione più svelta.** Tutta la prova (18 argomenti, 251 pagine), senza modello, ha preso 54 minuti:
+      87 mosse fatte, 4 proposte, 14 segnalate. Una compilazione di una lezione costa circa 1 s, e 0,66 s sono il solo
+      preambolo: un formato precompilato del preambolo (`mylatexformat`, rifatto quando cambiano `main.tex` o gli stili)
+      la porterebbe a circa un terzo. Va provato su tutti e tre i sistemi (MiKTeX su Windows) e con i pacchetti che il
+      formato non regge. Con lui il conto di quante compilazioni fa ogni giro su una lezione vera.
+    - [ ] **L'ordine degli argomenti dell'agente.** Nella prova l'albero non ha l'ordine del piano: Laplace prima di
+      Fourier, transistor, diodo e semiconduttori al contrario. Gli argomenti scritti dall'agente (`fondi`) non entrano in
+      `argomenti_nuovi` di `procedure.json` e non passano da `course::anchor`.
+    - [ ] **I pezzi rimasti in arrivo.** I compiti dell'agente che non hanno chiamato `chiudi_lezione` (due, per gli
+      errori di `circuitikz`) lasciano i loro pezzi in arrivo come «da smistare» («Smista 3»): rismistati sarebbero
+      doppioni. Un pezzo di un lavoro finito non è materiale nuovo: va fra le usate con la lezione, o l'esito dice che
+      cosa farne.
+    - [ ] **La stima della conversione.** Stimata 4,77 $, costata 10,00 $ (×2,1: 42 trascrizioni 6,59, 33 verifiche 2,12,
+      15 scalette 0,93, correzioni 0,37). `learn` ha corretto solo in parte (lezioni ×1,55): `TEX_LINES`, `PAGE`,
+      `LESSON_BASE` vanno rifatti su questi numeri. L'agente: stimato 6,81 $, costato 8,40 (×1,23), 0,48–1,46 $ per
+      argomento fuso.
+    - [ ] **Le finestre per dollaro.** La finestra del lavoro diceva per 6,48 $ «circa 3 finestre di 5 ore, il 150%»;
+      misurato è il 3,7–4,5% della finestra per dollaro, cioè circa il 25–30%. Da guardare `usage::perDollar` (come
+      impara) e `Workspace::windowsFor`.
+    - [ ] **I compiti «fondi» insieme alla conversione.** Partono solo quando la conversione ha finito (`core/Run`, «con i
+      nomi che restano liberi»), ma i loro file hanno già il nome (`src16`–`src24` nel piano): potrebbero girare insieme,
+      e il lavoro durerebbe meno. Da vedere se la regola serve ancora.
+    - [ ] **Il grafo del piano con molti concetti.** Con 271 concetti è alto quasi diecimila punti: fonti e scaletta stanno
+      centrate in mezzo e dall'alto non si vedono (la colonna «Le fonti» sembra vuota). Fonti e scaletta che restano in
+      vista mentre si scorre, o i concetti raccolti per argomento quando sono tanti.
+    - [ ] **Con il modello vero, i titoli della scaletta.** Che la conversione dia ai pezzi i titoli dei soli concetti loro
+      (passo 4: il titolo preso dal resto della pagina). Si guarda sulle lezioni della prova, senza spendere.
+    - [ ] **Con il modello vero, i compiti nelle lezioni che ci sono.** Quanto costa all'agente aggiungere a una lezione
+      del corso (`AGENT_BASE` in `sort::estimate`, mai misurato): la prova aveva solo argomenti nuovi. Costa: stima prima.
+    - [ ] **L'utente rivede la prova** con mouse e tastiera: 6 dubbi, 63 correzioni, 161 figure, 105 mosse. Ciò che trova
+      diventa una voce qui.
+    - [ ] **L'utente crea il progetto vero.**
