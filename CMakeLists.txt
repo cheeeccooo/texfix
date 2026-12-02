@@ -85,7 +85,7 @@ set_target_properties(synctexparser PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC O
 target_include_directories(synctexparser SYSTEM PUBLIC ${synctex_SOURCE_DIR})
 target_link_libraries(synctexparser PUBLIC ZLIB::ZLIB)
 if(MSVC)
-    target_compile_options(synctexparser PRIVATE /w)
+    target_compile_options(synctexparser PRIVATE /w /FI${CMAKE_SOURCE_DIR}/cmake/synctex_msvc.h)
 else()
     target_compile_options(synctexparser PRIVATE -w)
 endif()
