@@ -164,7 +164,7 @@ qt_add_qml_module(texfix
         src/app/LatexText.h src/app/LatexText.cpp
 )
 target_include_directories(texfix PRIVATE src src/app)
-target_link_libraries(texfix PRIVATE texfix_core texfix_styleplugin Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Pdf microtex)
+target_link_libraries(texfix PRIVATE texfix_core texfix_styleplugin Qt6::Test Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Pdf microtex)
 # le risorse di MicroTeX: nel pacchetto sul Mac (Contents/Resources/microtex), accanto al programma altrove; se mancano,
 # quelle scaricate
 target_compile_definitions(texfix PRIVATE TEXFIX_MICROTEX_RES="${microtex_SOURCE_DIR}/res")

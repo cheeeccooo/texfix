@@ -28,7 +28,8 @@ struct Doubt {
     QString why;                           // perché il modello ha deciso così
     int line = 0;                          // la riga del passo nella lezione; 0 se non si trova una volta sola
     bool code = false;                     // il passo sta dentro un disegno: si mostra la figura, non il codice
-    QStringList parts;                     // in un disegno, di ogni lettura solo ciò che cambia (snippets::differing)
+    QStringList parts;                     // in un disegno, di ogni lettura solo ciò che cambia (snippets::differing),
+                                           // se è un valore; se cambia il disegno, vuoto: si mostra la figura di ogni lettura
 };
 QList<Doubt> doubts(const Project &project, const QString &lesson);
 // Sceglie una lettura. Quella già scritta chiude e basta; un'altra riscrive il passo, se si trova una volta sola.

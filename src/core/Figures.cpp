@@ -874,9 +874,14 @@ QString drawingCode(const Project &project, const QString &lesson, int line)
     return lines.mid(start, end - start + 1).join('\n');
 }
 
-QString drawingAt(const Project &project, const QString &lesson, int line, bool make)
+QString drawingAt(const Project &project, const QString &lesson, int line, bool make, const QString &from, const QString &to)
 {
-    const QString code = drawingCode(project, lesson, line);
+    QString code = drawingCode(project, lesson, line);
+    if (!from.isEmpty() && from != to) {
+        if (code.count(from) != 1)                     // il passo non si trova una volta sola: niente figura
+            return {};
+        code.replace(from, to);
+    }
     if (code.isEmpty())
         return {};
     const QString id = "dubbi/" + files::footprint(code.toUtf8());

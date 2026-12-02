@@ -179,7 +179,8 @@ Rectangle {
             TxRendered { text: row.what || ""; weight: Font.Medium; zoom: 0.62 }
             // un passo dentro un disegno: la figura com'è (il codice sta sotto «Sorgente»); la sua resa, se manca, la fa un lavoro breve
             readonly property bool drawn: row.code === true && row.line > 0
-            onRowChanged: if (row.code === true && row.line > 0 && !row.figure) Qt.callLater(Workspace.renderDrawing, row.lesson, row.line)
+            onRowChanged: if (row.code === true && row.line > 0 && (!row.figure || (row.figures || []).some(f => !f)))
+                              Qt.callLater(Workspace.renderDrawing, row.lesson, row.line)
             TxLabel { Layout.fillWidth: true; text: stageBox.drawn ? "La figura com'è adesso" : "Com'è scritto adesso"; color: Theme.textFaint; font.pixelSize: Theme.smallSize }
             TxRendered { visible: !stageBox.drawn; text: row.latex || ""; kind: "latex"; mono: row.code === true; zoom: 0.62 }
             Rectangle {
@@ -311,18 +312,45 @@ Rectangle {
                     required property int index
                     tone: index === 0 ? Theme.idle : Theme.accent
                     chosen: !row.open && row.chosen === index
+                    readonly property bool drawn: (row.figures || []).length > 0
                     onClicked: { const r = row; Workspace.chooseReading(r.lesson, r.id, index); deck.next(r) }
                     RowLayout {
                         width: parent.width
                         spacing: 6
                         TxLabel { text: (reading.chosen ? "✓ " : "") + (reading.index + 1); color: Theme.textMuted; font.weight: Font.DemiBold }
-                        // in un disegno, solo ciò che cambia fra le letture («47 kΩ», «4,7 kΩ»), non il codice
+                        // in un disegno, solo ciò che cambia fra le letture («47 kΩ», «4,7 kΩ»), non il codice; se cambia il
+                        // disegno (collegamenti, posizioni), la figura com'è con quella lettura
                         TxRendered {
                             readonly property var parts: row.parts || []
+                            visible: !reading.drawn
                             Layout.fillWidth: true
                             text: parts.length > reading.index ? parts[reading.index] : (reading.modelData.latex || "")
                             kind: "latex"
                             mono: row.code === true && parts.length === 0
+                        }
+                        Rectangle {
+                            readonly property string path: (row.figures || [])[reading.index] || ""
+                            visible: reading.drawn
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 170
+                            color: path ? "white" : Theme.window
+                            radius: Theme.radius - 2
+                            Image {
+                                anchors.fill: parent
+                                anchors.margins: 6
+                                fillMode: Image.PreserveAspectFit
+                                asynchronous: true
+                                retainWhileLoading: true
+                                mipmap: true
+                                source: parent.path ? Workspace.fileUrl(parent.path, true) : ""
+                            }
+                            TxLabel {
+                                anchors.centerIn: parent
+                                visible: !parent.path
+                                text: "Preparo la figura…"
+                                color: Theme.textFaint
+                                font.pixelSize: Theme.smallSize
+                            }
                         }
                         TxLabel { visible: reading.index === 0; text: "com'è scritto"; color: Theme.textFaint; font.pixelSize: Theme.smallSize }
                     }

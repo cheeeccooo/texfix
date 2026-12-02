@@ -22,6 +22,7 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QTimer>
+#include <QTest>
 
 #if defined(Q_OS_UNIX)
 #include <unistd.h>
@@ -132,6 +133,12 @@ void runHandsFree(QQuickWindow *window, QStringList gestures, const QString &pho
                     QMouseEvent release(QEvent::MouseButtonRelease, at, window->mapToGlobal(at), Qt::RightButton, Qt::NoButton, Qt::NoModifier);
                     QCoreApplication::sendEvent(window, &release);
                 }
+                return;
+            }
+            if (gesture.startsWith("tasto ")) {        // un tasto vero, come dalla tastiera (passa dalle scorciatoie): «tasto Down»
+                const QKeySequence key = QKeySequence::fromString(gesture.section(' ', 1));
+                if (!key.isEmpty())
+                    QTest::keyClick(window, key[0].key(), key[0].keyboardModifiers());
                 return;
             }
             if (gesture.startsWith("rotella ")) {      // la rotella del mouse nel punto X Y: PASSI in giù (negativi: in su)

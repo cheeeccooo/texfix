@@ -117,6 +117,12 @@ QList<Doubt> doubts(const Project &project, const QString &lesson)
             for (const Reading &r : std::as_const(d.readings))
                 all << r.latex;
             d.parts = snippets::differing(all);
+            // un valore («\\SI{47}{\\kilo\\ohm}», «2») si legge; un pezzo di disegno (coordinate, collegamenti) no
+            const bool values = std::all_of(d.parts.cbegin(), d.parts.cend(), [](const QString &p) {
+                return !p.isEmpty() && p.size() <= 40 && !p.contains(QLatin1String("--")) && !p.contains('(');
+            });
+            if (!values)
+                d.parts.clear();
         }
         out << d;
     }

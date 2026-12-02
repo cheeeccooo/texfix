@@ -10,6 +10,18 @@ Rectangle {
     property bool wrap: true                           // ⌥Z: a capo o no, per tutti gli editor
     readonly property string currentFile: tabs.count > 0 && current >= 0 && current < tabs.count ? tabs.get(current).file : ""
     property int current: -1
+    // la scheda che si vede prende i tasti: una nascosta che li tenesse (l'editor di un .tex) li mangerebbe, e le
+    // frecce di una revisione sposterebbero il suo cursore
+    onCurrentChanged: Qt.callLater(focusCurrent)
+    function focusCurrent() {
+        const page = editors.itemAt(current)
+        if (!page)
+            return
+        if (page.kind === "text")
+            page.focusText()
+        else
+            page.forceActiveFocus()
+    }
     readonly property int currentLine: current >= 0 && editors.itemAt(current) ? editors.itemAt(current).currentLine : 0
     signal jumpAsked(string file, int line)
     signal chatAsked()

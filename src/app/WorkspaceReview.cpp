@@ -84,6 +84,15 @@ void Workspace::jobDone(const QString &step, const QString &said, bool lessons)
     if (!said.isEmpty())
         say(said);
 }
+// La figura di ogni lettura di un dubbio dentro un disegno, com'è ognuna (vuota finché non è fatta, o se non compila).
+QStringList Workspace::drawnReadings(const review::Doubt &d, bool make) const
+{
+    QStringList out;
+    for (const review::Reading &r : d.readings)
+        out << figures::drawingAt(m_project, d.lesson, d.line, make, d.latex, r.latex);
+    return out;
+}
+
 QVariantList Workspace::reviewItems(const QString &section, bool summary, const QString &only) const
 {
     QVariantList out;
@@ -106,6 +115,7 @@ QVariantList Workspace::reviewItems(const QString &section, bool summary, const 
             rows << QVariantMap{{"type", "doubt"}, {"lesson", d.lesson}, {"id", d.id}, {"what", d.what}, {"latex", d.latex},
                                 {"readings", readings}, {"open", d.open}, {"chosen", d.chosen}, {"how", d.how}, {"line", d.line}, {"code", d.code}, {"parts", d.parts},
                                 {"figure", d.code ? figures::drawingAt(m_project, d.lesson, d.line, false) : QString()},
+                                {"figures", d.code && d.parts.isEmpty() ? drawnReadings(d) : QStringList()},
                                 {"pending", d.pending}, {"why", d.why}, {"before", change.before}, {"after", change.after},
                                 {"page", d.page}, {"source", d.source}, {"piece", course::pieceAt(lesson.pieces, d.line)},
                                 {"sourcePath", d.source.endsWith(".pdf", Qt::CaseInsensitive) ? sourcePath(d.source) : QString()}};
@@ -358,6 +368,12 @@ void Workspace::renderDrawing(const QString &lesson, int line)
     startJob(QStringLiteral("Preparo la figura"), [this, lesson, line, project = m_project](JobControl *control) {
         control->check();
         figures::drawingAt(project, lesson, line, true);
+        for (const review::Doubt &d : review::doubts(project, lesson))   // e le letture dei dubbi su quel disegno
+            if (d.line > 0 && d.code && d.parts.isEmpty() && figures::drawingCode(project, lesson, d.line) == figures::drawingCode(project, lesson, line))
+                for (const review::Reading &r : d.readings) {
+                    control->check();
+                    figures::drawingAt(project, lesson, d.line, true, d.latex, r.latex);
+                }
         return std::function<void()>([this, lesson] {
             jobDone({}, {}, false);
             emit lessonTouched(lesson);

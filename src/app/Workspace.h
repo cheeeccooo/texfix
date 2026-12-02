@@ -1,4 +1,5 @@
 #pragma once
+#include "core/Review.h"
 #include "RunWindow.h"
 #include "core/Figures.h"
 #include "core/Words.h"
@@ -522,6 +523,7 @@ signals:
     void gesture(const QString &name, const QString &argument);   // le prove senza mani
 
 private:
+    QStringList drawnReadings(const tx::review::Doubt &d, bool make = false) const;
     Workspace();
     void layoutToAgent(const QString &lesson, const QString &block, const QString &what);   // «all'agente» in Rivedi impaginazione
     void nextAgentAction();                            // la prima azione chiesta dall'agente, quando niente lavora
