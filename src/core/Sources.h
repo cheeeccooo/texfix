@@ -57,6 +57,8 @@ Map map(const Project &project, const QHash<QString, QString> &texts = {});
 // Il pezzo appena fatto (relativo alla radice) e i suoi genitori, nel registro.
 void remember(const Project &project, const QString &child, const QList<Parent> &parents, const QString &purpose,
               const QList<UnitRef> &units = {});
+// Vero se il file è un pezzo del registro (una figlia fatta da Texfix per una lezione), non un originale.
+bool isPiece(const Project &project, const QString &file);
 // Toglie dal registro i pezzi che non ci sono più (per nome).
 void forget(const Project &project, const QStringList &children);
 // Le fonti (per nome, pezzi o originali) da cui è stata scritta una lezione: lo ricorda il registro, perché l'agente non

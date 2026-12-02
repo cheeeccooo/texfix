@@ -499,15 +499,19 @@ Il passo dopo comincia solo quando il precedente è fatto, salvo dove è detto.
       riscrivi, sotto un lucchetto). In più un compito «fondi» che prende un nome nuovo (il suo l'ha preso la conversione)
       porta con sé la sua collocazione. Prova: `topicOrder`, che senza la correzione dà Laplace prima di Fourier. La prova
       generale riordinata secondo la scaletta.
+    - [x] **I pezzi rimasti in arrivo** (02/12/2026). I tre pezzi dell'argomento «Circuiti RC» restavano in arrivo
+      («Smista 3») anche se l'agente aveva chiuso la lezione: `settle` trattava un pezzo `.tex` come il `.tex` di un
+      autore, che resta finché il corso non ha tutte le sue lezioni, e un pezzo riscritto dall'agente non è mai
+      «contenuto» nella lezione. Ora un pezzo del registro (`sources::isPiece`) va fra le usate con la sua lezione;
+      `settle` accetta anche il solo nome che l'agente a volte passa; e `core/Run`, a compito fatto, porta fra le usate i
+      pezzi del compito ancora in arrivo (anche se la lezione è già andata nel suo argomento con un altro nome). Il
+      registro delle fonti si scrive sotto lo stesso lucchetto di `procedure.json` (`files::updateObject`). Prova
+      `settlePieces`, che fallisce senza la correzione. Nella prova generale i tre pezzi sono fra le usate.
     - [ ] **L'impaginazione più svelta.** Tutta la prova (18 argomenti, 251 pagine), senza modello, ha preso 54 minuti:
       87 mosse fatte, 4 proposte, 14 segnalate. Una compilazione di una lezione costa circa 1 s, e 0,66 s sono il solo
       preambolo: un formato precompilato del preambolo (`mylatexformat`, rifatto quando cambiano `main.tex` o gli stili)
       la porterebbe a circa un terzo. Va provato su tutti e tre i sistemi (MiKTeX su Windows) e con i pacchetti che il
       formato non regge. Con lui il conto di quante compilazioni fa ogni giro su una lezione vera.
-    - [ ] **I pezzi rimasti in arrivo.** I compiti dell'agente che non hanno chiamato `chiudi_lezione` (due, per gli
-      errori di `circuitikz`) lasciano i loro pezzi in arrivo come «da smistare» («Smista 3»): rismistati sarebbero
-      doppioni. Un pezzo di un lavoro finito non è materiale nuovo: va fra le usate con la lezione, o l'esito dice che
-      cosa farne.
     - [ ] **La stima della conversione.** Stimata 4,77 $, costata 10,00 $ (×2,1: 42 trascrizioni 6,59, 33 verifiche 2,12,
       15 scalette 0,93, correzioni 0,37). `learn` ha corretto solo in parte (lezioni ×1,55): `TEX_LINES`, `PAGE`,
       `LESSON_BASE` vanno rifatti su questi numeri. L'agente: stimato 6,81 $, costato 8,40 (×1,23), 0,48–1,46 $ per

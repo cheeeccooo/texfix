@@ -1,4 +1,5 @@
 #include "core/Run.h"
+#include "core/Sources.h"
 #include "core/Prompts.h"
 
 #include "core/Files.h"
@@ -337,6 +338,12 @@ Result execute(const Project &project, const Settings &settings, const Style &st
             newlesson::settle(project, style, lesson, sources);
             closing.done();
         }
+        // i pezzi del compito sono suoi interi: a compito fatto non restano in arrivo (rismistati sarebbero doppioni), anche
+        // se la lezione intanto è andata nel suo argomento con un altro nome
+        if (r.ok)
+            for (const QString &s : sources)
+                if (Project::isQueued(s) && QFileInfo::exists(project.path(s)) && sources::isPiece(project, s))
+                    sources::archive(project, s);
         setTask(index, {{"stato", r.ok ? "fatta" : "fallita"}, {"esito", r.text}, {"motivo", r.failure}, {"costo", r.cost}});
         site({{"chiave", key}, {"fase", "Fine"}, {"stato", r.ok ? "fatta" : "fallita"}, {"esito", r.text}, {"motivo", r.failure}});
         if (!r.ok && r.text.startsWith(QLatin1String(worker::UNREADABLE), Qt::CaseInsensitive)) {

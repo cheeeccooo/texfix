@@ -2693,6 +2693,25 @@ private slots:
         QCOMPARE(titles.mid(titles.size() - 3), agents);
     }
 
+    // Un pezzo fatto per una lezione (un figlio del registro) va fra le usate quando la lezione si chiude, anche se la lezione
+    // l'ha riscritto tutto (non lo «contiene») e anche se l'agente lo nomina senza la cartella: rimasto in arrivo,
+    // rismistato sarebbe un doppione.
+    void settlePieces()
+    {
+        QTemporaryDir dir;
+        const QString root = dir.filePath("prova");
+        QCOMPARE(Project::create(root), QString());
+        const Project p(root);
+        files::write(p.path("fonti/coda/insieme · Filtri.tex"), "% Pezzo preparato da Texfix\n\\begin{document}\n% da appunti\nIl filtro RC taglia le alte frequenze.\n\\end{document}\n");
+        sources::remember(p, "fonti/coda/insieme · Filtri.tex", {sources::Parent{"appunti.tex", {}, {}, {}}}, "Filtri");
+        files::write(p.path("fonti/coda/libro.tex"), "\\begin{document}\n\\section{Lezione del 1 ottobre 2026}\nAltro.\n\\end{document}\n");
+        files::write(p.path("src/src1.tex"), "\\section{Filtri}\n\\lezione{1}{}\nUn testo scritto da capo, con parole sue.\n");
+        newlesson::settle(p, Style::classic(), "src/src1.tex", {"insieme · Filtri.tex", "fonti/coda/libro.tex"});
+        QVERIFY(!QFileInfo::exists(p.path("fonti/coda/insieme · Filtri.tex")));
+        QVERIFY(QFileInfo::exists(p.path(QString(Project::PIECES) + "/insieme · Filtri.tex")));
+        QVERIFY(QFileInfo::exists(p.path("fonti/coda/libro.tex")));                 // un .tex d'autore con lezioni non nel corso resta
+    }
+
     // Dentro un argomento: i pezzi delle lezioni in ordine di data, lo stesso giorno insieme, un approfondimento in fondo
     // alla sua lezione, una lezione senza data in fondo; i numeri sono l'ordine delle date in tutto il corso.
     void lessonPieces()

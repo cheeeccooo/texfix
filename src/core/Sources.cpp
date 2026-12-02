@@ -34,16 +34,16 @@ void usedBy(const Project &project, const QStringList &names, const QString &les
 {
     if (names.isEmpty() || lesson.isEmpty())
         return;
-    QJsonObject all = files::readObject(project.path(REGISTRY));
-    QJsonObject used = all.value("lezioni").toObject();   // il nome di una fonte → le lezioni scritte da lei
-    for (const QString &name : names) {
-        QJsonArray lessons = used.value(name).toArray();
-        if (!lessons.contains(lesson))
-            lessons.append(lesson);
-        used.insert(name, lessons);
-    }
-    all["lezioni"] = used;
-    files::writeObject(project.path(REGISTRY), all);
+    files::updateObject(project.path(REGISTRY), [&](QJsonObject &all) {
+        QJsonObject used = all.value("lezioni").toObject();   // il nome di una fonte → le lezioni scritte da lei
+        for (const QString &name : names) {
+            QJsonArray lessons = used.value(name).toArray();
+            if (!lessons.contains(lesson))
+                lessons.append(lesson);
+            used.insert(name, lessons);
+        }
+        all["lezioni"] = used;
+    });
 }
 
 QHash<QString, QString> chosenVersions(const Project &project)
@@ -184,8 +184,6 @@ QString freshName(const Project &project, const QString &name)
 void remember(const Project &project, const QString &child, const QList<Parent> &parents, const QString &purpose,
               const QList<UnitRef> &units)
 {
-    QJsonObject all = files::readObject(project.path(REGISTRY));
-    QJsonObject children = all.value("figlie").toObject();
     QJsonArray from;
     for (const Parent &p : parents)
         from.append(QJsonObject{{"nome", p.name}, {"pagine", p.pages}, {"concetti", QJsonArray::fromStringList(p.concepts)}});
@@ -196,21 +194,28 @@ void remember(const Project &project, const QString &child, const QList<Parent> 
             list.append(QJsonObject{{"nome", u.name}, {"anche", QJsonArray::fromStringList(u.also)}});
         entry["uniti"] = list;
     }
-    children.insert(QFileInfo(child).fileName(), entry);
-    all["figlie"] = children;
-    files::writeObject(project.path(REGISTRY), all);
+    files::updateObject(project.path(REGISTRY), [&](QJsonObject &all) {
+        QJsonObject children = all.value("figlie").toObject();
+        children.insert(QFileInfo(child).fileName(), entry);
+        all["figlie"] = children;
+    });
+}
+
+bool isPiece(const Project &project, const QString &file)
+{
+    return files::readObject(project.path(REGISTRY)).value("figlie").toObject().contains(QFileInfo(file).fileName());
 }
 
 void forget(const Project &project, const QStringList &children)
 {
     if (children.isEmpty())
         return;
-    QJsonObject all = files::readObject(project.path(REGISTRY));
-    QJsonObject known = all.value("figlie").toObject();
-    for (const QString &name : children)
-        known.remove(name);
-    all["figlie"] = known;
-    files::writeObject(project.path(REGISTRY), all);
+    files::updateObject(project.path(REGISTRY), [&](QJsonObject &all) {
+        QJsonObject known = all.value("figlie").toObject();
+        for (const QString &name : children)
+            known.remove(name);
+        all["figlie"] = known;
+    });
 }
 
 Map map(const Project &project, const QHash<QString, QString> &texts)
@@ -294,44 +299,48 @@ QString archive(const Project &project, const QString &file)
     const QString from = project.path(file), name = QFileInfo(file).fileName();
     if (!QFileInfo::exists(from))
         return {};
-    QJsonObject all = files::readObject(project.path(REGISTRY));
-    QJsonObject children = all.value("figlie").toObject();
-    const bool piece = children.contains(name);
-    const QString dir = project.path(piece ? Project::PIECES : Project::USED);
-    QDir().mkpath(dir);
-    QString to = dir + '/' + name;
-    if (QFileInfo::exists(to)) {
-        if (files::sameBytes(from, to)) {                     // lo stesso file: non si tiene due volte
-            QFile::remove(from);
-            return project.relative(to);
-        }
-        to = files::freeName(to);
-    }
-    if (!QFile::rename(from, to))
-        return {};
-    const QString now = QFileInfo(to).fileName();
-    if (now != name) {                                 // un nome libero: il registro lo segue
-        if (piece) {
-            children.insert(now, children.take(name));
-        } else {                                       // solo le figlie ancora in arrivo sono sue: le usate sono del file di prima
-            for (auto it = children.begin(); it != children.end(); ++it) {
-                if (!QFileInfo::exists(project.path(Project::queued(it.key()))))
-                    continue;
-                QJsonObject entry = it->toObject();
-                QJsonArray parents = entry.value("genitori").toArray();
-                for (qsizetype i = 0; i < parents.size(); ++i)
-                    if (QJsonObject p = parents[i].toObject(); p.value("nome").toString() == name) {
-                        p["nome"] = now;
-                        parents[i] = p;
-                    }
-                entry["genitori"] = parents;
-                *it = entry;
+    QString result;
+    // tutto sotto il lucchetto del registro: la conversione e gli agenti archiviano insieme
+    files::updateObject(project.path(REGISTRY), [&](QJsonObject &all) {
+        QJsonObject children = all.value("figlie").toObject();
+        const bool piece = children.contains(name);
+        const QString dir = project.path(piece ? Project::PIECES : Project::USED);
+        QDir().mkpath(dir);
+        QString to = dir + '/' + name;
+        if (QFileInfo::exists(to)) {
+            if (files::sameBytes(from, to)) {                 // lo stesso file: non si tiene due volte
+                QFile::remove(from);
+                result = project.relative(to);
+                return;
             }
+            to = files::freeName(to);
         }
-        all["figlie"] = children;
-        files::writeObject(project.path(REGISTRY), all);
-    }
-    return project.relative(to);
+        if (!QFile::rename(from, to))
+            return;
+        const QString now = QFileInfo(to).fileName();
+        if (now != name) {                             // un nome libero: il registro lo segue
+            if (piece) {
+                children.insert(now, children.take(name));
+            } else {                                   // solo le figlie ancora in arrivo sono sue: le usate sono del file di prima
+                for (auto it = children.begin(); it != children.end(); ++it) {
+                    if (!QFileInfo::exists(project.path(Project::queued(it.key()))))
+                        continue;
+                    QJsonObject entry = it->toObject();
+                    QJsonArray parents = entry.value("genitori").toArray();
+                    for (qsizetype i = 0; i < parents.size(); ++i)
+                        if (QJsonObject p = parents[i].toObject(); p.value("nome").toString() == name) {
+                            p["nome"] = now;
+                            parents[i] = p;
+                        }
+                    entry["genitori"] = parents;
+                    *it = entry;
+                }
+            }
+            all["figlie"] = children;
+        }
+        result = project.relative(to);
+    });
+    return result;
 }
 
 QString find(const Project &project, const QString &name)

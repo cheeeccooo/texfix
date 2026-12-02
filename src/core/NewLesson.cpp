@@ -166,12 +166,16 @@ QStringList settle(const Project &project, const Style &style, const QString &le
         did << (images == 1 ? QStringLiteral("un'immagine del documento portata in imgs/") : QStringLiteral("%1 immagini dei documenti portate in imgs/").arg(images));
     QStringList used;                                  // i nomi delle fonti, come stanno fra le usate: per il registro
     for (const QString &source : sources) {
-        const QString file = texsource::parseSpec(source).path, from = project.path(file), name = QFileInfo(file).fileName();
+        QString file = texsource::parseSpec(source).path;
+        if (!file.contains('/') && QFileInfo::exists(project.path(Project::queued(file))))
+            file = Project::queued(file);              // l'agente a volte dice solo il nome
+        const QString from = project.path(file), name = QFileInfo(file).fileName();
         if (Project::isUsed(file))
             used << name;
         if (!Project::isQueued(file) || !QFileInfo::exists(from))
             continue;
-        if (Pages::kindOf(file) == "tex") {            // un .tex con più lezioni resta finché il corso non le ha tutte
+        // un .tex con più lezioni resta finché il corso non le ha tutte; un pezzo fatto per questa lezione no: è suo intero
+        if (Pages::kindOf(file) == "tex" && !sources::isPiece(project, file)) {
             const QList<TexLecture> lectures = texLectures(project, file);         // con la lezione appena aggiunta
             if (std::any_of(lectures.begin(), lectures.end(), [](const TexLecture &t) { return t.in.isEmpty() && t.sameDate.isEmpty(); })) {
                 did << QStringLiteral("%1 resta in arrivo: ha altre lezioni").arg(name);
