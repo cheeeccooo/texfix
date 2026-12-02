@@ -521,7 +521,7 @@ Il passo dopo comincia solo quando il precedente è fatto, salvo dove è detto.
       disegni veri, SyncTeX attribuisce le scritte di un disegno anche al testo vicino (segni a pagina 11 dentro un
       circuito per righe che stanno a pagina 12): la vecchia via prendeva per «a cavallo» un capoverso che non lo era. Le
       pagine finali di quei tre argomenti, rimisurate con il metodo di prima, hanno 15 cose da sistemare contro 18.
-      SIMD e simili non servono: il tempo è tutto in TeX, un processo per compilazione; il nostro codice è sotto l'1%.
+      SIMD e simili non servono: il tempo è quasi tutto in TeX, un processo per compilazione; SyncTeX dentro il motore (86 mila domande) è circa il 2%.
     - [ ] **Il preambolo già compilato anche per le lezioni.** Il formato (`mylatexformat`) toglierebbe ancora il 45%
       (tutta la prova da 265 a circa 140 s), ma rifà l'inizio del documento a modo suo: manca in cima alla prima pagina il
       `\write` e il colore che `\begin{document}` mette, e lo spazio di alcune pagine si distribuisce diversamente (5
