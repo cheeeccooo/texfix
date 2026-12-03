@@ -22,10 +22,10 @@ Che cosa serve, e da dove arriva se manca:
 |---|---|---|---|
 | Compilatore C++, CMake | strumenti di Xcode, Homebrew | apt, dnf o pacman | Visual Studio Build Tools (winget) |
 | Qt 6.8+ con QtPdf | Homebrew | la distribuzione se è abbastanza nuova (Debian 13, Ubuntu 25.04, Fedora, Arch), se no Qt 6.12 scaricato in `.strumenti/` | Qt 6.12 scaricato in `.strumenti\` |
-| TeX (latexmk, synctex, i pacchetti dello stile) | BasicTeX e tlmgr | la distribuzione, o tlmgr | TeX Live (o MiKTeX) |
+| TeX (latexmk, synctex, i pacchetti degli stili, `mylatexformat`) | BasicTeX e tlmgr | la distribuzione, o tlmgr | TeX Live (o MiKTeX) |
 | Poppler | Homebrew | la distribuzione | winget |
 | Claude Code | installer ufficiale | installer ufficiale | winget |
-| pandoc (legge .docx, .odt, .rtf) | non serve: c'è textutil | la distribuzione | winget |
+| pandoc (legge .docx, .odt, .rtf con tabelle, formule e figure) | Homebrew | la distribuzione | winget |
 
 Qt non ha un pacchetto per Windows né per le distribuzioni Linux più vecchie: lì l'installer lo scarica dal server di Qt
 con [aqtinstall](https://github.com/miurahr/aqtinstall), che gira in un ambiente Python suo dentro `.strumenti/`. Python
@@ -35,6 +35,7 @@ Dopo l'installazione, se non l'hai mai fatto, apri un terminale e lancia `claude
 
 ## Per chi sviluppa
 
-`./build.sh` compila (macOS e Linux), `./build.sh prove` lancia le prove del motore. La CI
+`./build.sh` compila (macOS e Linux), `./build.sh prove` lancia le prove del motore. Come è fatto il codice e come
+ci si lavora: [CLAUDE.md](CLAUDE.md), con il dettaglio in [docs/](docs/); il lavoro in corso: [PIANO.md](PIANO.md). La CI
 ([.github/workflows/build.yml](.github/workflows/build.yml)) compila e prova su macOS, Linux e Windows a ogni push, prova
 gli installer rispondendo «no» e apre il programma senza mani su un progetto nuovo: la foto è fra i risultati.

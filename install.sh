@@ -76,7 +76,8 @@ TEX_FILES="amsthm.sty:amscls amssymb.sty:amsfonts mathtools.sty:mathtools clever
            enumitem.sty:enumitem titlesec.sty:titlesec fancyhdr.sty:fancyhdr stackengine.sty:stackengine
            listofitems.sty:listofitems cancel.sty:cancel contour.sty:contour truncate.sty:truncate microtype.sty:microtype
            caption.sty:caption float.sty:float bm.sty:tools raleway.sty:raleway plex-serif.sty:plex fontaxes.sty:fontaxes
-           mweights.sty:mweights ly1enc.def:ly1 bookmark.sty:bookmark geometry.sty:geometry ecrm1000.tfm:ec"
+           mweights.sty:mweights ly1enc.def:ly1 bookmark.sty:bookmark geometry.sty:geometry ecrm1000.tfm:ec
+           aliascnt.sty:aliascnt siunitx.sty:siunitx csquotes.sty:csquotes mylatexformat.ltx:mylatexformat"
 tex_missing() { # pacchetti TeX Live che mancano, separati da spazi
     local out="" pair
     for pair in $TEX_FILES; do
@@ -198,9 +199,9 @@ install_linux() {
             apt:qtdownload) echo "python3-venv libgl-dev libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0
                                   libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1
                                   libfontconfig1 libdbus-1-3 libnss3" ;;
-            apt:tex) echo "texlive-latex-extra texlive-pictures texlive-fonts-extra texlive-lang-italian texlive-extra-utils latexmk" ;;
+            apt:tex) echo "texlive-latex-extra texlive-pictures texlive-fonts-extra texlive-lang-italian texlive-extra-utils texlive-science latexmk" ;;
             dnf:tex) echo "texlive-scheme-medium latexmk" ;;
-            pacman:tex) echo "texlive-basic texlive-latex texlive-latexrecommended texlive-latexextra texlive-pictures texlive-fontsrecommended texlive-fontsextra texlive-langitalian texlive-binextra" ;;
+            pacman:tex) echo "texlive-basic texlive-latex texlive-latexrecommended texlive-latexextra texlive-pictures texlive-fontsrecommended texlive-fontsextra texlive-langitalian texlive-mathscience texlive-binextra" ;;
         esac
     }
     cxx_ok || pkgs="$pkgs $(pkg_for cxx)"

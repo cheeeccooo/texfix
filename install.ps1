@@ -83,7 +83,7 @@ function Cmake-Ok {
     try { return [version]($v.Split('.')[0..1] -join '.') -ge [version]'3.21' } catch { return $false }
 }
 function Cpp-Ok { [bool](VS-Path) }
-# File LaTeX che usano Texfix e lo stile «styles», ciascuno con il pacchetto (TeX Live e MiKTeX) che lo contiene
+# File LaTeX che usano Texfix, i suoi stili e «styles», ciascuno con il pacchetto (TeX Live e MiKTeX) che lo contiene
 $TexFiles = [ordered]@{ 'amsthm.sty' = 'amscls'; 'amssymb.sty' = 'amsfonts'; 'mathtools.sty' = 'mathtools'; 'cleveref.sty' = 'cleveref'
     'hyperref.sty' = 'hyperref'; 'italian.ldf' = 'babel-italian'; 'tikz.sty' = 'pgf'; 'pgfplots.sty' = 'pgfplots'
     'varwidth.sty' = 'varwidth'; 'preview.sty' = 'preview'; 'tcolorbox.sty' = 'tcolorbox'; 'environ.sty' = 'environ'
@@ -92,7 +92,8 @@ $TexFiles = [ordered]@{ 'amsthm.sty' = 'amscls'; 'amssymb.sty' = 'amsfonts'; 'ma
     'cancel.sty' = 'cancel'; 'contour.sty' = 'contour'; 'truncate.sty' = 'truncate'; 'microtype.sty' = 'microtype'
     'caption.sty' = 'caption'; 'float.sty' = 'float'; 'bm.sty' = 'tools'; 'raleway.sty' = 'raleway'; 'plex-serif.sty' = 'plex'
     'fontaxes.sty' = 'fontaxes'; 'mweights.sty' = 'mweights'; 'ly1enc.def' = 'ly1'; 'bookmark.sty' = 'bookmark'; 'geometry.sty' = 'geometry'
-    'ecrm1000.tfm' = 'ec' }
+    'ecrm1000.tfm' = 'ec'; 'aliascnt.sty' = 'aliascnt'; 'siunitx.sty' = 'siunitx'; 'csquotes.sty' = 'csquotes'
+    'mylatexformat.ltx' = 'mylatexformat' }
 function Tex-Missing {
     $out = @()
     foreach ($f in $TexFiles.Keys) {

@@ -1,6 +1,6 @@
 # Texfix nuovo: specifica
 
-Questa specifica dice **che cosa** la nuova app deve fare, non come. È ricavata dalla versione attuale
+Questa specifica dice **che cosa** la nuova app deve fare, non come. È ricavata dalla vecchia app
 (`../texfix`, commit `954fb52`), dal suo `CLAUDE.md`, dai suoi 136 commit e dalle intestazioni del motore. La vecchia
 app resta il riferimento quando un dettaglio qui manca: si legge il suo codice, non lo si copia.
 
@@ -12,16 +12,15 @@ Ogni voce ha un livello:
 |---|---|---|
 | **[S]** | Scopo | Ciò che l'utente ottiene. Vincolante: la nuova app lo deve dare, anche in un altro modo. |
 | **[V]** | Vincolo | Formati e contenuti che esistono fuori dall'app (progetti su disco, `regole/`, `styles`). Vincolante salvo decisione dell'utente. |
-| **[O]** | Oggi | Come lo fa la versione attuale. **Non vincolante**: serve a capire. Spesso è un'eredità delle skill e va ripensato. |
 | **[C]** | Caso limite | Un problema già incontrato e risolto. Vale **solo se** la nuova app ha ancora la condizione scritta accanto; altrimenti si scarta. |
 
-Ciò che in `[O]` è marcato *→ probabilmente sparisce* è un'ipotesi: la decisione si prende nell'architettura.
+Come lo faceva la vecchia app non è più scritto qui: lo dice il suo codice, e il §6 dice che cosa non riportare.
 
 ---
 
 ## 1. Che cos'è Texfix
 
-**[S]** Un programma per macOS che trasforma appunti di ogni tipo in appunti LaTeX da studiare, con uno stile
+**[S]** Un programma per macOS, Linux e Windows che trasforma appunti di ogni tipo in appunti LaTeX da studiare, con uno stile
 predefinito semplice o con uno stile importato (come `styles`, §4.2). Le fonti possono essere scansioni a mano, PDF di slide, documenti o `.tex` di altri autori. Un modello
 (Claude) trascrive, fonde, controlla e impagina. L'utente guarda, sceglie e corregge in un editor con il PDF accanto.
 
@@ -36,60 +35,24 @@ predefinito semplice o con uno stile importato (come `styles`, §4.2). Le fonti 
 - **Costi visibili**: prima di un lavoro che usa il modello si vede la stima del costo; dopo, quanto è costato.
 - **Niente fallisce in silenzio.** Ciò che non riesce (il modello non risponde, un file non si legge, un programma esterno
   manca) lo si dice dove l'utente guarda, con il motivo e un modo per riprovare; mai un lavoro che finisce senza dire niente.
-- **Parole dell'utente**, in italiano. Nei testi visibili mai: seed, hbox, overfull, profilo, ramo, root, GUI, report
+- **Parole dell'utente**, in italiano. Nei testi visibili mai: seed, hbox, overfull, profilo (del modello: si dice qualità), ramo, root, GUI, report
   (si dice esito), sessione, id, percorsi interni.
 
 ---
 
-## 2. Il progetto su disco **[O]**
+## 2. Il progetto su disco
 
-**Decisione D1: la nuova app non apre i progetti esistenti**, che restano alla vecchia app. Il formato qui sotto **non
-vincola**: la nuova app definisce il suo, il più semplice che serve agli scopi. Resta utile come elenco di ciò che va
-salvato. Restano vincolanti solo i `.tex` prodotti (le convenzioni di `regole/` e `styles`) e il fatto che un progetto
-sia una cartella leggibile anche senza Texfix (`main.tex` compila con latexmk).
+**[V]** Un progetto è una cartella leggibile anche senza Texfix: `main.tex` compila con latexmk, e i `.tex` seguono le
+convenzioni delle regole strutturali e dello stile. I progetti della vecchia app e delle versioni di prima non si aprono
+(D1, decisione del 29/11/2026): niente si converte da sé.
 
-Il formato della vecchia app (dal 10/11/2026); il modulo indicato è dove lo legge e lo scrive.
+**[S]** Una fonte per ogni dato: numero, data e titolo di una lezione si leggono dal suo `.tex`, l'elenco degli argomenti
+da `main.tex`; ciò che Texfix ricorda sta in `salvataggi/`, ciò che si rifà in `build/`. La disposizione delle cartelle è
+in CLAUDE.md («Il progetto su disco»).
 
-| Percorso | Che cosa | Modulo di oggi |
-|---|---|---|
-| `main.tex` | il documento, sempre con questo nome; nel main solo `\input` delle lezioni e, sotto `\usepackage{styles}`, i pacchetti dichiarati con `% package: nome` | `Project`, `Generated` |
-| `styles.sty` | copia del pacchetto, **in sola lettura** | `:/app/styles.sty` |
-| `generated.tex` | ciò che il programma aggiunge al preambolo, in blocchi con nome: `comandi`, `lezione`, `tag-provenienza`, `segnaposto-figure` | `Generated` |
-| `.latexmkrc` | creato se manca; quello dell'utente non si tocca | `Project::ensureLatexmkrc` |
-| `src/srcN.tex` | una lezione (o un argomento, in modo argomenti) | |
-| `imgs/` | le immagini usate dalle lezioni | |
-| `fonti/coda/` | fonti da convertire | `Sources` |
-| `fonti/usate/lezione N/`, `più lezioni/`, `precedenti/` | fonti già usate, per lezione; versioni vecchie con la data | `Sources` |
-| `docs/` | documenti di consultazione dell'utente: l'agente li legge, nessuno li cambia | |
-| `salvataggi/corso.json` | impostazioni del progetto (vedi §3.15) | `Course` |
-| `salvataggi/regole-del-corso.md` | regole del progetto, una per riga «- …» | `Course` |
-| `salvataggi/STATO.md` | tabella delle lezioni fra `<!-- >>> lezioni … -->` e `<!-- <<< lezioni -->`, riga `Modo:` (lezioni o argomenti) | `Lessons` |
-| `salvataggi/lezioni/<srcN>.json` | stato di una lezione, fonti originali | `LessonState`, `NewLesson` |
-| `salvataggi/lezioni/nuove/<srcN>.json` | lezioni create e non ancora convertite | `NewLesson` |
-| `salvataggi/fatte.json` | lezioni «fatte»: file → quando | `LessonState` |
-| `salvataggi/conversioni/` | esiti delle conversioni con i dubbi; `prima/<sha12(id)>.tex` per le correzioni da confermare | `PipeCtx::REPORTS`, `Review` |
-| `salvataggi/tenute.json`, `tolte.json` | aggiunte e correzioni tenute (per hash del testo) o tolte (testo, rientro, riga precedente) | `Review` |
-| `salvataggi/figure/` | registro delle figure: `indice.json` (versione 2), `figure.json`, `inserite.json`, `bozze/`, `backup/` | `ImgCrop` |
-| `salvataggi/impaginazione/registro` (+ `originali/`, `inizi/`) | registro dell'impaginazione delle box | `BoxFixSession` |
-| `salvataggi/versioni.json` | fonti sostituite da una versione nuova | `Sources` |
-| `salvataggi/lavori/<id>/` | lavori aperti: `lavoro.json`, `piano.json`, `esito.md` | `Jobs` |
-| `salvataggi/esiti/<AAAA-MM-GG HH.MM> — <titolo>.md` | archivio dei piani eseguiti | `Jobs` |
-| `salvataggi/chat/<id>.json` | chat con allegati; fuori da git | `ChatStore` |
-| `salvataggi/cronologia/` | cronologia di ⌘Z; vale una sessione, fuori da git | `History` |
-| `build/` | tutto ciò che si rifà; `build/main.pdf` | |
-
-**[O]** Formati dentro i `.tex` della vecchia app (la nuova può tenerli o sceglierne di migliori):
-- marcatori dei blocchi `% @L6.3 · appunti.pdf p.2` (§3.18);
-- `\lezione{N}{data}`;
-- `% resolvebox:` scritto dall'impaginazione;
-- `% package: nome`;
-- `% [figura della fonte N]` nelle fonti `.tex`.
-
-**[O]** Formati di prima che la vecchia app migra da sola, sparsi in più punti: `docs/to_be_converted` e
-`converted_docs`, `to_distill`, salvataggi in `docs/` o `build/`, seed delle figure (una cartella per conversione e
-un archivio globale), blocchi `convert:…` di `generated.tex`, marcatori di `lessons.py` in STATO.md, il main con un altro
-nome, `fatta` dentro `salvataggi/lezioni/<srcN>.json`, dubbi come stringhe «P1: … — letto X».
-*→ Sparisce (D1): nessuna migrazione, nessun caso limite legato ai formati di prima.*
+**[S]** Nei `.tex`: i marcatori dei blocchi `% @L6.3 · appunti.pdf p.2` (§3.18), `\lezione{N}{data}` e
+`\approfondimento{titolo}`, `% package: nome` per un pacchetto che una lezione chiede, `% impaginazione` sulle righe
+scritte dall'impaginazione, `% img <lezione>-NN` sulle figure del registro.
 
 ---
 
@@ -98,7 +61,7 @@ nome, `fatta` dentro `salvataggi/lezioni/<srcN>.json`, dubbi come stringhe «P1:
 ### 3.1 Progetti
 - **[S]** Il foglio dell'inizio, uno solo per «Nuovo progetto» e per «Apri cartella» su una cartella che non è un progetto: il
   programma del corso (§3.5), il profilo, lo stile e, se la cartella ha dei file, dove va ognuno (decisione del
-  23/11/2026; la scelta fra «per data» e «per argomento» non c'è più dal 29/11/2026).
+  23/11/2026).
 - **[S]** Nuovo progetto: nasce intero, con lo stile scelto (il suo `.sty` e la sua descrizione), `main.tex`, `texfix.sty`,
   le cartelle, `.latexmkrc` e il repository git.
 - **[S]** Una cartella con dei file diventa un progetto con il foglio dell'inizio: di ogni file (o di una cartella intera) si
@@ -111,14 +74,13 @@ nome, `fatta` dentro `salvataggi/lezioni/<srcN>.json`, dubbi come stringhe «P1:
 - **[C]** *(se si leggono gli input dal main)* Vanno gestiti: un secondo documento nella cartella, un `\input` nel preambolo, uno commentato, uno che manca, l'ultima riga senza a capo. Prima c'erano quattro ricerche del main diverse e in disaccordo. Test: caso `main`.
 
 ### 3.2 Editor, PDF, compilazione
-- **[S]** Editor LaTeX con evidenziazione. Begin ed end delle box sono scritti nel colore della box nel PDF, letto dallo stile del progetto (§4.2). *[O] Oggi eqbox e genericbox sono in grigio chiaro.*
+- **[S]** Editor LaTeX con evidenziazione. Begin ed end delle box sono scritti nel colore della box nel PDF, letto dallo stile del progetto (§4.2).
 - **[S]** Il PDF sta accanto all'editor. PDF e immagini si aprono in schede. Un divisore con tre posizioni (PDF pieno, alla pari, editor pieno); doppio clic: alla pari.
 - **[S]** Salto sorgente ↔ PDF: ⌘J o ⌘-clic su una riga porta al PDF, compilando prima se serve; ⌘-clic o doppio clic sul PDF porta al sorgente. Anche i collegamenti del PDF funzionano.
 - **[S]** Compila il file (⌘B): una lezione da sola, nel main ridotto. Compila tutto (⇧⌘B): il documento in `build/main.pdf`. Avvisi con la riga, avanzamento visibile.
 - **[S]** «Risolvi tutto» negli avvisi quando ci sono errori o righe fuori misura (§3.10).
 - **[S]** Editor: ⌥ non scrive caratteri speciali; ⌥Z attiva o toglie l'a capo; sui numeri di riga si scorre e un clic porta alla riga.
 - **[S]** Menu contestuale sui file: apri, apri e compila, apri con l'app predefinita, mostra nel Finder, copia percorso o nome, rinomina (il main segue la lezione rinominata), duplica, sposta nel Cestino.
-- **[O]** latexmk con il `.latexmkrc` del progetto e opzioni fisse sulla riga di comando (`-cd- -file-line-error -synctex=1 -jobname -outdir`); avvisi dal `.log` dell'ultima passata; avanzamento da «Run number N». I lavori interni (prove di impaginazione, figure TikZ, ritagli) usano `pdflatex` diretto.
 - **[C]** *(se latexmk gira in un processo figlio)* Qt può non vedere la fine di latexmk (zombie non raccolto). Serve una sorveglianza che chiude la compilazione se il processo non c'è più. Alla chiusura dell'app: niente `waitForFinished` senza limite, segnali bloccati prima di smontare la finestra (c'era un use-after-free).
 - **[C]** *(idem)* «Ferma» deve chiudere tutta la famiglia del processo (pdflatex è figlio di latexmk), anche se è in pausa, e aspettare che sia raccolto. Altrimenti la barra resta al 98% «in corso».
 - **[C]** *(se si compila con latexmk)* Una compilazione interrotta può lasciare `build/main.aux` troncato: l'indice resta vuoto per sempre. All'annullamento si buttano `.aux` e `.fdb_latexmk`; se un `.aux` rovinato ferma la compilazione, lo si butta e si ricompila una volta.
@@ -140,8 +102,7 @@ nome, `fatta` dentro `salvataggi/lezioni/<srcN>.json`, dubbi come stringhe «P1:
   il posto; dentro, la lezione del loro giorno, l'approfondimento di una lezione, o senza data). Il grafo del piano va
   dai file nuovi alla scaletta, con quanti concetti vanno dove, e a sinistra gli archi fra i file con concetti in
   comune. Un'istruzione rifà solo il passo che riguarda.
-Una porta sola per il materiale nuovo. Non ci sono più Nuova lezione, il tasto Converti, «Smista in lezioni» né
-«Fai il piano»: c'è **Aggiungi materiale**, e il resto lo decide Texfix con un piano che l'utente approva. Il materiale
+Una porta sola per il materiale nuovo, **Aggiungi materiale**, e il resto lo decide Texfix con un piano che l'utente approva. Il materiale
 si smista **per concetti**, non per date o per file: un concetto (una definizione, una derivazione, un circuito con la
 sua analisi, un esempio, un esercizio) va dove serve, anche se il file da cui viene ne porta altri altrove.
 
@@ -224,8 +185,7 @@ sua analisi, un esempio, un esercizio) va dove serve, anche se il file da cui vi
   `\lezione` con le due letture.
 
 ### 3.5 Gli argomenti
-- **[S]** La struttura è una sola, per argomenti: un file per argomento (decisione del 29/11/2026; prima un progetto
-  poteva essere per data, e Riorganizza passava dall'una all'altra).
+- **[S]** La struttura è una sola, per argomenti: un file per argomento (decisione del 29/11/2026).
 - **[S]** Il materiale nuovo va nell'argomento con cui si sovrappone (con le stesse scelte: fondi, a parte, salta) o in un
   argomento nuovo, messo nel punto della scaletta dove sta meglio (il programma del corso, se c'è, dà l'ordine). Ogni
   pezzo ricorda la lezione da cui viene (`\lezione{N}{data}` prima del pezzo).
@@ -278,7 +238,6 @@ Due pannelli con lo stesso codice, lezione per lezione. Il tasto nella barra c'�
 - **[S]** Rivedi figure (⇧⌘F) mostra tutte le figure del progetto, argomento per argomento, con la didascalia, la resa e l'originale. Ogni scelta va subito nella lezione (accettare, rigenerare con un commento, ritagliare dalla fonte); un esito si scrive solo se qualcosa non va, altrimenti basta una riga nella barra.
 - **[S]** «Ricontrolla con le fonti»: l'agente rilegge tutte le fonti e propone un piano.
 - **[S]** Riepilogo figure (menu Progetto): la panoramica.
-- **[O]** Il motore delle figure è un servizio (`ReviewService`) chiamato con richieste in stile HTTP (`api/save`, `api/card`…) anche dentro l'app, attraverso `ApiClient`. Una porta locale serve per `texfix-cli imgcrop gui`. *→ Probabilmente sparisce: chiamate dirette al modello dei dati.*
 
 ### 3.9 Impaginazione
 
@@ -293,7 +252,7 @@ impagina male e lo sistema con mosse misurate:
 - una figura lontana da dove se ne parla, in un punto sbagliato, o che lascia un grande vuoto prima di sé; una didascalia separata dalla figura;
 - grandi spazi vuoti in fondo alla pagina.
 
-**[S]** Le regole sono quelle che oggi valgono per le box, generalizzate:
+**[S]** Le regole sono quelle che la vecchia app usava per le box, generalizzate:
 - si cercano i punti in cui il testo si può tagliare bene (le «cuciture»: fine di un paragrafo, di un riquadro, di un elenco…);
 - per ogni problema si provano le mosse e si misura il risultato (vuoto lasciato nella colonna, distanza della figura dal suo richiamo…);
 - si sceglie la mossa più pulita.
@@ -310,7 +269,7 @@ Le mosse possibili:
 
 Le mosse e le misure sono regole strutturali (§4.1); quanto essere severi è una regola editoriale.
 
-**[S]** Si impagina da solo dopo Converti, se l'impostazione è «da sola». Si chiede all'utente solo ciò che resta incerto.
+**[S]** Si impagina da solo alla fine di «Avvia», se l'impostazione è «da sola». Si chiede all'utente solo ciò che resta incerto.
 - **[S]** Un registro solo per progetto, sempre salvato, mai «chiuso». Si impagina solo ciò che è nuovo: le lezioni che il registro non ha o che sono cambiate dopo. Le decisioni prese restano.
 - **[S]** Rivedi impaginazione (⇧⌘R, solo quando c'è qualcosa) e Riepilogo impaginazioni. Ogni mossa si accetta, si lascia com'era, si manda all'agente o si risolve a mano, e si cambia quando si vuole. Ogni scelta va subito nei file.
   - «Chiudi» chiude e basta, e si ricompila solo se un file è cambiato.
@@ -325,15 +284,10 @@ Le mosse e le misure sono regole strutturali (§4.1); quanto essere severi è un
 - **[C]** Si taglia anche dopo la fine di un riquadro o di un elenco, senza riga vuota. Una didascalia non si separa dalla sua figura.
 - **[C]** Il controllo finale tocca e riferisce solo le lezioni del giro (prima toccava anche le altre).
 - **[C]** Aprire la revisione non impagina da sola le lezioni ancora da fare.
-- **[O]** Sessione a rami (`Branch`, `openBranch`, `rework`), comandi `redo/undo/repend/reset/ripristina`, `originali/` e `inizi/` per il reset, «Esci senza salvare» che aspetta il passo in corso. *→ Da ripensare: con la cronologia unica, i rami e i reset propri servono ancora?*
 
 ### 3.10 Errori e righe fuori misura
 - **[S]** Righe troppo larghe o troppo vuote: prima le mosse deterministiche, poi il modello. «Sistema» funziona su una lezione o su tutto.
-- **[S]** Errori di compilazione sistemati dal modello. Quando una lezione non fatta ha errori, nella barra in alto c'è «Risolvi errori» con il conto (il suggerimento dice quali lezioni): sistema le lezioni con errori, non quelle con sole righe fuori misura (decisione del 19/11/2026).
-- **[O]** `Hbox::fixHbox` con schede, proposte, giri; test golden con compilazioni vere.
-
-### 3.11 Riorganizza
-*→ Non c'è più (decisione del 29/11/2026): la struttura è una sola, per argomenti (§3.5).*
+- **[S]** Errori di compilazione sistemati dal modello. Quando una lezione ha errori, nella barra in alto c'è «Risolvi errori» con il conto (il suggerimento dice quali lezioni): sistema le lezioni con errori, non quelle con sole righe fuori misura (decisione del 19/11/2026).
 
 ### 3.12 Lavori: piano, esito, archivio
 - **[S]** Ogni lavoro con un punto di controllo ha un piano che si apre come documento fra le schede. Sono la fusione delle fonti, l'integrazione, i dubbi all'agente, Ricontrolla le figure e lo smistamento. Il piano contiene:
@@ -344,7 +298,6 @@ Le mosse e le misure sono regole strutturali (§4.1); quanto essere severi è un
   Ogni modifica si salva subito. C'è un tasto solo: «Avvia», oppure «Rivedi piano» se c'è un'istruzione o un commento. «Butta il piano» chiede conferma.
 - **[S]** Esito leggibile alla fine. «Chiudi e archivia» archivia solo i piani eseguiti, in `salvataggi/esiti/`, con l'esito e il piano seguito. Il gruppo «Esiti» si apre impaginato.
 - **[S]** I risultati che non dicono niente (impaginazione riuscita, figure inserite) sono una riga nella barra, non un esito.
-- **[O]** L'agente scrive `piano.json` e stampa la riga `TEXFIX: piano pronto` / `TEXFIX: esito pronto`; l'app la legge dall'output. *→ Da ripensare: un'app nativa può dare all'agente uno strumento per consegnare il piano invece di un protocollo a righe.*
 
 ### 3.13 Agente e chat
 - **[S]** L'agente della chat non lavora nella chat e non scrive file (decisione del 23/11/2026): legge, spiega e porta
@@ -366,11 +319,10 @@ Le mosse e le misure sono regole strutturali (§4.1); quanto essere severi è un
   - riaprire una chat riprende la sua sessione, oppure riparte con la conversazione nel prompt.
 - **[S]** **L'agente è isolato.** Vede solo il progetto e le regole e può usare gli strumenti del motore. Niente Python, `pdflatex`, git o `~/.claude`. Il prompt di sistema lo compone il programma (`core/Prompts`), con le regole del corso e lo stile.
 - **[S]** Ogni procedura apre una sua chat con il suo nome.
-- **[O]** È il CLI `claude` lanciato con `--setting-sources "" --disable-slash-commands --strict-mcp-config`. L'agente comunica con righe convenute (`TEXFIX: apri figure`, `TEXFIX: avanzamento N% — …`) e usa `texfix-cli` dalla shell. *→ Decisione D7: resta Claude Code locale (il CLI `claude`, con l'abbonamento dell'utente), per l'agente e per i worker. Decisione D2: `texfix-cli` serve solo all'agente, quindi non è più un programma per l'utente: diventa l'insieme di strumenti che l'app dà all'agente (la forma la sceglie l'architettura). Le righe convenute `TEXFIX:` sono da sostituire con strumenti.*
 
 ### 3.14 Cronologia (⌘Z, ⇧⌘Z)
 - **[S]** Un solo modo di tornare indietro. Si annullano e si ripetono i lavori, le decisioni e le modifiche a mano: Modifica › Annulla «…», Ripeti «…», Cronologia del progetto (vai a un passo).
-- **[S]** Un passo «Modifiche a mano» prima di ogni lavoro e uno con il nome del lavoro dopo. Converti con la sua impaginazione è un passo solo. All'apertura il primo passo è «Com'era all'apertura» oppure «Modifiche fuori da Texfix».
+- **[S]** Un passo «Modifiche a mano» prima di ogni lavoro e uno con il nome del lavoro dopo. Un lavoro di «Avvia», con la sua impaginazione, è un passo solo. All'apertura il primo passo è «Com'era all'apertura» oppure «Modifiche fuori da Texfix».
 - **[S]** Si seguono il main, `texfix.sty`, lo stile, `.latexmkrc`, `src/`, `imgs/`, `fonti/` e le decisioni in `salvataggi/`. Non si seguono `docs/`, la chat, i lavori, gli esiti e `build/`.
 - **[S]** Nell'editor ⌘Z resta del testo finché la sua pila ne ha, poi passa alla cronologia. Un ricaricamento da disco svuota la pila. Mentre un lavoro è in corso non si annulla niente. Una modifica dopo un annullamento toglie il «ripeti».
 - **[S]** La cronologia vale per una sessione: si butta alla chiusura, e all'apertura si butta quella rimasta da una chiusura sbagliata. Al massimo 200 passi.
@@ -378,9 +330,8 @@ Le mosse e le misure sono regole strutturali (§4.1); quanto essere severi è un
 
 ### 3.15 Impostazioni del progetto (⌘,)
 - **[S]** Il programma del corso (§3.5): sceglierlo, cambiarlo, toglierlo.
-- **[S]** Stile: Da studiare · Fedele. Qualità: Veloce · Bilanciata · Massima (oggi i profili `sonnet-low`, `default`, `opus-medium`). Figure delle scansioni: Ridisegna · Ritaglia. Figure dei `.tex`: Tieni · Ridisegna. Impaginazione: da sola · quando lo chiedo.
+- **[S]** Stile: Da studiare · Fedele. Qualità: Veloce · Bilanciata · Massima. Figure delle scansioni: Ridisegna · Ritaglia. Figure dei `.tex`: Tieni · Ridisegna. Impaginazione: da sola · quando lo chiedo.
 - **[S]** Il profilo del progetto (le regole editoriali e le regole in più, §4.1): entra in ogni prompt che scrive o giudica il contenuto e l'agente lo legge. Lo segue la cronologia.
-- *«Fatta» (una lezione segnata come finita, che i lavori non toccano) non c'è più: decisione dell'utente del 30/11/2026. Ciò che resta da rivedere lo dicono i Rivedi.*
 
 ### 3.16 Version control
 - **[S]** Una scheda fissa accanto a Progetto, con il numero delle modifiche nel titolo. Inizializza, commit (con conferma), cronologia, differenze affiancate. Nei progetti di appunti git lo usa solo l'utente.
@@ -404,14 +355,13 @@ Le mosse e le misure sono regole strutturali (§4.1); quanto essere severi è un
   si azzera, come lo dicono le chiamate fatte (niente chiamate in più); mentre si lavora, a questo ritmo quando arriverebbe
   il limite, anche nella finestra del lavoro di «Avvia» e in Attività, con un avviso se prima della fine del lavoro
   (decisione del 23/11/2026).
-- **[O]** La pausa manda SIGSTOP ai processi e ai figli. *→ Decisione D6: la pausa sparisce; bastano «Ferma» e «Riprendi».*
 
 ### 3.18 Blocchi e tag di provenienza
 - **[S]** Ogni unità di una lezione (box, figura, tratto di testo) ha prima un marcatore con id stabile, fonte e pagina (o righe di un `.tex`). L'id resta della lezione d'origine anche se il blocco cambia file. La pipeline lo scrive; quelli che mancano li aggiunge il programma dopo una fusione. Righe vuote, commenti e righe di struttura non sono blocchi.
 - **[S]** Tag di provenienza nel PDF (sigla della fonte sulla cornice della box), da mostrare o nascondere, tutti o per sigla, con legenda. *Decisione D5: restano, ma ripensati in modo più sensato e integrato. Spunto: i marcatori dei blocchi sanno già fonte e pagina di ogni unità, quindi i tag potrebbero nascere da lì invece che da un meccanismo a parte, e collegarsi alla fonte (clic sul tag → la pagina della fonte).*
 
 ### 3.19 Interfaccia **[S]**
-- **Un tema solo** (chiaro e scuro, segue il sistema) con colori e misure in un posto. *[O] Oggi prende i pastelli e gli angoli arrotondati di `styles`; con lo stile facoltativo il tema dell'app è suo.*
+- **Un tema solo** (chiaro e scuro, segue il sistema) con colori e misure in un posto. Il tema dell'app è suo, non quello dello stile.
 - **Tutto ci sta, su ogni schermo.** Le finestre non superano lo schermo e non scendono sotto 480×380; il contenuto scorre e i tasti in fondo restano visibili. Il testo non esce mai dal bordo: va a capo o si accorcia con «…», mai i tasti. Il pannello Progetto non scende sotto 200 px (all'avvio 240–300), la chat non sotto 280 px.
 - **Scorrimento liscio**, fermo ai bordi, senza rimbalzi, senza campi che si prendono la rotella dentro una pagina che scorre.
 - **La barra in alto**: fissi solo ▶ File e ▶▶ Tutto (Compila), «Smista» accanto ad Aggiungi materiale quando c'è da smistare. I quattro «Rivedi» compaiono solo quando c'è qualcosa da decidere.
@@ -419,25 +369,12 @@ Le mosse e le misure sono regole strutturali (§4.1); quanto essere severi è un
 - **Ciò che non si può fare è spento**, e la scorciatoia arriva comunque all'azione, che dice perché non può. Le condizioni leggono la memoria, non il disco.
 - **Pannelli fissi**, niente staccare. A sinistra un pannello con due linguette (Progetto, Version control); chiuso diventa un'icona al bordo. La chat chiusa è un tasto in alto a destra. Il pannello in basso chiuso si riapre dalla barra di stato.
 - **[C]** *(se si salva la disposizione delle finestre)* Uno stato salvato di una versione precedente si scarta. Prima faceva chiudere la finestra all'avvio.
-- **[O]** Widgets per editor, PDF, albero e revisioni; QML per chat, Converti, benvenuto, attività, piano e Rivedi; ponte `Qml::widget/dialog`. *→ Decisione D4: QML dove possibile, Widgets solo dove servono davvero (editor, PDF); se l'architettura trova un approccio migliore e più sensato, si sceglie quello, motivandolo.*
 
 ---
 
 ## 4. Regole e stile
 
-Anche le regole e il legame con `styles` vengono dalle skill: vanno riorganizzati, non riportati.
-
 ### 4.1 Le regole: strutturali nell'app, editoriali nelle preferenze
-
-**[O]** Oggi `regole/` sono circa 1400 righe in markdown:
-- 8 file di convenzioni;
-- `distillazione.md` e `impaginazione.md`;
-- le procedure dell'agente (`guida`, `lavori`, `distill`, `reorganize`, `revisione-box`, `review_all`, `ritaglio`);
-- i prompt dei worker, con interruttori `{{#x}}` e segnaposto `@CONV:n@`;
-- `srctag.tex`.
-
-Tutto è mescolato: ciò che serve al programma per funzionare sta accanto a come l'utente vuole i suoi appunti, e
-molte procedure spiegano all'agente comandi da terminale.
 
 **[S]** Le regole si dividono in due:
 
@@ -451,8 +388,7 @@ molte procedure spiegano all'agente comandi da terminale.
 - **[S]** Le regole editoriali sono un **profilo** (cinque sezioni che parlano di ruoli, più le regole in più): i predefiniti di Texfix, la libreria dell'utente (nelle Preferenze) e la copia del progetto, che si legge e si cambia sezione per sezione nella sua finestra, si riporta al profilo da cui viene, si salva nella libreria o si esporta. Un `CLAUDE.md` nella radice del progetto non serve più come meccanismo a parte.
 - **[S]** Le regole editoriali che dipendono dallo stile (quale box per che cosa, i rimandi come tag, la notazione con le macro dello stile) vengono dallo stile del progetto (§4.2), non da un testo fisso.
 - **[S]** I prompt dei worker e le istruzioni dell'agente si compongono da tre parti: la parte strutturale (dall'app), le regole editoriali (Preferenze e progetto) e le convenzioni dello stile. Nessun prompt ricopia una regola: la cita una volta.
-- **[S]** Le procedure dell'agente che oggi spiegano comandi (`texfix-cli …`) diventano descrizioni di strumenti (D2) e si riducono a ciò che serve per decidere.
-- **[O]** Varianti `v2`/`v3` dei prompt per versioni di `styles`. *→ Spariscono: lo stile del progetto dice ciò che serve.*
+- **[S]** Le procedure dell'agente sono descrizioni di strumenti (D2), ridotte a ciò che serve per decidere.
 
 ### 4.2 Lo stile del progetto: `styles` facoltativo e importabile
 
@@ -493,8 +429,8 @@ cronologia.
 
 **[S]** **Ciò che è di Texfix esce da `styles` ed entra in Texfix.** Funziona con qualunque stile, aggiunto dal
 programma al preambolo (`texfix.sty`, che carica lo stile del progetto):
-- i **tag di provenienza** (oggi `regole/srctag.tex` e il blocco `tag-provenienza`), ripensati come da D5;
-- la **diagnostica dell'impaginazione** (oggi solo per le box: `\AllowBoxBreak`, `\BoxBreakWarnings…`, i segni di rottura): deve vedere i problemi del §3.9 con qualunque stile, anche senza box;
+- i **tag di provenienza**, ripensati come da D5 (li disegna la vista del PDF, §3.18);
+- la **diagnostica dell'impaginazione** (nella vecchia app solo per le box): vede i problemi del §3.9 con qualunque stile, anche senza box;
 - le **aggiunte e correzioni** dichiarate (`addedtext`, `correction`): servono a «Rivedi correzioni»; il loro aspetto si adatta allo stile;
 - i **segnaposto delle figure** (`\imgslot`) e `\lezione{N}{data}`;
 - la **diagnostica delle righe** (`\MathWarningsOn/Off`, `\overfullrule`) usata per trovare le righe fuori misura.
@@ -518,7 +454,6 @@ stile si separano bene: con questo profilo la nuova app deve scrivere appunti co
 
 ## 5. Prove e accettazione
 
-- **[O]** `tests/golden/` della vecchia app: uscite di riferimento del motore (assemblaggio, figure, oltre 8000 casi delle funzioni pure, hbox con compilazioni vere, prompt resi). *→ Con regole e stile riorganizzati (§4) molte uscite cambiano per scelta: valgono come riferimento per le funzioni pure e per i comportamenti che non dipendono dallo stile e dai prompt; per il resto la nuova app scrive i suoi test.*
 - **[S]** Prove senza mani dell'interfaccia: foto della finestra dopo una sequenza di gesti, anteprime dei singoli pannelli, preferenze di prova separate da quelle vere. La forma la decide l'architettura.
 - **[S]** Misure (`./build.sh misure`, `texfix_bench`): i tempi di ciò che l'interfaccia rifà spesso non devono peggiorare.
 - **[S]** Mai provare su un documento vero: il progetto di prova o una copia.
@@ -543,16 +478,18 @@ motivo nuovo.
 
 ---
 
-## 7. Decisioni dell'utente (14/11/2026)
+## 7. Decisioni dell'utente
+
+Le prime, del 14/11/2026:
 
 | | Domanda | Decisione |
 |---|---|---|
 | D1 | Progetti di prima | Niente da migrare: i progetti esistenti restano alla vecchia app. La nuova sceglie il suo formato. |
 | D2 | `texfix-cli` dal terminale | Serve solo all'agente: diventa strumenti per l'agente, non un programma per l'utente. |
 | D3 | Lavori dopo la chiusura | Chiusa l'app, tutto si ferma; alla riapertura il lavoro riprende senza ripagare. |
-| D4 | Interfaccia | QML, Widgets solo dove servono; un approccio migliore e motivato è benvenuto. |
-| D5 | Tag di provenienza | Restano, ripensati in modo più sensato e integrato. |
-| D6 | Pausa | Tolta: bastano Ferma e Riprendi. |
+| D4 | Interfaccia | Tutta in Qt Quick, anche editor e PDF: un tema solo e una scena sola. |
+| D5 | Tag di provenienza | Restano, disegnati dalla vista del PDF e non scritti nel documento (confermato il 15/11/2026). |
+| D6 | Pausa | Niente processi sospesi: bastano Ferma e Riprendi. Il lavoro di «Avvia» si mette in pausa smettendo di far partire chiamate (23/11/2026). |
 | D7 | Agente | Claude Code locale (il CLI `claude`). |
 
 Decisioni aggiunte lo stesso giorno: le regole si dividono fra strutturali (nell'app) ed editoriali (nelle
@@ -560,17 +497,15 @@ Preferenze); `styles` diventa facoltativo e importabile, con uno stile predefini
 Texfix esce da `styles` (§4).
 
 Decisioni successive (14/11/2026):
-- uno stile alla volta o nessuno; cambiare stile riconverte il progetto;
+- uno stile alla volta; cambiare stile riconverte il progetto;
 - l'agente può modificare o creare lo stile del progetto;
 - **D8, D9**: all'importazione e alla riconversione l'app fa domande all'utente, che risponde;
-- **D10**: senza stile il progetto è un classico documento LaTeX matematico *(→ superata: un progetto ha sempre uno stile, e nasce con `science_default`)*;
+- **D10**: lo stile predefinito è un classico documento LaTeX (`article` con `amsthm`, senza colori); un progetto ha sempre uno stile, e nasce con quello del suo profilo;
 - il progetto di prova usa il nuovo `styles` con preferenze che riproducono la vecchia Texfix, e diventa il primo profilo di partenza;
 - l'impaginazione vale per tutto il documento, non solo per le box (§3.9).
 
 Decisioni del 18/11/2026 (§3.4, §3.5): una porta sola per il materiale, Aggiungi materiale, con il piano sempre mostrato;
-il progetto è per data o per argomento, scelto alla creazione e cambiabile quando si vuole *(→ superata il 29/11/2026: solo
-per argomenti)*; il riconoscimento usa il
-modello a ogni aggiunta, ma niente fallisce in silenzio; si smista per concetti, con il grafo delle intersezioni in cima
+niente fallisce in silenzio; si smista per concetti, con il grafo delle intersezioni in cima
 al piano, e la qualità viene prima del costo.
 
 Decisioni del 23/11/2026 (§3.4): Aggiungi materiale mette solo in arrivo, senza far partire niente; il riconoscimento e
@@ -583,31 +518,11 @@ pezzo dentro un argomento; le fonti usate stanno in due cartelle, `fonti/usate/`
 
 Decisione del 30/11/2026: non c'è più la lezione «fatta»; i lavori trattano tutte le lezioni allo stesso modo.
 
-Le domande D8–D10 come erano poste:
-- **D8. Come Texfix conosce uno stile importato.** (a) Lo stile porta un piccolo file di descrizione (ambienti e ruoli, macro, colori) accanto al `.sty`; `styles` lo avrà, per gli altri lo si scrive all'importazione. (b) All'importazione Texfix legge il `.sty`, trova ambienti e macro, il modello propone i ruoli e l'utente li conferma; il risultato si salva come in (a). Proposta: (b), che produce (a), così ogni stile funziona e quelli già descritti non costano niente.
-- **D9. Cambiare stile a lezioni già scritte.** Riscrivere gli ambienti secondo i ruoli, con un passo di cronologia, va bene? Che cosa si fa di un ambiente senza corrispondente: lo sceglie l'utente caso per caso, o si usa il riquadro generico?
-- **D10. Lo stile predefinito.** «Semplice e classico» come `amsthm` su `article` (teoremi in corsivo, dimostrazioni con ∎, nessun colore), o con riquadri leggeri? Un esempio di documento che ti piace aiuterebbe.
-
-Le domande come erano poste:
-
-- **D1. Progetti di prima.** Hai ancora progetti nel formato precedente al 10/11/2026 (`docs/to_be_converted`, seed delle figure, salvataggi in `docs/` o `build/`, dubbi come stringhe)? Se no, la nuova app legge solo il formato del §2 e tutte le migrazioni spariscono. Se sì, quali progetti?
-- **D2. `texfix-cli` dal terminale.** Lo usi tu, o serve solo all'agente? Se serve solo all'agente, può diventare un insieme di strumenti dati all'agente direttamente.
-- **D3. Lavori che sopravvivono alla chiusura.** Oggi una conversione continua anche se chiudi Texfix. Ti serve, o basta che riprenda da dove era (senza ripagare) alla riapertura?
-- **D4. Interfaccia.** Va bene tutta in QML (più semplice da tenere coerente), tenendo i Widgets solo dove servono davvero (editor, PDF)?
-- **D5. Tag di provenienza nel PDF.** Li usi ancora?
-- **D6. Pausa** (sospendere un lavoro e riprenderlo). La usi, o basta «Ferma» e «Riprendi»?
-- **D7. Agente.** Resta il CLI `claude` (usa il tuo abbonamento) o si passa all'Agent SDK? Il CLI con l'abbonamento è probabilmente la scelta giusta per i costi; chiedo per conferma.
+Decisione del 01/12/2026: le macro dell'autore restano in testa a ogni pezzo di un `.tex`, così ogni pezzo si legge da solo.
 
 ---
 
-## 8. Cosa non è ancora verificato
+## 8. La vecchia app come riferimento
 
-Questa specifica viene dalla documentazione, dalla cronologia e dalle intestazioni, non dalla lettura riga per riga di
-tutti i 36.000 righe. Prima di scrivere ciascun modulo nuovo si legge il suo corrispondente vecchio per:
-- lo schema esatto dei JSON del §2;
-- gli stadi di Converti e cosa passa fra loro (`Pipe.cpp`, `PipeCtx`, `Worker`);
-- le mosse dell'impaginazione e le cuciture (`BoxFixCore`, `BoxFixLesson`, `regole/impaginazione.md`);
-- le mosse deterministiche delle righe (`Hbox`);
-- i comandi di `texfix-cli` usati dall'agente (`regole/agente/*.md`).
-
-Un caso limite trovato lì si aggiunge al §3 con il suo segno **[C]** e la sua condizione.
+Quando un dettaglio manca qui, si legge il codice della vecchia app (`../texfix`) prima di scrivere il modulo
+corrispondente, senza copiarlo. Un caso limite trovato lì si aggiunge al §3 con il suo segno **[C]** e la sua condizione.
