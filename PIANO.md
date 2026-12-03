@@ -551,10 +551,11 @@ Il passo dopo comincia solo quando il precedente è fatto, salvo dove è detto.
     - [x] **I titoli della scaletta** (02/12/2026, guardati sulle 18 lezioni della prova, senza spendere): ogni argomento ha
       sottosezioni del suo tema, nessuna presa dal resto di una pagina. Una piccolezza: in arg4 `Capacit\`a`, l'accento
       alla maniera del `.tex` dell'autore: la regola strutturale del sorgente ora chiede le lettere accentate.
-    - [ ] **Un argomento solo più svelto.** «Impagina di nuovo» su una lezione non ha il parallelo fra lezioni. Le prove
-      di una mossa si potrebbero compilare insieme, ma oggi ogni prova scrive la lezione stessa e la misura legge quella:
-      servirebbero copie della lezione con il loro nome per SyncTeX. Una lezione ora costa 14–30 s (prima 27–99): rinviato
-      finché non serve, perché le mosse di una lezione dipendono una dall'altra e il guadagno sarebbe una parte.
+    - [x] **Un argomento solo più svelto: deciso di no** (03/12/2026). Le prove di una mossa si potrebbero compilare
+      insieme solo in copie del progetto (la lezione si riscrive a ogni prova e SyncTeX la cerca con il suo nome): tutta
+      l'impaginazione dovrebbe passare un progetto per prova. Le mosse di una lezione dipendono una dall'altra, quindi il
+      guadagno sarebbe una parte di 14–30 s, contro un cambiamento grosso nel modulo più delicato. Si riapre se
+      «Impagina di nuovo» su una lezione sola risulta lento nell'uso vero.
     - [x] **Su Linux e Windows** (02/12/2026). La CI ha trovato due cose su Windows: `synctex_parser` con MSVC si aspetta
       la macro `ATTRIBUTE_FORMAT_PRINTF` degli header di TeX Live (`cmake/synctex_msvc.h`, vuota) e vuole `shlwapi`. Ora è
       verde sui tre sistemi, e `fastCompileExact` passa anche su Linux e Windows: il formato è identico anche lì.
@@ -568,3 +569,36 @@ Il passo dopo comincia solo quando il precedente è fatto, salvo dove è detto.
       diventa una voce qui. Fatto il 02/12/2026:
       oltre alle frecce e ai dubbi sui disegni (sistemati), le revisioni funzionano.
     - [ ] **L'utente crea il progetto vero.**
+
+## Idee da valutare (brainstorm del 03/12/2026)
+
+Non sono voci da fare: si decidono con l'utente, e quelle scelte diventano un passo.
+
+**Costi del modello**
+- **La verifica dei blocchi di un `.tex`** (2,12 $ su 10 nella conversione della prova): un `.tex` d'autore ha già la
+  struttura e le formule giuste; verificare solo i blocchi con figure o formule riscritte, o con il modello più piccolo.
+- **La trascrizione** (6,59 $): blocchi più grandi per chiamata (meno istruzioni ripetute), e la memoria temporanea di
+  Claude per le regole e lo stile, uguali in ogni chiamata dello stesso lavoro.
+- **Una stima per fonte** nel piano («questa fonte costa 3 $»), per scegliere che cosa saltare prima di spendere.
+
+**Revisioni**
+- **Rivedi figure: 161 figure tutte «scritta»**, anche quelle col codice dell'autore tenuto com'è. Distinguere le figure
+  dell'autore (resa identica all'originale) da quelle disegnate dal modello, e proporre «Accetta tutte quelle
+  dell'autore».
+- **Rivedi correzioni: 63** (32 correzioni, 31 aggiunte). Ordinarle per importanza (una correzione di un errore di
+  calcolo prima di un'aggiunta di una frase), e un riassunto per argomento.
+- **Impaginazione: 14 segnalate su 105.** Le più comuni: un riquadro senza una cucitura dove spezzarlo, un elenco che a
+  capo lascia troppo vuoto. Una mossa che stringe di poco gli spazi interni di un riquadro.
+
+**Velocità**
+- **Impaginare ogni argomento appena «Avvia» l'ha finito**, invece che tutti alla fine: il lavoro finisce prima.
+- **Le prove del motore in parallelo** (oggi 3 minuti una dopo l'altra): divise in gruppi che girano insieme.
+
+**Per chi sviluppa**
+- **CLAUDE.md è di 80 KB** (circa 20 mila token), letto a ogni richiesta di ogni sessione di Claude Code: il resoconto
+  dello «Stato» si può spostare in un file a parte, letto solo quando serve. Meno costo e più spazio per il lavoro.
+
+**Archivio**
+- **«Chiudi e archivia» butta il piano** (`piano.json`): resta l'esito in Markdown, ma il grafo e le scelte non si
+  riaprono più. Tenerlo nell'archivio, per rivedere perché un concetto è andato in un posto.
+
