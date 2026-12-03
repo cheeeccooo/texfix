@@ -51,6 +51,8 @@ Rectangle {
 
     function file(path) { return Workspace.fileUrl(path, true) }
     function stateText(row) {
+        if (row.author)
+            return "dal codice dell'autore, com'era"
         return ({ disegnata: "disegnata", ritagliata: "ritagliata dalla fonte", scritta: "scritta nella lezione",
                   da_inserire: "da inserire" })[row.state] || row.state
     }
@@ -76,6 +78,14 @@ Rectangle {
         stage: figureStage
         choices: figureChoices
         lessonActions: lessonButtons
+        TxButton {
+            // le figure col disegno dell'autore com'era: nella prova generale erano quasi tutte, e si guardavano una per una
+            readonly property int count: root.items.filter(i => i.type === "figure" && i.author && !root.accepted(i)).length
+            visible: count > 0
+            text: "Accetta quelle dell'autore (" + count + ")"
+            hint: "Il loro disegno è il codice dell'autore, com'era nella fonte"
+            onClicked: Workspace.acceptAllFigures("", true, true)
+        }
         TxButton {
             text: "Accetta tutte"
             enabled: root.items.some(i => i.type === "figure" && !root.accepted(i))

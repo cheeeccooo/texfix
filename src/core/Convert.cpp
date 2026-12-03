@@ -300,7 +300,7 @@ QJsonObject Convert::chunk(const Work &work, int k, Model &model) const
 
     QJsonObject verdict;
     try {
-        verdict = Model::json(model.ask("verify", prompts::verify(m_settings) + (work.isTex ? prompts::texVerify() : QString()),
+        verdict = Model::json(model.ask(work.isTex ? "verifytex" : "verify", prompts::verify(m_settings) + (work.isTex ? prompts::texVerify() : QString()),
                                         parts("Check this transcription of your pages:\n```latex\n" + result.value("tex").toString() + "\n```"), tag)).toObject();
     } catch (const std::exception &) {                 // una verifica non riuscita non ferma la lezione
         rethrowStops();

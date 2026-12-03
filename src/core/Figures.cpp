@@ -786,6 +786,71 @@ int adopt(const Project &project, const Style &style)
     return n;
 }
 
+namespace {
+// Il codice dei disegni (tikzpicture, circuitikz) di un testo, senza commenti né spazi: due scritture dello stesso
+// disegno, rientrate o asciugate in modo diverso, sono uguali
+QString drawingsOf(const QString &tex)
+{
+    static const RE env(R"(\\begin\{(tikzpicture|circuitikz)\}.*?\\end\{\1\})", RE::DotMatchesEverythingOption);
+    QString out;
+    QString plain;
+    for (const QString &line : tex.split('\n'))
+        plain += uncommented(line).toString() + '\n';
+    for (auto it = env.globalMatch(plain); it.hasNext();) {
+        QString code = it.next().captured(0);
+        code.remove(QRegularExpression(R"(\s+)"));
+        out += code;
+    }
+    return out;
+}
+QString withoutSpaces(const QString &tex)
+{
+    QString plain;
+    for (const QString &line : tex.split('\n'))
+        plain += uncommented(line).toString();
+    plain.remove(QRegularExpression(R"(\s+)"));
+    return plain;
+}
+}
+
+bool fromAuthor(const Project &project, const QString &id, const QString &known)
+{
+    const QString lesson = known.isEmpty() ? lessonOf(project, id) : known;
+    if (lesson.isEmpty())
+        return false;
+    const QStringList lines = files::read(project.path(lesson)).split('\n');
+    int begin = -1, end = -1;
+    if (!span(lines, id, &begin, &end))
+        return false;
+    const QString drawings = drawingsOf(lines.mid(begin, end - begin + 1).join('\n'));
+    if (drawings.isEmpty())
+        return false;
+    // la fonte del blocco: il marcatore più vicino sopra la figura
+    QString source;
+    for (int k = begin; k >= 0 && source.isEmpty(); --k)
+        if (const auto m = blocks::markerOf(lines[k]))
+            source = sources::find(project, blocks::sourceName(m->source));
+    if (source.isEmpty() || Pages::kindOf(source) != "tex")
+        return false;
+    // il testo della fonte senza spazi, una volta per file (data e dimensione): Rivedi figure rilegge spesso
+    static QMutex lock;
+    static QHash<QString, std::pair<QString, QString>> sourceText;
+    const QFileInfo info(project.path(source));
+    const QString stamp = QStringLiteral("%1 %2").arg(info.lastModified().toMSecsSinceEpoch()).arg(info.size());
+    QString text;
+    {
+        const QMutexLocker locked(&lock);
+        if (const auto it = sourceText.constFind(info.absoluteFilePath()); it != sourceText.cend() && it->first == stamp)
+            text = it->second;
+    }
+    if (text.isEmpty()) {
+        text = withoutSpaces(files::read(info.absoluteFilePath()));
+        const QMutexLocker locked(&lock);
+        sourceText.insert(info.absoluteFilePath(), {stamp, text});
+    }
+    return text.contains(drawings);
+}
+
 QString code(const Project &project, const QString &id, const QString &known)
 {
     const QString lesson = known.isEmpty() ? lessonOf(project, id) : known;

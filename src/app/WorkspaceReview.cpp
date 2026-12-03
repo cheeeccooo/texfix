@@ -235,7 +235,8 @@ QVariantList Workspace::figureItems(const QString &only) const
                            {"line", at.line}, {"render", figures::rendered(m_project, f.id, at.lesson)}, {"piece", at.piece},
                            {"original", figures::originalPath(m_project, f)}, {"pageImage", origin == "fonte" ? figures::pageImage(m_project, f, false) : QString()},
                            {"hasDrawing", f.state == "disegnata" || !figures::drawing(m_project, f.id).isEmpty()},
-                           {"box", box}, {"erase", erase}, {"drawing", drawing.contains(f.id)}};
+                           {"box", box}, {"erase", erase}, {"drawing", drawing.contains(f.id)},
+                           {"author", origin.isEmpty() && figures::fromAuthor(m_project, f.id, at.lesson)}};
     }
     return out;
 }
@@ -399,17 +400,19 @@ void Workspace::acceptFigure(const QString &id, bool accepted)
 }
 
 // Accetta (o riapre) tutte le figure di una lezione; con la lezione vuota, tutte quelle del progetto.
-void Workspace::acceptAllFigures(const QString &lesson, bool accepted)
+void Workspace::acceptAllFigures(const QString &lesson, bool accepted, bool authorOnly)
 {
     if (!hasProject())
         return;
     checkpoint(QStringLiteral("Modifiche a mano"));
     for (const figures::Figure &f : figures::all(m_project)) {
         const QString in = figures::lessonOf(m_project, f.id);
-        if (!in.isEmpty() && (lesson.isEmpty() || in == lesson) && (f.decision == "accettata") != accepted)
+        if (!in.isEmpty() && (lesson.isEmpty() || in == lesson) && (f.decision == "accettata") != accepted
+            && (!authorOnly || (figures::origin(m_project, f).isEmpty() && figures::fromAuthor(m_project, f.id, in))))
             figures::decide(m_project, f.id, accepted);
     }
-    checkpoint(accepted ? QStringLiteral("Figure accettate") : QStringLiteral("Figure riaperte"));
+    checkpoint(accepted ? (authorOnly ? QStringLiteral("Figure dell'autore accettate") : QStringLiteral("Figure accettate"))
+                        : QStringLiteral("Figure riaperte"));
     refreshTree();
 }
 

@@ -253,7 +253,8 @@ public:
     Q_INVOKABLE void renderFigures();
     Q_INVOKABLE void renderDrawing(const QString &lesson, int line);   // il disegno attorno al passo di un dubbio
     Q_INVOKABLE void acceptFigure(const QString &id, bool accepted);
-    Q_INVOKABLE void acceptAllFigures(const QString &lesson, bool accepted);
+    // authorOnly: solo le figure col disegno dell'autore com'era (figures::fromAuthor)
+    Q_INVOKABLE void acceptAllFigures(const QString &lesson, bool accepted, bool authorOnly = false);
     Q_INVOKABLE void useDrawing(const QString &id);
     Q_INVOKABLE void cropFigure(const QString &id, const QVariantList &box, const QVariantList &erase);
     // «Ricontrolla con le fonti»: l'agente rilegge le fonti e propone un piano.

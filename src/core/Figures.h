@@ -76,6 +76,10 @@ int unadopted(const Project &project, const Style &style);
 QString caption(const Project &project, const Style &style, const QString &id, const QString &lesson = {});
 // Il codice della figura nella lezione (fra il \begin con il segno e il suo \end).
 QString code(const Project &project, const QString &id, const QString &lesson = {});
+// Vero se il disegno della figura è quello dell'autore, com'era: il suo codice (senza commenti né spazi) sta tale e quale
+// nel .tex che il marcatore del suo blocco nomina. Così Rivedi figure lo sa anche per le figure tenute con «Tieni il
+// codice» o copiate dall'agente, che il registro conosce solo come «scritta».
+bool fromAuthor(const Project &project, const QString &id, const QString &lesson = {});
 // Da dove viene: «fonte» (una pagina di una fonte, con il riquadro), «autore» (il codice di un .tex di un altro autore,
 // ridisegnato), vuoto (scritta così).
 QString origin(const Project &project, const Figure &figure);

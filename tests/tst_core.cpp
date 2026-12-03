@@ -4127,6 +4127,38 @@ private slots:
     }
 
     // «Ridisegno le figure» nel motore: la coda si riempie anche mentre gira (una figura una volta), ogni figura pronta lo
+    // Chi fa che cosa: la verifica di un blocco da un .tex il modello più piccolo (salvo la qualità massima), la mappa il
+    // più forte, il resto quello di mezzo.
+    void modelChoice()
+    {
+        QCOMPARE(Model::modelFor("bilanciata", "verifytex"), QString("claude-haiku-5-5"));
+        QCOMPARE(Model::modelFor("massima", "verifytex"), QString("claude-opus-5-5"));
+        QCOMPARE(Model::modelFor("bilanciata", "verify"), QString("claude-sonnet-5-5"));
+        QCOMPARE(Model::modelFor("bilanciata", "map"), QString("claude-opus-5-5"));
+        QCOMPARE(Model::roleOf("verifytex", "x"), Model::roleOf("verify", "x"));
+    }
+
+    // Una figura col disegno dell'autore com'era (rientrato e senza commenti, ma lo stesso codice) si riconosce dalla fonte
+    // che il marcatore del suo blocco nomina; una ridisegnata no.
+    void figuresFromAuthor()
+    {
+        QTemporaryDir dir;
+        const QString root = dir.filePath("prova");
+        QCOMPARE(Project::create(root), QString());
+        const Project p(root);
+        QString main = files::read(p.path("main.tex"));
+        files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/src1.tex}\n\\end{document}"));
+        files::write(p.path("fonti/usate/libro.tex"), "\\begin{document}\n\\begin{figure}\n\\begin{tikzpicture} % il quadrato\n"
+                                                       "\\draw (0,0) rectangle (1,1);\n\\end{tikzpicture}\n\\end{figure}\n\\end{document}\n");
+        files::write(p.path("src/src1.tex"), "\\section{S}\n% @L1.1 · libro.tex\n\\begin{figure}\n    \\centering\n    \\begin{tikzpicture}\n"
+                                             "        \\draw (0,0)   rectangle (1,1);\n    \\end{tikzpicture}\n\\end{figure}\n\n"
+                                             "% @L1.2 · libro.tex\n\\begin{figure}\n    \\centering\n    \\begin{tikzpicture}\n"
+                                             "        \\draw (0,0) circle (1);\n    \\end{tikzpicture}\n\\end{figure}\n");
+        QCOMPARE(figures::adopt(p, Style::classic()), 2);
+        QVERIFY(figures::fromAuthor(p, "src1-01"));
+        QVERIFY(!figures::fromAuthor(p, "src1-02"));
+    }
+
     // dice, alla fine i conti; niente resta «in disegno».
     void figureQueue()
     {

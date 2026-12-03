@@ -45,6 +45,7 @@ struct Slot {                                          // un posto fra le chiama
 
 const char *const SONNET = "claude-sonnet-5-5";
 const char *const OPUS = "claude-opus-5-5";
+const char *const HAIKU = "claude-haiku-5-5";
 
 }
 
@@ -238,6 +239,10 @@ QString Model::modelFor(const QString &quality, const QString &stage)
 {
     if (quality == "massima")
         return OPUS;
+    // la verifica di un blocco scritto da un .tex: il confronto è fra due testi LaTeX, la fonte ha già struttura e formule;
+    // basta il modello più piccolo (nella prova generale le verifiche erano 2,12 $ su 10 della conversione, quasi tutte .tex)
+    if (stage == "verifytex")
+        return HAIKU;
     if (quality == "bilanciata" && stage == "figure")  // le figure della qualità bilanciata le disegna il modello più forte
         return OPUS;
     if (quality != "veloce" && stage == "map")         // la mappa dei concetti è un giudizio su tutto il corso: il più forte
@@ -263,7 +268,7 @@ QString Model::roleOf(const QString &stage, const QString &tag)
         return tag.endsWith(" titolo") ? QStringLiteral("Titolo") : QStringLiteral("Scaletta");
     if (stage == "transcribe")
         return tag.endsWith(" correzione") ? QStringLiteral("Correzione dopo la verifica") : QStringLiteral("Trascrizione");
-    if (stage == "verify")
+    if (stage == "verify" || stage == "verifytex")
         return QStringLiteral("Verifica");
     if (stage == "figure")
         return QStringLiteral("Figura");
