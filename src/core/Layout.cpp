@@ -541,10 +541,12 @@ bool breakInside(const Project &project, const Style &style, const QString &file
     if (Compiler::compileSync(project, file, control).hasErrors())
         return false;
     const Geometry g = geometryOf(project, style, file);
-    const Where start = whereIs(project, g, file, block.line);
+    const Where start = whereStarts(project, g, file, block.line);
     if (!start.ok)
         return false;
-    // la prima riga del riquadro che cade nella colonna dopo (le colonne crescono con le righe: si cerca a metà)
+    // la prima riga del riquadro che finisce nella colonna dopo (le colonne crescono con le righe: si cerca a metà). Una
+    // riga del sorgente può essere un paragrafo intero a cavallo delle due colonne: è lei che passa, e la cucitura giusta
+    // è quella prima di lei; contata dove comincia, si spezzerebbe dopo e la colonna nuova resterebbe quasi vuota
     int low = block.line, high = block.endLine - 1;
     while (low < high) {
         if (control)
@@ -553,7 +555,7 @@ bool breakInside(const Project &project, const Style &style, const QString &file
         Where w;
         for (int line = middle; line >= low && !w.ok; --line)      // una riga che non lascia segno: quella prima
             if (const QString t = lines[line - 1].trimmed(); !t.isEmpty() && !t.startsWith('%'))
-                w = whereIs(project, g, file, line);   // una riga vuota SyncTeX la mette dove comincia ciò che segue: la
+                w = whereEnds(project, g, file, line); // una riga vuota SyncTeX la mette dove comincia ciò che segue: la
                                                        // cucitura su cui cade già il salto sembrerebbe oltre, e si
                                                        // spezzerebbe alla cucitura prima lasciando un vuoto
         if (w.ok && w.slot > start.slot)
@@ -586,10 +588,10 @@ bool breakInside(const Project &project, const Style &style, const QString &file
             if (Compiler::compileSync(project, file, control).hasErrors())
                 return false;
             const Geometry after = geometryOf(project, style, file);
-            const Where tail = whereIs(project, after, file, last);
+            const Where tail = whereEnds(project, after, file, last);
             Where head;
             for (int line = seam + 3; line <= seam + 6 && line <= lines.size() && !head.ok; ++line)
-                head = whereIs(project, after, file, line);
+                head = whereStarts(project, after, file, line);
             hole = tail.ok ? 1 - tail.bottom : 1;
             return tail.ok && head.ok && head.slot > tail.slot && hole <= HOLE_OK;
         });
@@ -771,7 +773,7 @@ bool shrink(const Project &project, const Style &style, const QString &file, con
             const Where start = unitWhere(project, style, g, file, block.kind, block.line, block.endLine + 2);   // due righe in più
             Where end;
             for (int line = previous.endLine; line >= previous.line && !end.ok; --line)
-                end = whereIs(project, g, file, line);
+                end = whereEnds(project, g, file, line);
             return start.ok && end.ok && start.slot == end.slot && wideLines(project, file) <= wideBefore;
         });
         if (good) {
@@ -850,7 +852,7 @@ bool breakBefore(const Project &project, const Style &style, const QString &file
     Where tail;
     for (int k = index; k >= 1 && k > index - 6 && !tail.ok; --k)
         if (!lines[k - 1].trimmed().isEmpty() && !lines[k - 1].trimmed().startsWith('%'))
-            tail = whereIs(project, g, file, k);
+            tail = whereEnds(project, g, file, k);
     const double hole = tail.ok ? 1 - tail.bottom : 1;
     if (hole > HOLE_OK)
         return false;
@@ -993,7 +995,7 @@ bool Pass::units()
         if (block) {
             const Geometry g = geometryOf(project, style, file);
             for (int line = block->endLine - 1; line >= block->line && !tail.ok; --line)
-                tail = whereIs(project, g, file, line);
+                tail = whereEnds(project, g, file, line);
         }
         const bool little = block && tail.ok && tail.bottom <= 0.07 && problem->lastPage == problem->firstPage + 1;
         auto intact = [&] {
@@ -1332,7 +1334,7 @@ void Pass::headings()
             const Where wt = whereIs(project, g, file, i + 1);
             Where wc;
             for (int k = j; k < j + 3 && k < lines.size() && !wc.ok; ++k)
-                wc = whereIs(project, g, file, k + 1);
+                wc = whereStarts(project, g, file, k + 1);
             // rimasto in fondo senza il suo testo, o con così poco spazio sotto (meno del 13% della colonna, cinque o sei
             // righe con il titolo) che il suo testo comincia appena
             if (wt.ok && wc.ok && (wc.slot > wt.slot || wt.bottom > 1 - NEAR_END)) {
@@ -1361,7 +1363,7 @@ void Pass::headings()
                 const Where wt = whereIs(project, after, file, title + 2);
                 Where wc;
                 for (int k = content + 1; k < content + 4 && k < lines.size() && !wc.ok; ++k)
-                    wc = whereIs(project, after, file, k + 1);
+                    wc = whereStarts(project, after, file, k + 1);
                 together = wt.ok && wc.ok && wt.slot == wc.slot && wt.slot > top.slot;
                 return together && hole <= HOLE_OK;
             })) {
@@ -1486,7 +1488,7 @@ void Pass::holes()
                         if (change < 0 && depth == 0)
                             break;
                         if (change == 0 && depth == 1 && lines[j].trimmed().startsWith("\\item"))
-                            if (const Where w = whereIs(project, g, file, j + 1); w.ok) {
+                            if (const Where w = whereStarts(project, g, file, j + 1); w.ok) {
                                 places << w.slot;
                                 items << j + 1;
                             }
@@ -1502,7 +1504,7 @@ void Pass::holes()
                                           : QStringLiteral("Un elenco lasciava la prima voce da sola in fondo alla %1: ora comincia nella %1 dopo con la frase che lo introduce (vuoto lasciato: %2%).")).arg(side),
                                QStringLiteral("Un elenco lascia una voce sola dall'altra parte della %1, e un a capo non lo sistema: si può sistemare a mano o affidare all'agente.").arg(side),
                                [&, a, b](const Geometry &after, const std::function<int(int)> &now) {
-                                   const Where first = whereIs(project, after, file, now(a)), second = whereIs(project, after, file, now(b));
+                                   const Where first = whereStarts(project, after, file, now(a)), second = whereStarts(project, after, file, now(b));
                                    return first.ok && second.ok && first.slot == second.slot;
                                });
                     }
@@ -1521,7 +1523,7 @@ void Pass::holes()
             const Where start = unitWhere(project, style, g, file, b.kind, b.line, b.endLine);
             Where end;
             for (int line = parsed[i - 1].endLine; line >= parsed[i - 1].line && !end.ok; --line)
-                end = whereIs(project, g, file, line);
+                end = whereEnds(project, g, file, line);
             if (!start.ok || !end.ok || start.slot <= end.slot)
                 continue;
             const double hole = 1.0 - end.bottom;
@@ -1546,7 +1548,7 @@ void Pass::holes()
                         const Where now = unitWhere(project, style, after, file, b.kind, b.line + 1, b.endLine + 1);
                         Where before;
                         for (int line = parsed[i - 1].endLine; line >= parsed[i - 1].line && !before.ok; --line)
-                            before = whereIs(project, after, file, line);
+                            before = whereEnds(project, after, file, line);
                         return now.ok && before.ok && now.slot == start.slot && before.slot == end.slot;
                     }))
                     return false;

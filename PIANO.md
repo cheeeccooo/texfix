@@ -105,6 +105,11 @@ I progetti delle versioni di prima non si aprono più.
         di un disegno si manda in stampa con `\protect` come fa LaTeX: `arg11` si fermava a metà (21 disegni ora).
         Sulla copia, con e senza disegni composti, le pagine di sei lezioni uguali al pixel salvo qualche sfumatura.
         Prova `fastCompileDrawings`.
+      - [x] **Un riquadro spezzato dopo un paragrafo a cavallo delle colonne** (08/12/2026, «Partitore RC caricato»
+        in `arg5`): il paragrafo, una riga sola del sorgente, era contato dove comincia; il salto andava dopo di lui, la
+        colonna nuova restava quasi vuota e la scheda diceva «vuoto lasciato: 3%». Ora dove finisce ciò che sta prima
+        si misura con `whereEnds` e dove comincia ciò che segue con `whereStarts`, in tutte le mosse. Dei 14 salti del
+        progetto solo questo era sbagliato. Prova `layoutBreakBeforeLongParagraph`.
 
 ## Idee da valutare (brainstorm del 03/12/2026)
 

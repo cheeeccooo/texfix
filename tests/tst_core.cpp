@@ -3604,6 +3604,61 @@ private slots:
         QVERIFY2(moves.first().what.contains("già fra due paragrafi"), qPrintable(moves.first().what));
     }
 
+    // Un paragrafo scritto su una riga sola del sorgente e a cavallo delle due colonne: il riquadro si spezza prima di lui.
+    // Contato dove comincia, si spezzava dopo: il paragrafo finiva in cima alla colonna nuova e il resto di lei restava
+    // vuoto, con «vuoto lasciato: 3%» (latexgne new 2, «Partitore RC caricato»).
+    void layoutBreakBeforeLongParagraph()
+    {
+        if (!hasLatexmk())
+            QSKIP("latexmk non c'è");
+        QTemporaryDir dir;
+        const QString root = dir.filePath("prova");
+        QCOMPARE(Project::create(root), QString());
+        const Project p(root);
+        QCOMPARE(styleswitch::importFromLibrary(p, "styles").error, QString());
+        QCOMPARE(styleswitch::apply(p, "styles").error, QString());
+        const Style style = styleswitch::current(p);
+        QVERIFY(style.twoColumns());
+        QString main = files::read(p.path("main.tex"));
+        files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/src1.tex}\n\\end{document}"));
+        QString tex = "\\section{S}\n\\lezione{1}{}\n\n";
+        for (int i = 0; i < 3; ++i)
+            tex += QStringLiteral("Riga %1 di testo della lezione, lunga quanto basta per andare a capo nella colonna stretta.\n\n").arg(i + 1);
+        tex += "\\begin{theorembox}[Lunghi]\n";
+        for (int i = 0; i < 9; ++i) {
+            tex += QStringLiteral("    \\paragraph{Passo %1.}\n    ").arg(i + 1);
+            for (int k = 0; k < 9; ++k)
+                tex += QStringLiteral("La frase %1 del passo %2 continua sulla stessa riga del sorgente. ").arg(k + 1).arg(i + 1);
+            tex += "\n\n";
+        }
+        tex += "\\end{theorembox}\nFine.\n";
+        files::write(p.path("src/src1.tex"), blocks::mark(tex, 1, blocks::Units{style.boxes(), {"tikzgraph"}}));
+        QCOMPARE(layout::lesson(p, style, "src/src1.tex").failure, QString());
+        const QStringList lines = files::read(p.path("src/src1.tex")).split('\n');
+        const qsizetype at = lines.indexOf(QRegularExpression(R"(^\s*\\tcbbreak % impaginazione$)"));
+        QVERIFY2(at > 0, "il riquadro non si è spezzato");
+        int before = int(at);                                  // l'ultima riga piena prima del segno (contata da 1)
+        while (lines[before - 1].trimmed().isEmpty())
+            --before;
+        int after = int(at) + 2;                               // la prima piena dopo
+        while (lines[after - 1].trimmed().isEmpty())
+            ++after;
+        const QString pdf = Compiler::compileSync(p, "src/src1.tex").pdf;
+        auto column = [](const synctex::Spot &s) { return s.page * 2 + (s.x > 297 ? 1 : 0); };
+        int box = 1 << 20, ends = -1, starts = 1 << 20;   // la colonna dove comincia il riquadro, dove finisce il testo
+        for (const synctex::Spot &s : synctex::allToPdf(p.root(), pdf, "src/src1.tex", int(lines.indexOf("    \\paragraph{Passo 1.}")) + 1))
+            box = qMin(box, column(s));
+        for (const synctex::Spot &s : synctex::allToPdf(p.root(), pdf, "src/src1.tex", before))
+            ends = qMax(ends, column(s));
+        for (const synctex::Spot &s : synctex::allToPdf(p.root(), pdf, "src/src1.tex", after))
+            starts = qMin(starts, column(s));
+        QVERIFY(ends >= 0 && box < (1 << 20));
+        QVERIFY2(ends == box && starts == box + 1,
+                 qPrintable(QStringLiteral("il riquadro comincia nella colonna %1, prima del salto finisce nella %2, dopo comincia nella %3").arg(box).arg(ends).arg(starts)));
+        const QList<layout::Move> moves = layout::moves(p, "src/src1.tex");
+        QVERIFY(!moves.isEmpty() && moves.first().hole <= 0.25);
+    }
+
     // Un riquadro più lungo di una colonna che comincia in fondo va tutto a colonna nuova: spezzato alla cucitura lasciava
     // in fondo il titolo e un paragrafo.
     void layoutLongBoxStartsFresh()
