@@ -442,7 +442,7 @@ private slots:
                  "\\section{Il modulo di un numero complesso}\n\n\\lezione{1}{}\n\n\\subsection{Modulo}\n"
                  "% @L1.1 · Numeri_complessi.md\n\\begin{definition}[Modulo]\n    Il modulo è $|z|$, con \\textbf{z} complesso e $\\underline{w}$ no.\n\\end{definition}\n"
                  "% @L1.2 · Numeri_complessi.md\n\\begin{correction}\n    Negli appunti manca la radice.\n\\end{correction}\n"
-                 "% @L1.3 · Numeri_complessi.md\n\\begin{center} % img src1-01\n    \\resizebox{\\linewidth}{!}{%\n    \\begin{tikzpicture}\n        \\draw[->] (0,0) -- (30,0);\n    \\end{tikzpicture}%\n    }\n\\end{center}\n");   // più larga della colonna: ristretta
+                 "% @L1.3 · Numeri_complessi.md\n\\begin{center} % img src1-01\n    \\resizebox{\\linewidth}{!}{% larghezza della colonna\n    \\begin{tikzpicture}\n        \\draw[->] (0,0) -- (30,0);\n    \\end{tikzpicture}%\n    }% larghezza della colonna\n\\end{center}\n");   // più larga della colonna: ristretta
         QCOMPARE(p.inputs(), QStringList{"src/arg1.tex"});
         QVERIFY(!QFileInfo::exists(p.path("src/src1.tex")));
         QVERIFY(QFileInfo::exists(p.path("fonti/usate/Numeri_complessi.md")));
@@ -731,7 +731,7 @@ private slots:
         QCOMPARE(a.failed, 0);
         const QString text = files::read(p.path("src/src1.tex"));
         QVERIFY(text.contains(small));
-        QVERIFY(text.contains("\\begin{center}\n\\resizebox{\\linewidth}{!}{%\n\\begin{tikzpicture}\n\\draw (0,0) -- (30,1);\n\\end{tikzpicture}%\n}\n\\end{center}"));
+        QVERIFY(text.contains("\\begin{center}\n\\resizebox{\\linewidth}{!}{% larghezza della colonna\n\\begin{tikzpicture}\n\\draw (0,0) -- (30,1);\n\\end{tikzpicture}%\n}% larghezza della colonna\n\\end{center}"));
         QCOMPARE(figures::authored(p, Settings(), Style::classic(), model, "src/src1.tex", "autore.tex").fitted, 0);   // di nuovo: niente da fare
     }
 
@@ -793,7 +793,7 @@ private slots:
         // la figura viene da una pagina: disegnata, poi ritagliata con il cancellino, poi di nuovo il disegno
         // un disegno nuovo prende il posto del disegno, non della figura: \centering e la didascalia restano; l'involucro
         // \resizebox del disegno di prima se ne va con lui
-        const QString fitted = "\\resizebox{\\linewidth}{!}{%\n" + drawn + "%\n}";
+        const QString fitted = figures::fitToColumn(drawn);
         QVERIFY(figures::place(p, "src1-01", fitted).isEmpty());
         QVERIFY(figures::place(p, "src1-01", drawn).isEmpty());
         {
@@ -931,6 +931,58 @@ private slots:
         QCOMPARE(r.rowsAfter, 0);
         QCOMPARE(r.byMoves, 1);
         QVERIFY(files::read(p.path("src/src1.tex")).contains("\\begin{align*}\n    S &= a_{1}"));
+    }
+
+    // I disegni più larghi della colonna si riducono alla sua larghezza senza modello, tutti in una compilazione (due
+    // lezioni insieme, fix::lessons); quello che ci sta e la riga di testo troppo larga dopo un disegno non si toccano, e
+    // il codice di un disegno non è mai un paragrafo da spezzare. Il log letto con «più» scritto nella codifica del font.
+    void fixWideDrawings()
+    {
+        const QStringList drawn{"a", "\\begin{tikzpicture}", "\\draw (0,0);", "\\end{tikzpicture}", "", "b"};
+        QCOMPARE(figures::drawingAround(drawn, 4, 5), (std::pair<int, int>{1, 3}));
+        QCOMPARE(figures::drawingAround(drawn, 2, 2), (std::pair<int, int>{1, 3}));   // la riga che lo apre è sua
+        QCOMPARE(figures::drawingAround(drawn, 5, 6), (std::pair<int, int>{-1, -1}));
+        QCOMPARE(fix::paragraph({"\\begin{circuitikz}", "\\draw (0,0) to[R] (1,0); Si vede. Poi", "\\end{circuitikz}"}, 2, 2), (std::pair<int, int>{0, 0}));
+        QTemporaryDir dir;
+        files::writeBytes(dir.filePath("prova.log"), "Underfull \\hbox (badness 4036) in paragraph at lines 3--4\n"
+                                                     "\\T1/Raleway-LF/m/n/10.95 (+30) Per se-gna-li pi\xf9 am-pi\n []\n\n(./src/a.tex \xc3\xa8)\n");
+        const QList<Issue> read = texlog::parse(texlog::read(dir.filePath("prova.log")));
+        QCOMPARE(read.size(), 1);
+        QCOMPARE(read[0].text, QStringLiteral("Per segnali più ampi"));
+        QVERIFY(texlog::read(dir.filePath("prova.log")).contains(QStringLiteral("a.tex è")));   // il resto del log è UTF-8
+        if (!hasLatexmk())
+            QSKIP("latexmk non c'è");
+        const QString root = dir.filePath("prova");
+        QCOMPARE(Project::create(root), QString());
+        const Project p(root);
+        QString main = files::read(p.path("main.tex"));
+        files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/src1.tex}\n\\input{src/src2.tex}\n\\end{document}"));
+        auto picture = [](int width) {
+            return QStringLiteral("\\begin{center}\n    \\begin{tikzpicture}\n        % package: tikz\n        \\draw (0,0) rectangle (%1,1);\n"
+                                  "    \\end{tikzpicture}\n\\end{center}\n").arg(width);
+        };
+        // il terzo senza center (come in tikzgraph: \\noindent): la riga di testo troppo larga comincia subito dopo il disegno
+        const QString wide = "\\section{A}\nPrima.\n\n" + picture(30) + "\nIn mezzo.\n\n" + picture(4) + "\nDopo.\n\n"
+                             + "\\noindent\n\\begin{tikzpicture}\n    \\draw (0,0) rectangle (25,1);\n\\end{tikzpicture}\n\\par Testo\\hbox{" + QString("x").repeated(150) + "}\n";
+        files::write(p.path("src/src1.tex"), wide);
+        files::write(p.path("src/src2.tex"), "\\section{B}\n" + picture(28) + "\nFine.\n");
+        JobControl control;
+        qputenv("TEXFIX_CLAUDE", "/usr/bin/false");                                     // il modello non serve
+        Model model("veloce", root, &control);
+        const auto before = Compiler::counts();
+        const QList<fix::Result> r = fix::lessons(p, Settings(), model, {"src/src1.tex", "src/src2.tex"}, &control);
+        qunsetenv("TEXFIX_CLAUDE");
+        QCOMPARE(r.size(), 2);
+        QCOMPARE(r[0].rowsBefore - r[0].rowsAfter, 2);  // la riga di testo resta (con la sua troppo vuota): non è un disegno
+        QCOMPARE(r[0].byMoves, 2);
+        QCOMPARE(r[1].rowsAfter, 0);
+        QVERIFY(Compiler::counts().first - before.first <= 6);   // per lezione: la misura, i disegni, la prova sul testo
+        const QString text = files::read(p.path("src/src1.tex"));
+        QCOMPARE(text.count("\\resizebox{\\linewidth}{!}{% larghezza della colonna\n"), 2);
+        QVERIFY(text.contains("    \\resizebox{\\linewidth}{!}{% larghezza della colonna\n    \\begin{tikzpicture}"));
+        QVERIFY(text.contains("    \\end{tikzpicture}%\n    }% larghezza della colonna\n"));
+        QVERIFY(text.contains("\\end{tikzpicture}%\n}% larghezza della colonna\n\\par Testo"));
+        QVERIFY(text.contains("In mezzo.\n\n\\begin{center}\n    \\begin{tikzpicture}"));   // quello che ci sta resta com'è
     }
 
     // L'impaginazione sistema anche una formula rimasta in fondo senza la frase che la commenta (passa oltre con il suo

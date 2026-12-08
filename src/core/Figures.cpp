@@ -161,7 +161,7 @@ QString compile(const Project &project, const QString &id, const QString &code, 
     if (!format.isEmpty() && !QFileInfo::exists(dir + "/fig.pdf") && !QFileInfo::exists(dir + "/fig.log"))   // il formato non si carica
         tools::run("pdflatex", args.mid(1) + QStringList{root.relativeFilePath(dir + "/fig.tex")}, project.root(), 120000);
     if (!QFileInfo::exists(dir + "/fig.pdf")) {
-        for (const Issue &issue : texlog::parse(files::read(dir + "/fig.log")))
+        for (const Issue &issue : texlog::parse(texlog::read(dir + "/fig.log")))
             if (issue.kind == Issue::Error)
                 return issue.text.isEmpty() ? QStringLiteral("errore di LaTeX") : issue.text;
         return QStringLiteral("il disegno non compila");
@@ -274,6 +274,12 @@ QList<Placed> placed(const Project &project, const QString &only)
 
 // Le righe del disegno dentro una figura: un tikzpicture (con i \resizebox e \scalebox che lo avvolgono) o un'immagine
 // (\includegraphics, \imgslot) fino alla fine delle sue graffe. Le altre (\centering, \caption, \label) non ne fanno parte.
+QString fitToColumn(const QString &code, const QString &indent)
+{
+    // i «%» in fondo: uno spazio prima o dopo il disegno allargherebbe la scatola, e il disegno non starebbe al centro
+    return indent + "\\resizebox{\\linewidth}{!}{% larghezza della colonna\n" + code + "%\n" + indent + "}% larghezza della colonna";
+}
+
 bool drawingSpan(const QStringList &inner, int *from, int *to)
 {
     static const RE wrap(R"(^\s*\\(resizebox|scalebox)(?![A-Za-z]).*\{%)");
@@ -432,7 +438,7 @@ QString draw(const Project &project, const Settings &settings, const Style &styl
     bool tooWide = false;
     compile(project, figure.id, code, &png, &tooWide);
     if (tooWide && !code.startsWith("\\resizebox")) {
-        const QString fitted = "\\resizebox{\\linewidth}{!}{%\n" + code + "%\n}";
+        const QString fitted = fitToColumn(code);
         if (compile(project, figure.id, fitted, &png, &tooWide).isEmpty() && !tooWide)
             code = fitted;
     }
@@ -618,7 +624,7 @@ Authored authored(const Project &project, const Settings &settings, const Style 
         // se è più largo della colonna si restringe quanto basta
         const bool alreadyFitted = first > 0 && lines[first - 1].trimmed().startsWith("\\resizebox");
         if (tooWide && !alreadyFitted && !code.trimmed().startsWith("\\resizebox")) {
-            const QString fitted = "\\resizebox{\\linewidth}{!}{%\n" + code + "%\n}";
+            const QString fitted = fitToColumn(code);
             if (compile(project, work, fitted, &png, &tooWide).isEmpty() && !tooWide) {
                 for (int k = last; k >= first; --k)
                     lines.removeAt(k);
@@ -932,21 +938,29 @@ QString rendered(const Project &project, const QString &id, const QString &lesso
     return QFileInfo::exists(file) ? file : QString();
 }
 
+std::pair<int, int> drawingAround(const QStringList &lines, int first, int last)
+{
+    const QList<int> depth = snippets::drawingDepths(lines);
+    const int n = int(lines.size());
+    int k = -1;
+    for (int i = qMax(0, first - 1); i <= qMin(n - 1, last - 1) && k < 0; ++i)
+        if (depth[i] > 0 || depth[i + 1] > 0)
+            k = i;
+    if (k < 0)
+        return {-1, -1};
+    int start = k, end = k;                            // in su fino al disegno più esterno, in giù fino alla sua fine
+    while (start > 0 && depth[start] > 0)
+        --start;
+    while (end + 1 < n && depth[end + 1] > 0)
+        ++end;
+    return {start, end};
+}
+
 QString drawingCode(const Project &project, const QString &lesson, int line)
 {
     const QStringList lines = files::read(project.path(lesson)).split('\n');
-    if (line <= 0 || line > lines.size())
-        return {};
-    const QList<int> depth = snippets::drawingDepths(lines);
-    if (depth[line - 1] == 0)                          // la riga non sta dentro un disegno
-        return {};
-    int start = line - 1;                              // in su fino al disegno più esterno, in giù fino alla sua fine
-    while (start > 0 && depth[start] > 0)
-        --start;
-    int end = line - 1;
-    while (end < lines.size() && depth[end + 1] > 0)
-        ++end;
-    return lines.mid(start, end - start + 1).join('\n');
+    const auto [start, end] = drawingAround(lines, line, line);
+    return start < 0 ? QString() : lines.mid(start, end - start + 1).join('\n');
 }
 
 QString drawingAt(const Project &project, const QString &lesson, int line, bool make, const QString &from, const QString &to)

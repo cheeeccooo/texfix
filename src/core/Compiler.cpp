@@ -433,7 +433,7 @@ QString Compiler::said(int errors, int rows)
 void Compiler::finish()
 {
     // gli avvisi dal log dell'ultima passata (sullo schermo latexmk le mette tutte in fila)
-    const QString log = files::read(base() + ".log");
+    const QString log = texlog::read(base() + ".log");
     if (!m_retried && texlog::brokenAux(log)) {        // un .aux troncato: lo si butta e si ricompila, una volta
         m_retried = true;
         dropAux();
@@ -857,7 +857,7 @@ BuildResult Compiler::compileSync(const Project &project, const QString &lesson,
         else
             files::write(dir + ".mancanti", found.join('\n'));
     }
-    result.issues = texlog::parse(files::read(base + ".log"));
+    result.issues = texlog::parse(texlog::read(base + ".log"));
     // disegni composti accanto a errori del testo: ora che la lezione non ne ha, la volta dopo un giro li ricompone
     if (fast && !result.hasErrors() && !interrupted) {
         const QString map = project.path("build/disegni/" + stem + ".map.tex");

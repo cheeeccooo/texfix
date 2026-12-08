@@ -493,12 +493,18 @@ void Workspace::fixAll(const QString &only, bool errorsOnly)
     startJob(QStringLiteral("Sistemo errori e righe"), [this, lessons, project = m_project, settings = m_settings](JobControl *control) {
         Model model(settings.quality, project.root(), control);
         int errors = 0, rows = 0, errorsLeft = 0, rowsLeft = 0;
-        const QString failure = eachOne(control, lessons.size(), [&](qsizetype i) { return QFileInfo(lessons[i]).fileName(); }, [&](qsizetype i) {
-            const fix::Result r = fix::lesson(project, settings, model, lessons[i], control);
-            errors += r.errorsBefore - r.errorsAfter;
-            rows += r.rowsBefore - r.rowsAfter;
-            errorsLeft += r.errorsAfter;
-            rowsLeft += r.rowsAfter;
+        // più lezioni insieme (fix::lessons); l'avanzamento a ogni lezione finita
+        std::atomic<int> finished{0};
+        const QString failure = eachOne(control, 1, [&](qsizetype) { return QStringLiteral("%1 lezioni insieme").arg(lessons.size()); }, [&](qsizetype) {
+            const QList<fix::Result> results = fix::lessons(project, settings, model, lessons, control, [&](int i, const fix::Result &) {
+                control->progress(double(++finished) / double(lessons.size()), QFileInfo(lessons[i]).fileName());
+            });
+            for (const fix::Result &r : results) {
+                errors += r.errorsBefore - r.errorsAfter;
+                rows += r.rowsBefore - r.rowsAfter;
+                errorsLeft += r.errorsAfter;
+                rowsLeft += r.rowsAfter;
+            }
         });
         const double cost = model.cost();
         return std::function<void()>([=, this] {

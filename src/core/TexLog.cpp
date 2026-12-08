@@ -1,6 +1,8 @@
 #include "core/TexLog.h"
 
+#include <QFile>
 #include <QRegularExpression>
+#include <QStringDecoder>
 #include <QStringList>
 
 using RE = QRegularExpression;
@@ -16,6 +18,25 @@ QString cleanRow(QString t)
     t.remove(plus);
     t.remove(hyphen);                                  // punti in cui la parola si potrebbe spezzare, non trattini
     return t.replace(space, " ").trimmed();
+}
+
+QString read(const QString &path)
+{
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly))
+        return {};
+    const QByteArray data = f.readAll();
+    QStringDecoder whole(QStringDecoder::Utf8, QStringDecoder::Flag::Stateless);
+    QString text = whole(data);
+    if (!whole.hasError())
+        return text;
+    QStringList lines;
+    for (const QByteArray &line : data.split('\n')) {
+        QStringDecoder utf8(QStringDecoder::Utf8, QStringDecoder::Flag::Stateless);
+        const QString decoded = utf8(line);
+        lines << (utf8.hasError() ? QString::fromLatin1(line) : decoded);
+    }
+    return lines.join('\n');
 }
 
 QList<Issue> parse(const QString &log)

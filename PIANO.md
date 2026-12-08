@@ -110,6 +110,16 @@ I progetti delle versioni di prima non si aprono più.
         colonna nuova restava quasi vuota e la scheda diceva «vuoto lasciato: 3%». Ora dove finisce ciò che sta prima
         si misura con `whereEnds` e dove comincia ciò che segue con `whereStarts`, in tutte le mosse. Dei 14 salti del
         progetto solo questo era sbagliato. Prova `layoutBreakBeforeLongParagraph`.
+      - [x] **«Risolvi tutto» ne sistemava 2 per volta, lentamente** (08/12/2026): 19 dei 23 avvisi del progetto erano
+        disegni (circuiti, grafici) più larghi della colonna, che nessuna mossa sapeva sistemare: il modello li riceveva come
+        testo da riscrivere, una lezione dopo l'altra. Ora un disegno troppo largo si riduce alla larghezza della colonna
+        senza modello (`\resizebox{\linewidth}{!}`, la stessa regola delle rese delle figure: `figures::fitToColumn`),
+        tutti quelli di una lezione in una compilazione, e le lezioni vanno insieme. Su una copia: 19 avvisi in 33 s, 22
+        compilazioni, 0 $; restano 4 righe troppo vuote, per il modello. Nel pannello degli avvisi «più» e non «pi�»
+        (`texlog::read`). Prova `fixWideDrawings`, misura `texfix_bench --sistema`.
+      - [ ] **Dopo «Risolvi tutto» sul progetto vero, ricontrollare a occhio i disegni ridotti di più** (fino a circa il
+        65%: `arg9`, `arg10`, `arg16`): se le scritte sono troppo piccole, quei disegni vanno ridisegnati più stretti
+        («Ridisegna»), non ridotti. E impaginare di nuovo le lezioni toccate: i disegni più piccoli cambiano le pagine.
 
 ## Idee da valutare (brainstorm del 03/12/2026)
 

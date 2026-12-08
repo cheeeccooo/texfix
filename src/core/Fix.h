@@ -5,8 +5,9 @@
 #include "core/Style.h"
 
 // Errori di compilazione e righe fuori misura di una lezione. Gli errori li sistema il modello; per le righe prima le
-// mosse che non costano (spezzare il paragrafo a una fine di frase), poi il modello, che riscrive il paragrafo in più
-// varianti. Ogni mossa si misura compilando: resta solo se toglie avvisi senza aggiungerne.
+// mosse che non costano (i disegni più larghi della colonna ridotti alla sua larghezza, le formule spezzate, il paragrafo
+// spezzato a una fine di frase), poi il modello, che riscrive il paragrafo in più varianti. Ogni mossa si misura
+// compilando: resta solo se toglie avvisi senza aggiungerne. Un disegno non va mai al modello come testo.
 namespace tx::fix {
 
 struct Result {
@@ -18,6 +19,9 @@ struct Result {
 };
 
 Result lesson(const Project &project, const Settings &settings, Model &model, const QString &file, JobControl *control);
+// Più lezioni insieme, una per processore (parallelFor): `done(i, risultato)` a ogni lezione finita, dal suo thread.
+QList<Result> lessons(const Project &project, const Settings &settings, Model &model, const QStringList &files, JobControl *control,
+                      const std::function<void(int, const Result &)> &done = {});
 
 // Una formula in display troppo larga, spezzata senza modello: il contenuto di un \[…\] (senza allineamenti suoi) diventa
 // un `align*` che va a capo a ogni segno di relazione (a = b = c), o un `multline*` spezzato a un + o a un − fuori dalle

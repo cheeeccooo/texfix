@@ -18,6 +18,9 @@ struct Issue {
 
 namespace texlog {
 
+// Un .log letto come testo. TeX vi scrive il sorgente in UTF-8 ma le righe fuori misura nella codifica del font (in T1
+// «ù» è un byte solo, lo stesso di Latin-1): una riga che non è UTF-8 si legge come Latin-1, e «più» resta «più».
+QString read(const QString &path);
 // Gli avvisi di un .log di LaTeX compilato con -file-line-error e righe intere (max_print_line).
 QList<Issue> parse(const QString &log);
 // Il testo di una riga come lo stampa il log, senza i nomi dei font e i segni di TeX.

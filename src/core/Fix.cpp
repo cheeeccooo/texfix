@@ -4,10 +4,12 @@
 #include "core/Blocks.h"
 
 #include "core/Compiler.h"
+#include "core/Figures.h"
 #include "core/Files.h"
 #include "core/Job.h"
 #include "core/Rules.h"
 #include "core/Snippets.h"
+#include "core/Words.h"
 
 #include <QFileInfo>
 #include <QJsonArray>
@@ -130,13 +132,15 @@ QString applyReplacements(QString text, const QJsonArray &list)
 
 std::pair<int, int> paragraph(const QStringList &allLines, int first, int last)
 {
-    // ciò che sta dentro una formula in display non è testo: per questa ricerca vale come una riga vuota
-    static const RE open = snippets::displayEdge(true, {"cases", "tikzpicture"}), close = snippets::displayEdge(false, {"cases", "tikzpicture"});
+    // ciò che sta dentro una formula in display o un disegno non è testo: per questa ricerca vale come una riga vuota
+    static const RE open = snippets::displayEdge(true, {"cases"}), close = snippets::displayEdge(false, {"cases"});
     QStringList lines = allLines;
+    const QList<int> depth = snippets::drawingDepths(allLines);
     bool inside = false;
-    for (QString &line : lines) {
+    for (qsizetype i = 0; i < lines.size(); ++i) {
+        QString &line = lines[i];
         const bool opens = open.match(line).hasMatch(), closes = close.match(line).hasMatch();
-        if (inside || opens)
+        if (inside || opens || depth[i] > 0 || depth[i + 1] > 0)
             line.clear();
         inside = (inside || opens) && !closes;
     }
@@ -236,7 +240,46 @@ Result lesson(const Project &project, const Settings &settings, Model &model, co
         }
     }
 
-    // le righe: prima le formule in display troppo larghe, spezzate a un segno di relazione o a un +
+    // le righe: prima i disegni più larghi della colonna, ridotti alla sua larghezza, tutti insieme in una compilazione
+    // (uno per uno se insieme non migliora). Uno già ridotto (dall'impaginazione, o a mano) non si tocca
+    if (current.errors == 0 && current.rows > 0) {
+        static const RE wrap(R"(\\(resizebox|scalebox|adjustbox)(?![A-Za-z]))");
+        const QStringList lines = files::read(path).split('\n');
+        QList<std::pair<int, int>> spans;
+        for (const Issue &issue : std::as_const(current.issues)) {
+            if (issue.kind != Issue::WideLine || !issue.text.isEmpty())   // la riga di un disegno non ha parole nel log
+                continue;
+            // TeX dà la riga dove comincia o dove finisce il paragrafo del disegno: anche quella prima e quella dopo
+            const auto span = figures::drawingAround(lines, issue.line - 1, issue.lastLine + 1);
+            if (span.first < 0 || spans.contains(span) || !lines[span.first].trimmed().startsWith("\\begin{")
+                || !lines[span.second].trimmed().startsWith("\\end{") || wrap.match(lines[span.first]).hasMatch()
+                || (span.first > 0 && wrap.match(lines[span.first - 1]).hasMatch()))
+                continue;
+            spans << span;
+        }
+        auto fitted = [&](const QString &text, const QList<std::pair<int, int>> &which) {
+            QStringList changed = text.split('\n');
+            QList<std::pair<int, int>> bottomUp = which;   // dal basso: le righe aggiunte non spostano quelle sopra
+            std::sort(bottomUp.begin(), bottomUp.end(), std::greater<>());
+            for (const auto &[a, b] : std::as_const(bottomUp)) {
+                const QStringList fitted = figures::fitToColumn(changed.mid(a, b - a + 1).join('\n'), indentOf(changed[a])).split('\n');
+                changed = changed.mid(0, a) + fitted + changed.mid(b + 1);
+            }
+            return changed.join('\n');
+        };
+        const int before = current.rows;
+        const QString what = QStringLiteral("Riduco alla larghezza della colonna %1");
+        if (!spans.isEmpty() && !attempt(project, file, fitted(lines.join('\n'), spans), current, control, what.arg(words::plural(int(spans.size()), "disegno", "disegni")))
+            && spans.size() > 1) {
+            std::sort(spans.begin(), spans.end(), std::greater<>());   // dal basso: quelli sopra restano dove sono
+            for (const auto &span : std::as_const(spans))
+                attempt(project, file, fitted(files::read(path), {span}), current, control,
+                        what.arg(QStringLiteral("il disegno della riga %1").arg(span.first + 1)));
+        }
+        result.byMoves += before - current.rows;
+    }
+
+    // le righe: poi le formule in display troppo larghe, spezzate a un segno di relazione o a un +
     if (current.errors == 0) {
         for (int pass = 0; pass < 12 && current.rows > 0; ++pass) {
             bool fixed = false;
@@ -361,6 +404,19 @@ Result lesson(const Project &project, const Settings &settings, Model &model, co
     result.rowsAfter = current.rows;
     log(QStringLiteral("errori %1 → %2, righe fuori misura %3 → %4").arg(result.errorsBefore).arg(result.errorsAfter).arg(result.rowsBefore).arg(result.rowsAfter));
     return result;
+}
+
+QList<Result> lessons(const Project &project, const Settings &settings, Model &model, const QStringList &files, JobControl *control,
+                      const std::function<void(int, const Result &)> &done)
+{
+    std::vector<Result> out(files.size());             // ogni thread scrive solo la sua
+    parallelFor(int(files.size()), [&](int i) {
+        const Site here(files[i]);
+        out[i] = lesson(project, settings, model, files[i], control);
+        if (done)
+            done(i, out[i]);
+    });
+    return QList<Result>(out.begin(), out.end());
 }
 
 }

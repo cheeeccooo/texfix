@@ -6,6 +6,8 @@
 //   build/texfix_bench --progetto CARTELLA   scrive lì il progetto finto ed esce (per provare le revisioni con i gesti)
 //   build/texfix_bench --impagina CARTELLA [LEZIONE…]   impagina da capo le lezioni di un progetto (una copia di prova!)
 //                                                    e dice quanto ci mette: tempo, compilazioni, domande a SyncTeX
+//   build/texfix_bench --sistema CARTELLA [LEZIONE…]   «Risolvi tutto» sulle lezioni (una copia!), con il modello di
+//                                                    TEXFIX_CLAUDE: tempo, compilazioni, costo, avvisi prima e dopo
 //   build/texfix_bench --figure CARTELLA      rifà le rese di tutte le figure di un progetto (una copia!), come «Preparo le
 //                                             figure», e dice quanto ci mette
 #include "core/Blocks.h"
@@ -180,6 +182,37 @@ int main(int argc, char **argv)
         out << QStringLiteral("%1 lezioni in %2 s: %3 mosse fatte, %4 da rivedere; %5 compilazioni (%6 rifatte davvero), %7 domande a SyncTeX\n")
                    .arg(lessons.size()).arg(all.elapsed() / 1000.0, 0, 'f', 1).arg(done).arg(proposed)
                    .arg(after.compiles - before.compiles).arg(after.realCompiles - before.realCompiles).arg(after.syncQueries - before.syncQueries);
+        return 0;
+    }
+    if (const qsizetype at = app.arguments().indexOf("--sistema"); at > 0 && at + 1 < app.arguments().size()) {
+        const Project p(app.arguments()[at + 1]);
+        if (!p.isValid())
+            return 2;
+        const Settings settings = Settings::load(p);
+        QStringList lessons = app.arguments().mid(at + 2);
+        if (lessons.isEmpty())
+            for (const Lesson &l : p.lessons())
+                lessons << l.file;
+        Model model(settings.quality, p.root(), nullptr);
+        QElapsedTimer all;
+        all.start();
+        const auto [asked, made] = Compiler::counts();
+        const QList<fix::Result> results = fix::lessons(p, settings, model, lessons, nullptr);
+        const auto [asked2, made2] = Compiler::counts();
+        int rows = 0, left = 0, errors = 0, errorsLeft = 0;
+        for (qsizetype i = 0; i < results.size(); ++i) {
+            const fix::Result &r = results[i];
+            rows += r.rowsBefore - r.rowsAfter;
+            left += r.rowsAfter;
+            errors += r.errorsBefore - r.errorsAfter;
+            errorsLeft += r.errorsAfter;
+            if (r.rowsBefore || r.errorsBefore)
+                out << QStringLiteral("  %1: errori %2 → %3, righe %4 → %5 (senza modello %6, dal modello %7)\n")
+                           .arg(lessons[i]).arg(r.errorsBefore).arg(r.errorsAfter).arg(r.rowsBefore).arg(r.rowsAfter).arg(r.byMoves).arg(r.byModel);
+        }
+        out << QStringLiteral("%1 lezioni in %2 s: sistemati %3 errori e %4 righe, restano %5 e %6; %7 compilazioni (%8 rifatte davvero); %9 $\n")
+                   .arg(lessons.size()).arg(all.elapsed() / 1000.0, 0, 'f', 1).arg(errors).arg(rows).arg(errorsLeft).arg(left)
+                   .arg(asked2 - asked).arg(made2 - made).arg(model.cost(), 0, 'f', 2);
         return 0;
     }
     QTemporaryDir dir;

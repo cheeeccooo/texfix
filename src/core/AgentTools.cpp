@@ -223,10 +223,10 @@ QString call(const Project &project, const Style &style, const QString &name, co
         if (!lesson.isEmpty()) {
             if (!project.inputs().contains(lesson))
                 return fail(QStringLiteral("«%1» non è una lezione del documento. Le lezioni si vedono con stato_progetto.").arg(lesson));
-            log = files::read(project.path("build/lezioni/" + QFileInfo(lesson).completeBaseName() + ".log"));
+            log = texlog::read(project.path("build/lezioni/" + QFileInfo(lesson).completeBaseName() + ".log"));
         }
         if (log.isEmpty())
-            log = files::read(project.path("build/main.log"));
+            log = texlog::read(project.path("build/main.log"));
         if (log.isEmpty())
             return QStringLiteral("Il documento non è ancora stato compilato: avvia «compila».");
         BuildResult built;

@@ -164,8 +164,14 @@ prova le due prima). Le misure: un'unità che non si spezza sta dove sta il segn
 in fondo alla colonna di prima, lo spazio che la precede); i segni fuori dall'area del testo non contano (`spotOf`: una riga su cui
 la pagina si chiude si prende intestazione e piè di pagina).
 
-**§3.10 Errori e righe.** Gli errori al modello; con errori in una lezione la barra ha «Risolvi errori» (`Workspace::errorLessons`, `fixAll("", true)`: solo le lezioni con errori). Le righe: prima una formula in display troppo larga spezzata a ogni
-segno di relazione o a un + (`fix::splitDisplay`), poi il paragrafo spezzato a una fine di frase, poi il modello. Un paragrafo è anche una voce d'elenco (`\item …`), un `\paragraph{…}` con il suo testo e il titolo di un riquadro (`\begin{…}[titolo]`, solo se l'avviso comincia lì): prima `fix::paragraph` li prendeva per struttura e «Risolvi tutto» lasciava le loro righe senza provarci; una formula larga che `splitDisplay` non spezza (un `align*`) va al modello com'è.
+**§3.10 Errori e righe.** Gli errori al modello; con errori in una lezione la barra ha «Risolvi errori» (`Workspace::errorLessons`, `fixAll("", true)`: solo le lezioni con errori). Le lezioni si sistemano insieme, una per processore (`fix::lessons`). Le righe: prima i disegni più larghi della colonna
+(una riga senza parole nel log, su un disegno o accanto: `figures::drawingAround`) ridotti alla sua larghezza con
+`figures::fitToColumn`, tutti in una compilazione (uno per uno se insieme non migliora; uno già ridotto non si tocca),
+poi una formula in display troppo larga spezzata a ogni
+segno di relazione o a un + (`fix::splitDisplay`), poi il paragrafo spezzato a una fine di frase, poi il modello. Le righe
+di un disegno non sono mai un paragrafo (`fix::paragraph`), e non vanno al modello: nel progetto vero 19 dei 23 avvisi
+erano disegni, che il modello riceveva come testo da riscrivere; ora su una copia 19 sistemati in 33 s, 22 compilazioni,
+senza modello (`texfix_bench --sistema`). Un paragrafo è anche una voce d'elenco (`\item …`), un `\paragraph{…}` con il suo testo e il titolo di un riquadro (`\begin{…}[titolo]`, solo se l'avviso comincia lì): prima `fix::paragraph` li prendeva per struttura e «Risolvi tutto» lasciava le loro righe senza provarci; una formula larga che `splitDisplay` non spezza (un `align*`) va al modello com'è.
 
 **§3.12 Lavori, §3.16 Version control.** Fatti. Version control: differenze affiancate (in colonna
 con poco spazio o a richiesta), scelta dei file del commit con la spunta.

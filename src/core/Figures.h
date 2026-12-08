@@ -91,6 +91,10 @@ bool render(const Project &project, const QString &id);
 // Il disegno (TikZ, circuito…) che contiene la riga `line` di una lezione, anche se non è nel registro: il suo codice, e
 // la sua resa composta da sola (con `make` la fa se manca; vuota se non c'è o non compila). Per Rivedi dubbi.
 QString drawingCode(const Project &project, const QString &lesson, int line);
+// Il disegno più esterno che tocca le righe first..last (da 1; anche la riga che lo apre e quella che lo chiude): gli
+// indici (da 0) di queste due righe, {-1, -1} se nessuna riga sta in un disegno. L'unica regola: drawingCode, e «Sistemo
+// errori e righe» per un disegno più largo della colonna.
+std::pair<int, int> drawingAround(const QStringList &lines, int first, int last);
 // `from` e `to`: il disegno con il passo `from` scritto `to` (una lettura di un dubbio), senza toccare la lezione.
 QString drawingAt(const Project &project, const QString &lesson, int line, bool make, const QString &from = {}, const QString &to = {});
 // L'originale da mettere accanto: il pezzo della pagina della fonte nel riquadro, o la resa del codice dell'autore.
@@ -118,6 +122,10 @@ QList<Placed> placed(const Project &project, const QString &only = {});
 // circuitikz con i \resizebox e \scalebox che lo avvolgono, o un'immagine (\includegraphics, \imgslot) fino alla fine
 // delle sue graffe. L'unica regola: la usano il ridisegno e la misura di una figura nell'impaginazione.
 bool drawingSpan(const QStringList &inner, int *from, int *to);
+// Un disegno più largo della colonna si restringe alla sua larghezza, le proporzioni restano: `code` (il disegno com'è
+// scritto) dentro un \resizebox, con `indent` per le righe che lo avvolgono. L'unica regola: la usano le rese delle figure
+// e «Sistemo errori e righe».
+QString fitToColumn(const QString &code, const QString &indent = {});
 
 
 // La pagina intera della fonte da cui viene una figura (vuota se non viene da una pagina); make: la fa se non c'è (le
