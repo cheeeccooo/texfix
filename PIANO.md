@@ -96,6 +96,15 @@ I progetti delle versioni di prima non si aprono più.
       pacchetti TeX che mancavano: `mylatexformat` (senza, la via veloce restava spenta), `aliascnt`, `siunitx`,
       `csquotes`.
     - [ ] **L'utente crea il progetto vero.**
+      - [x] **«Sistemo errori e righe» lentissimo sul progetto vero** (08/12/2026): la cornice dei riquadri tcolorbox
+        (lo stile `styles`) apre un `tikzpicture` che `drawings.tex` prendeva per un disegno, e leggeva il testo fino
+        al disegno dopo: il giro dei disegni falliva in tutte le 26 lezioni, a volte girava a vuoto fino ai 10 minuti,
+        e si rifaceva a ogni mossa perché ricordato con l'impronta di tutta la lezione. Ora la cornice si riconosce
+        (un `\end` di un ambiente non aperto nel disegno), il giro ha tre minuti e si ricorda per disegni e preambolo,
+        e gli errori del testo non lo fanno fallire. Su una copia di `arg5`: 4 s, 10 disegni, nessun errore. La pagina
+        di un disegno si manda in stampa con `\protect` come fa LaTeX: `arg11` si fermava a metà (21 disegni ora).
+        Sulla copia, con e senza disegni composti, le pagine di sei lezioni uguali al pixel salvo qualche sfumatura.
+        Prova `fastCompileDrawings`.
 
 ## Idee da valutare (brainstorm del 03/12/2026)
 

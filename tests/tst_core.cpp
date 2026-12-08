@@ -1142,6 +1142,59 @@ private slots:
         QVERIFY(files::read(p.path("build/lezioni/src1.main.tex")).contains("\\endofdump"));
     }
 
+    // I disegni composti una volta: la cornice di un riquadro tcolorbox (un tikzpicture aperto dal pacchetto) non è un
+    // disegno, e prima faceva leggere il testo fino al disegno dopo; un errore del testo non impedisce di comporli, ma
+    // la volta che la lezione non ne ha più si ricompongono; un giro non riuscito non si rifà per il solo testo cambiato.
+    void fastCompileDrawings()
+    {
+        if (!hasLatexmk() || tools::run("kpsewhich", {"mylatexformat.ltx"}, QDir::tempPath()).text.trimmed().isEmpty()
+            || tools::run("kpsewhich", {"tcolorbox.sty"}, QDir::tempPath()).text.trimmed().isEmpty())
+            QSKIP("mylatexformat o tcolorbox non c'è");
+        QTemporaryDir dir;
+        const QString root = dir.filePath("prova");
+        QCOMPARE(Project::create(root), QString());
+        const Project p(root);
+        QString main = files::read(p.path("main.tex"));
+        files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/src1.tex}\n\\end{document}"));
+        const QString picture = "\\begin{center}\n\\begin{tikzpicture}\n\\draw (0,0) -- (2,1);\n\\end{tikzpicture}\n\\end{center}\n";
+        auto lesson = [&](const QString &text, const QString &drawing) {
+            files::write(p.path("src/src1.tex"), "\\section{S}\n% package: tcolorbox\n\\begin{tcolorbox}\nUn riquadro, $a = b$.\n\\end{tcolorbox}\n\n"
+                                                 + text + "\n\n\\paragraph{Dopo} Ancora \\[ x = \\left[ 1 + \\frac{a}{b} \\right] \\]\n" + drawing);
+        };
+        const QString map = p.path("build/disegni/src1.map.tex"), failed = p.path("build/disegni/src1.non-composti");
+        lesson("Un testo.", picture);
+        Compiler::compileSync(p, "src/src1.tex");               // il primo: i pacchetti chiesti entrano nel documento
+        BuildResult r = Compiler::compileSync(p, "src/src1.tex");
+        QVERIFY2(!r.hasErrors(), qPrintable(r.issues.isEmpty() ? r.failure : r.issues.first().text));
+        QVERIFY(!QFile::exists(failed));
+        QCOMPARE(files::read(map).count("\\expandafter\\def"), 1);   // un disegno solo: la cornice no
+        QVERIFY(!files::read(map).section('\n', 0, 0).endsWith("provvisorio"));
+        QVERIFY(files::read(p.path("build/lezioni/src1.main.tex")).contains("texfixdrawings{use}"));
+        // un errore del testo: i disegni si compongono lo stesso, per ora
+        QFile::remove(map);
+        lesson("Un testo \\nonesiste.", picture);
+        r = Compiler::compileSync(p, "src/src1.tex");
+        QVERIFY(r.hasErrors());
+        QVERIFY(files::read(map).section('\n', 0, 0).endsWith(" provvisorio"));
+        lesson("Un testo.", picture);
+        r = Compiler::compileSync(p, "src/src1.tex");
+        QVERIFY(!r.hasErrors());
+        QVERIFY(!QFile::exists(map));
+        r = Compiler::compileSync(p, "src/src1.tex");
+        QVERIFY(files::read(map).count("\\expandafter\\def") == 1 && !files::read(map).section('\n', 0, 0).endsWith("provvisorio"));
+        // un errore dentro il disegno: il giro non riesce, e non si rifà se cambia solo il testo
+        const QString broken = "\\begin{center}\n\\begin{tikzpicture}\n\\draw (0,0) -- (2,1) \\nonesiste;\n\\end{tikzpicture}\n\\end{center}\n";
+        lesson("Un testo.", broken);
+        for (int i = 0; i < 3; ++i)                             // mancante due volte di fila: la terza, un giro
+            Compiler::compileSync(p, "src/src1.tex");
+        QVERIFY(QFile::exists(failed) && !QFile::exists(map));
+        const QString genLog = p.path("build/disegni/src1-gen.log");
+        QVERIFY(QFile::remove(genLog));
+        lesson("Un altro testo.", broken);
+        Compiler::compileSync(p, "src/src1.tex");
+        QVERIFY(!QFile::exists(genLog));
+    }
+
     void layoutSpacing()
     {
         if (!hasLatexmk())

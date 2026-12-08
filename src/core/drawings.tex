@@ -5,7 +5,7 @@
 %                               l'impronta del suo codice, la pagina e la profondità.
 %   \texfixdrawings{use}{file}: un disegno con un'impronta già composta diventa quella pagina, alla stessa misura; gli
 %                               altri si compongono come sempre, e il log dice che mancano.
-% Un disegno è un ambiente tikzpicture o circuitikz scritto con \begin, non dentro un altro disegno.
+% Un disegno è un ambiente tikzpicture o circuitikz scritto con \begin nel testo, non dentro un altro disegno.
 \makeatletter
 \ifdefined\texfix@pics\else
   \newcount\texfix@pics \newcount\texfix@pages
@@ -28,22 +28,30 @@
   \else\ifx\@currenvir\texfix@target \def\texfix@next{\global\advance\texfix@pics 1 \texfix@body{}\texfix@scan}%
   \else \def\texfix@next{\csname texfix@orig#1\endcsname}\fi\fi
   \texfix@next}
-% il corpo fino al suo \end, con gli \end di ciò che sta dentro (scope…)
+% il corpo fino al suo \end, con gli \end di ciò che sta dentro (scope…). Un \end di un ambiente che il corpo non ha
+% aperto vuol dire che il disegno non è scritto nel testo ma aperto da un pacchetto (la cornice di tcolorbox, in
+% tcb@drawing, chiude il suo tikzpicture altrove): si rimette com'era e si compone come sempre
 \long\def\texfix@scan#1\end#2{%
   \texfix@body\expandafter{\the\texfix@body#1}%
   \def\texfix@tmp{#2}%
-  \ifx\texfix@tmp\texfix@target
-    \expandafter\texfix@got
+  \ifx\texfix@tmp\texfix@target \let\texfix@next\texfix@got
   \else
-    \texfix@body\expandafter{\the\texfix@body\end{#2}}%
-    \expandafter\texfix@scan
-  \fi}
+    \edef\texfix@tmp{\noexpand\in@{\detokenize{\begin{#2}}}{\detokenize\expandafter{\the\texfix@body}}}\texfix@tmp
+    \ifin@ \texfix@body\expandafter{\the\texfix@body\end{#2}}\let\texfix@next\texfix@scan
+    \else \def\texfix@next{\texfix@giveup{#2}}\fi
+  \fi
+  \texfix@next}
+\def\texfix@giveup#1{%
+  \global\advance\texfix@pics -1
+  \texfix@inpictrue
+  \expandafter\texfix@resume\expandafter{\the\texfix@body}{#1}}
+\long\def\texfix@resume#1#2{\csname texfix@orig\texfix@target\endcsname#1\end{#2}}
 \def\texfix@got{%
   \edef\texfix@md{\pdfmdfivesum{\detokenize\expandafter{\the\texfix@body}}}%
   \texfix@act
   \expandafter\let\csname end\texfix@target\endcsname\relax
   \expandafter\end\expandafter{\texfix@target}}
-\def\texfix@run#1{\texfix@inpictrue\csname texfix@orig\texfix@target\endcsname#1\csname texfix@origend\texfix@target\endcsname}
+\long\def\texfix@run#1{\texfix@inpictrue\csname texfix@orig\texfix@target\endcsname#1\csname texfix@origend\texfix@target\endcsname}
 \def\texfix@typeset{\expandafter\texfix@run\expandafter{\the\texfix@body}}
 % alla misura esatta che aveva composto (larghezza, altezza, profondità), assegnata al riquadro: graphicx arrotonderebbe
 % di qualche millesimo di punto, e un'impaginazione al limite cambierebbe per niente
@@ -63,7 +71,7 @@
       \ifdim\wd\texfix@box>\z@ \ifdim\dimexpr\ht\texfix@box+\dp\texfix@box\relax>\z@
         \global\advance\texfix@pages 1
         {\pdfpagewidth=\wd\texfix@box \pdfpageheight=\dimexpr\ht\texfix@box+\dp\texfix@box\relax
-         \hoffset=-1in \voffset=-1in \texfix@shipout\hbox{\copy\texfix@box}}%
+         \hoffset=-1in \voffset=-1in \let\protect\noexpand \texfix@shipout\hbox{\copy\texfix@box}}%
         \typeout{TEXFIX disegno \the\texfix@pics\space\texfix@md\space\the\texfix@pages\space\the\dp\texfix@box\space\the\wd\texfix@box\space\the\dimexpr\ht\texfix@box+\dp\texfix@box\relax}%
       \fi\fi
       \box\texfix@box}%

@@ -3,6 +3,7 @@
 #include "core/Files.h"
 #include "core/Job.h"
 #include "core/Settings.h"
+#include "core/Snippets.h"
 #include "core/Tools.h"
 #include "core/TexLog.h"
 
@@ -641,6 +642,23 @@ bool hasDrawings(const QString &text)
 {
     return text.contains(QLatin1String("\\begin{tikzpicture}")) || text.contains(QLatin1String("\\begin{circuitikz}"));
 }
+// i disegni scritti nella lezione: il loro codice, riga per riga, e quali righe sono loro (contate da 1)
+struct Pictures {
+    QString code;
+    QSet<int> lines;
+};
+Pictures picturesOf(const QString &text)
+{
+    const QStringList lines = text.split('\n');
+    const QList<int> depth = snippets::drawingDepths(lines);
+    Pictures result;
+    for (int i = 0; i < lines.size(); ++i)
+        if (depth[i] > 0 || depth[i + 1] > 0) {
+            result.code += lines[i] + '\n';
+            result.lines.insert(i + 1);
+        }
+    return result;
+}
 QString drawingsSupport(const Project &project)
 {
     const QString rel = QStringLiteral("build/disegni/texfix-disegni.tex");
@@ -696,7 +714,9 @@ BuildResult Compiler::compileSync(const Project &project, const QString &lesson,
     timer.start();
     // una compilazione, con «Ferma» e il tempo massimo: l'uscita, o -1 se non parte
     bool interrupted = false;
-    auto launch = [&](const QString &program, const QStringList &args, const QString &logBase) {
+    auto launch = [&](const QString &program, const QStringList &args, const QString &logBase, qint64 limit = 10 * 60 * 1000) {
+        QElapsedTimer running;
+        running.start();
         QProcess process;
         tools::ownGroup(process);
         QProcessEnvironment env = environment();
@@ -712,7 +732,7 @@ BuildResult Compiler::compileSync(const Project &project, const QString &lesson,
         if (control)
             control->track(process.processId());
         while (!process.waitForFinished(200)) {
-            if ((control && control->stopped()) || timer.elapsed() > 10 * 60 * 1000) {
+            if ((control && control->stopped()) || running.elapsed() > limit) {
                 tools::stopGroup(process.processId());
                 process.waitForFinished(2000);
                 tx::dropAux(logBase);                  // interrotta a metà: il suo .aux può essere troncato
@@ -749,25 +769,40 @@ BuildResult Compiler::compileSync(const Project &project, const QString &lesson,
         // si rifà se manca, se è di un altro preambolo, o se la compilazione di prima ha trovato disegni nuovi (due volte
         // di fila gli stessi: un disegno che cambia a ogni prova non vale un giro)
         const QString missingNow = files::read(project.path(dir + '/' + stem + ".mancanti"));
-        const bool stale = !mapText.startsWith("% " + preambleKey + '\n') || (!missingNow.isEmpty() && missingNow == files::read(project.path(dir + '/' + stem + ".mancanti-prima")));
-        if (stale && files::read(project.path(dir + '/' + stem + ".non-composti")) != files::footprint(files::read(project.path(lesson)).toUtf8())) {
+        const bool stale = !mapText.startsWith("% " + preambleKey) || (!missingNow.isEmpty() && missingNow == files::read(project.path(dir + '/' + stem + ".mancanti-prima")));
+        // un giro che non è riuscito si ricorda per i disegni e il preambolo, non per tutta la lezione: le correzioni del
+        // testo, una mossa dopo l'altra, non lo rifanno
+        const Pictures pictures = picturesOf(files::read(project.path(lesson)));
+        const QString failedKey = files::footprint((preambleKey + '\n' + pictures.code).toUtf8());
+        if (stale && files::read(project.path(dir + '/' + stem + ".non-composti")) != failedKey) {
             const QString gen = dir + '/' + stem + "-gen";
             QString genMain = main;
             genMain.replace(QLatin1String("\\begin{document}"), QStringLiteral("\\begin{document}\n\\input{%1}\\texfixdrawings{gen}{}").arg(support));
             files::write(project.path(gen + ".tex"), genMain);
             QFile::remove(project.path(gen + ".pdf"));
-            const int exit = launch("pdflatex", pdflatex(stem + "-gen", dir, gen + ".tex", false), project.path(gen));
+            // al più tre minuti: è una compilazione della lezione, e un disegno che non finisce non deve fermare la
+            // compilazione vera (si compone tutta, come senza)
+            const int exit = launch("pdflatex", pdflatex(stem + "-gen", dir, gen + ".tex", false), project.path(gen), 3 * 60 * 1000);
+            const bool timedOut = interrupted;
+            interrupted = false;
             const QString log = files::read(project.path(gen + ".log"));
-            QStringList lines{"% " + preambleKey};
+            // riuscito: nessun errore dentro un disegno o fuori dalla lezione. Gli errori del testo della lezione (quelli che
+            // un lavoro sta sistemando) non contano, ma i disegni si ricompongono una volta quando la lezione non ne ha più
+            const QList<Issue> issues = texlog::parse(log);
+            bool textErrors = false, pictureErrors = false;
+            for (const Issue &i : issues) {
+                if (i.kind != Issue::Error)
+                    continue;
+                (i.file == lesson && i.line > 0 && !pictures.lines.contains(i.line) ? textErrors : pictureErrors) = true;
+            }
+            const bool clean = exit >= 0 && !timedOut && !pictureErrors && QFileInfo::exists(project.path(gen + ".pdf"));
+            QStringList lines{"% " + preambleKey + (textErrors ? QStringLiteral(" provvisorio") : QString())};
             // per impronta del codice: un disegno si riconosce ovunque sia (il numero d'ordine nel log è per chi legge)
             static const QRegularExpression made(R"(^TEXFIX disegno (\d+) ([0-9A-F]{32}) (\d+) (\S+) (\S+) (\S+)\s*$)", QRegularExpression::MultilineOption);
             for (auto it = made.globalMatch(log); it.hasNext();) {
                 const auto m = it.next();
                 lines << QStringLiteral("\\expandafter\\def\\csname texfix@m%1\\endcsname{{%2}{%3}{%4}{%5}}").arg(m.captured(2), m.captured(3), m.captured(4), m.captured(5), m.captured(6));
             }
-            const QList<Issue> issues = texlog::parse(log);
-            const bool clean = exit >= 0 && !interrupted && QFileInfo::exists(project.path(gen + ".pdf"))
-                               && std::none_of(issues.cbegin(), issues.cend(), [](const Issue &i) { return i.kind == Issue::Error; });
             if (clean)
                 QFile::remove(project.path(cache));
             if (clean && QFile::rename(project.path(gen + ".pdf"), project.path(cache))) {
@@ -776,13 +811,7 @@ BuildResult Compiler::compileSync(const Project &project, const QString &lesson,
                 QFile::remove(project.path(dir + '/' + stem + ".mancanti-prima"));
             } else {                                   // un disegno con errori non si tiene: la lezione si compone tutta
                 QFile::remove(project.path(map));
-                files::write(project.path(dir + '/' + stem + ".non-composti"), files::footprint(files::read(project.path(lesson)).toUtf8()));
-            }
-            if (interrupted) {
-                result.failure = QStringLiteral("Compilazione fermata.");
-                if (step)
-                    step->done(result.failure, false);
-                return result;
+                files::write(project.path(dir + '/' + stem + ".non-composti"), failedKey);
             }
         }
         if (QFileInfo::exists(project.path(map)) && QFileInfo::exists(project.path(cache)))
@@ -829,6 +858,12 @@ BuildResult Compiler::compileSync(const Project &project, const QString &lesson,
             files::write(dir + ".mancanti", found.join('\n'));
     }
     result.issues = texlog::parse(files::read(base + ".log"));
+    // disegni composti accanto a errori del testo: ora che la lezione non ne ha, la volta dopo un giro li ricompone
+    if (fast && !result.hasErrors() && !interrupted) {
+        const QString map = project.path("build/disegni/" + stem + ".map.tex");
+        if (files::read(map).section('\n', 0, 0).endsWith(QLatin1String(" provvisorio")))
+            QFile::remove(map);
+    }
     if (exitCode != 0 && unwritable(base + ".log", logBefore))
         result.failure = QString::fromUtf8(UNWRITTEN);
     result.ms = timer.elapsed();
