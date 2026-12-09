@@ -1600,14 +1600,55 @@ private slots:
         QCOMPARE(layout::decide(p, "src/src1.tex", "L1.2", "risolta"), QString());
         QVERIFY(layout::needed(p, "src/src1.tex"));
 
-        {   // la lezione cambia sopra il teorema: la sua mossa, anche accettata, guardava una pagina che non c'è più e si rifà
+        {   // la lezione cambia sopra l'a capo accettato del teorema: il teorema comincia comunque in cima a una colonna, e
+            // la mossa resta com'è, accettata (si rifà solo la sua pagina in piccolo)
+            layout::reset(p, "src/src1.tex");
+            write(near);
+            QCOMPARE(layout::lesson(p, style, "src/src1.tex").found, 1);
+            QCOMPARE(layout::decide(p, "src/src1.tex", "L1.2", "accettata"), QString());
+            const QString accepted = files::read(p.path("src/src1.tex"));
+            files::write(p.path("src/src1.tex"), QString(accepted).replace("Riga 1 di testo.", "Riga 1 di testi."));
+            QVERIFY(layout::needed(p, "src/src1.tex"));
+            QVERIFY(layout::changedBlocks(p, "src/src1.tex").isEmpty());
+            QCOMPARE(layout::oldShots(p, "src/src1.tex"), QStringList{"L1.2"});
+            r = layout::lesson(p, style, "src/src1.tex");
+            QCOMPARE(r.failure, QString());
+            QCOMPARE(r.found, 0);
+            moves = layout::moves(p, "src/src1.tex");
+            QCOMPARE(moves.size(), 1);
+            QCOMPARE(moves[0].state, "accettata");
+            QVERIFY(!layout::needed(p, "src/src1.tex"));
+            QVERIFY(layout::oldShots(p, "src/src1.tex").isEmpty());
+
+            // una riga dell'impaginazione senza mossa (un'impaginazione interrotta): la prossima la toglie
+            const QString clean = files::read(p.path("src/src1.tex"));
+            files::write(p.path("src/src1.tex"), QString(clean).replace("Riga 2 di testo.\n", "Riga 2 di testo.\n\\newpage % impaginazione\n"));
+            QVERIFY(files::read(p.path("src/src1.tex")) != clean);
+            {   // fermata a metà: lezione e registro tornano come li ha trovati (la riga in più compresa)
+                const QString before = files::read(p.path("src/src1.tex"));
+                const QString entry = layout::entryOf(p, "src/src1.tex");
+                JobControl control;
+                control.stop();
+                QVERIFY_THROWS_EXCEPTION(Stopped, layout::lesson(p, style, "src/src1.tex", &control));
+                QCOMPARE(files::read(p.path("src/src1.tex")), before);
+                QCOMPARE(layout::entryOf(p, "src/src1.tex"), entry);
+            }
+            files::write(p.path("src/src1.tex"), files::read(p.path("src/src1.tex")).replace("Riga 3 di testo.", "Riga 3 di testi."));
+            QCOMPARE(layout::lesson(p, style, "src/src1.tex").failure, QString());
+            QCOMPARE(files::read(p.path("src/src1.tex")).count("% impaginazione"), 1);
+            QCOMPARE(layout::moves(p, "src/src1.tex").value(0).state, "accettata");
+        }
+
+        {   // la lezione cambia nel teorema, dopo il suo a capo: la mossa, anche accettata, guardava una pagina che non c'è
+            // più e si rifà
             layout::reset(p, "src/src1.tex");
             write(near);
             QCOMPARE(layout::lesson(p, style, "src/src1.tex").found, 1);
             QCOMPARE(layout::decide(p, "src/src1.tex", "L1.2", "accettata"), QString());
             QVERIFY(layout::changedBlocks(p, "src/src1.tex").isEmpty());
             const QString accepted = files::read(p.path("src/src1.tex"));
-            files::write(p.path("src/src1.tex"), QString(accepted).replace("Riga 1 di testo.", "Riga 1 di testi."));
+            QVERIFY(accepted.contains("\\begin{theorem}[Lungo]\n"));
+            files::write(p.path("src/src1.tex"), QString(accepted).replace("\\begin{theorem}[Lungo]\n", "\\begin{theorem}[Lungo]\nUna riga in più.\n"));
             QVERIFY(layout::changedBlocks(p, "src/src1.tex").contains("L1.2"));
             r = layout::lesson(p, style, "src/src1.tex");
             QCOMPARE(r.failure, QString());

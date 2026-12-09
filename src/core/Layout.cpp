@@ -87,14 +87,15 @@ QString measuredPath(const Project &project, const QString &file, const QString 
 {
     return project.path(QStringLiteral("build/impaginazione/%1/misurata-%2.tex").arg(QFileInfo(file).completeBaseName(), hash));
 }
-// La lezione è misurata così com'è: l'impronta nel registro, il testo accanto.
+// La lezione è misurata così com'è: l'impronta nel registro, il testo accanto (con le mosse: changedBlocks vi guarda gli
+// a capo che c'erano).
 void stamp(const Project &project, const QString &file, QJsonObject *entry, const QString &text)
 {
     const QString hash = contentHash(text);
     (*entry)["impronta"] = hash;
     entry->remove("da_rifare");
     const QString path = measuredPath(project, file, hash);
-    files::write(path, withoutSigns(text.split('\n')).join('\n'));
+    files::write(path, text);
     const QDir dir = QFileInfo(path).dir();
     const QStringList all = dir.entryList({"misurata-*.tex"}, QDir::Files, QDir::Time);
     for (qsizetype i = 12; i < all.size(); ++i)
@@ -1661,11 +1662,45 @@ QList<Result> lessons(const Project &project, const Style &style, const QStringL
     return QList<Result>(out.begin(), out.end());
 }
 
+namespace {
+// La zona cambiata di una lezione da quando è stata misurata: dal blocco che contiene la prima riga diversa fino al
+// primo a capo colonna che c'era già allora e sta dopo l'ultima riga diversa. Dopo quell'a capo tutto comincia in cima
+// a una colonna come allora: le mosse lì valgono ancora (e quell'a capo con loro). Senza il testo misurato, tutta.
+struct Zone {
+    QStringList moves;                                 // le mosse da rifare
+    QStringList blocks;                                // i blocchi della zona: lì la lezione si riguarda
+};
+Zone zoneOf(const Project &project, const QString &file);
+int dropOrphans(const Project &project, const QString &file);
+}
+
 Result lesson(const Project &project, const Style &style, const QString &file, JobControl *control)
 {
     Result result;
     const QString path = project.path(file);
-    dropChanged(project, file);                        // cambiata dall'ultima volta: ciò che sta dal punto cambiato in giù si rifà
+    // Le mosse si scrivono nella lezione man mano, il registro alla fine: un'impaginazione che non arriva in fondo (fermata,
+    // o con errori a metà) rimette lezione e registro come li ha trovati, perché nessuna riga resti senza la sua mossa.
+    struct Undo {
+        const Project &project;
+        QString file, path, text;
+        QJsonObject entry;
+        bool keep = false;
+        ~Undo()
+        {
+            if (keep)
+                return;
+            files::write(path, text);
+            QJsonObject all = registry(project);
+            if (entry.isEmpty())
+                all.remove(file);
+            else
+                all[file] = entry;
+            saveRegistry(project, file, all);
+        }
+    } undo{project, file, path, files::read(path), registry(project).value(file).toObject()};
+    const QStringList changed = zoneOf(project, file).blocks;
+    dropChanged(project, file);                        // cambiata dall'ultima volta: ciò che sta nella zona cambiata si rifà
+    dropOrphans(project, file);                        // le righe di un'impaginazione interrotta
     {   // i blocchi senza marcatore (lezioni scritte a mano, o portate da fuori) lo prendono ora: senza, non si misurano
         const QString text = files::read(path);
         const QString marked = blocks::mark(text, Project::lessonOf(file, text).number, style.units());
@@ -1696,8 +1731,8 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
         for (int i = 0; i < parsed.size(); ++i)
             if (decided.contains(parsed[i].id))
                 last = i;
-        for (int i = 0; i < last; ++i)
-            if (!parsed[i].id.isEmpty())
+        for (int i = 0; i < last; ++i)                 // tranne ciò che è cambiato: lì la pagina non è più quella vista
+            if (!parsed[i].id.isEmpty() && !changed.contains(parsed[i].id))
                 tried << parsed[i].id;
     }
     QStringList settled;
@@ -1747,6 +1782,7 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
     stamp(project, file, &entry, files::read(path));
     all[file] = entry;
     saveRegistry(project, file, all);
+    undo.keep = true;
     return result;
 }
 
@@ -1978,34 +2014,139 @@ int dropAfter(const Project &project, const QString &file, const QString &block,
     return int(gone.size());
 }
 
-QStringList changedBlocks(const Project &project, const QString &file)
+namespace {
+// Una riga dell'impaginazione dopo cui si comincia in cima a una colonna (o a una pagina): ciò che segue cade com'era,
+// qualunque cosa cambi sopra.
+bool freshStart(const QString &line)
+{
+    static const QRegularExpression re(R"(^\s*(\\par)?\\(newpage|pagebreak|tcbbreak|columnbreak|clearpage)\b.*% impaginazione\s*$)");
+    return re.match(line).hasMatch();
+}
+// Per ogni riga di `lines` (con le mosse), dove starebbe nella lezione senza le mosse: l'indice della riga senza mosse che
+// è lei, o che la segue.
+QList<int> plainIndex(const QStringList &lines)
+{
+    QList<int> out;
+    int at = 0;
+    for (const QString &line : lines) {
+        out << at;
+        if (!line.trimmed().endsWith(QLatin1String("% impaginazione")))
+            ++at;
+    }
+    return out;
+}
+
+Zone zoneOf(const Project &project, const QString &file)
 {
     const QString was = registry(project).value(file).toObject().value("impronta").toString();
     const QString text = files::read(project.path(file));
     const QList<Move> all = moves(project, file);
     if (all.isEmpty() || was.isEmpty() || was == contentHash(text))
         return {};
-    // la prima riga diversa da quando è stata misurata (le mosse non contano)
-    const QStringList now = withoutSigns(text.split('\n'));
+    const QStringList lines = text.split('\n');
+    const QStringList now = withoutSigns(lines);
     const QString measured = files::read(measuredPath(project, file, was));
-    qsizetype first = 0;
+    // le righe diverse, [first, end) in `now` (le mosse non contano); e gli a capo di allora, dove stavano contando dalla fine
+    qsizetype first = 0, end = now.size();
+    QSet<qsizetype> breaksThen;
     if (!measured.isEmpty() && contentHash(measured) == was) {
-        const QStringList then = measured.split('\n');
+        const QStringList withMoves = measured.split('\n'), then = withoutSigns(withMoves);
         while (first < now.size() && first < then.size() && now[first] == then[first])
             ++first;
+        qsizetype same = 0;
+        while (same < now.size() - first && same < then.size() - first && now[now.size() - 1 - same] == then[then.size() - 1 - same])
+            ++same;
+        end = now.size() - same;
+        const QList<int> at = plainIndex(withMoves);
+        for (qsizetype k = 0; k < withMoves.size(); ++k)
+            if (freshStart(withMoves[k]))
+                breaksThen.insert(then.size() - at[k]);
     }
-    // i blocchi dal punto cambiato in giù: quello che lo contiene e i successivi
-    QStringList before;                                // i blocchi che cominciano sopra
+    // il primo a capo di adesso dopo le righe diverse che c'era anche allora, allo stesso posto rispetto a ciò che segue
+    // (uguale). Una riga tolta proprio lì potrebbe essere stata dopo l'a capo: allora non vale.
+    const QList<int> at = plainIndex(lines);
+    qsizetype reset = now.size() + 1;
+    for (qsizetype k = 0; k < lines.size() && reset > now.size(); ++k)
+        if (freshStart(lines[k]) && (at[k] > end || (at[k] == end && end > first)) && breaksThen.contains(now.size() - at[k]))
+            reset = at[k];
+    // il blocco che contiene la prima riga diversa, e dove comincia
+    qsizetype start = 0;
     for (qsizetype i = 0; i < now.size() && i <= first; ++i)
-        if (const auto m = blocks::markerOf(now[i]))
-            before << m->id;
-    if (!before.isEmpty())
-        before.removeLast();                           // quello che contiene il punto cambiato
-    QStringList out;
-    for (const Move &m : all)
-        if (!before.contains(m.block))                 // anche le mosse di un blocco che non c'è più
-            out << m.block;
+        if (blocks::markerOf(now[i]))
+            start = i;
+    QHash<QString, qsizetype> markerAt;
+    Zone zone;
+    for (qsizetype i = 0; i < now.size(); ++i)
+        if (const auto m = blocks::markerOf(now[i])) {
+            markerAt.insert(m->id, i);
+            if (i >= start && i < reset)
+                zone.blocks << m->id;
+        }
+    for (const Move &m : all) {
+        if (!markerAt.contains(m.block)) {             // un blocco che non c'è più
+            zone.moves << m.block;
+            continue;
+        }
+        // un a capo che è nella lezione sta dove sta la sua riga; ogni altra mossa dove sta il suo blocco
+        qsizetype where = markerAt.value(m.block);
+        if (freshStart(m.sign) && !relocation(m.sign))
+            if (const SignAt found = findSign(lines, m.block, m.sign, !m.after.isEmpty()); found.sign >= 0)
+                where = at[found.sign];
+        if (markerAt.value(m.block) >= start && where < reset)
+            zone.moves << m.block;
+    }
+    return zone;
+}
+
+// Le righe dell'impaginazione che nessuna mossa del registro ha scritto (un'impaginazione interrotta a metà): da 0.
+QList<int> orphans(const QStringList &lines, const QList<Move> &all)
+{
+    QSet<int> owned;
+    for (const Move &m : all) {
+        if (m.sign.isEmpty())
+            continue;
+        if (relocation(m.sign)) {
+            owned.insert(int(lines.indexOf(m.sign)));
+        } else if (m.after.startsWith('+')) {
+            const auto [from, to] = spanOf(lines, m.block);
+            for (int k = from; from >= 0 && k < lines.size() && k <= to; ++k)
+                if (lines[k].trimmed() == m.sign.trimmed())
+                    owned.insert(k);
+        } else if (const SignAt found = findSign(lines, m.block, m.sign, !m.after.isEmpty()); found.sign >= 0) {
+            owned.insert(found.sign);
+            for (int k = found.sign + 1; found.wraps && k < found.end && k < lines.size(); ++k)
+                if (lines[k].trimmed() == QLatin1String(CLOSE_SIGN)) {
+                    owned.insert(k);
+                    break;
+                }
+        }
+    }
+    QList<int> out;
+    for (int k = 0; k < lines.size(); ++k)
+        if (lines[k].trimmed().endsWith(QLatin1String("% impaginazione")) && !owned.contains(k))
+            out << k;
     return out;
+}
+
+int dropOrphans(const Project &project, const QString &file)
+{
+    QStringList lines = files::read(project.path(file)).split('\n');
+    const QList<int> gone = orphans(lines, moves(project, file));
+    for (qsizetype n = gone.size() - 1; n >= 0; --n) {
+        const int i = gone[n];
+        lines.removeAt(i);
+        if (i > 0 && i < lines.size() && lines[i].trimmed().isEmpty() && lines[i - 1].trimmed().isEmpty())
+            lines.removeAt(i);                         // delle due righe vuote attorno ne resta una
+    }
+    if (!gone.isEmpty())
+        files::write(project.path(file), lines.join('\n'));
+    return int(gone.size());
+}
+}
+
+QStringList changedBlocks(const Project &project, const QString &file)
+{
+    return zoneOf(project, file).moves;
 }
 
 int dropChanged(const Project &project, const QString &file)
@@ -2015,6 +2156,7 @@ int dropChanged(const Project &project, const QString &file)
         drop(project, file, gone);
     return int(gone.size());
 }
+
 
 int reset(const Project &project, const QString &file)
 {

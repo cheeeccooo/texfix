@@ -133,6 +133,25 @@ I progetti delle versioni di prima non si aprono più.
         segue il passo (`review::passageNow`: le righe distintive ancora una volta sola, nello stesso ordine), le letture ci
         si portano sopra (`review::carry`), «Annulla la modifica» disfa solo la scelta (`prima`), e la scheda dice che il
         passo è cambiato. Sulla copia il dubbio 9 di `arg5` ora si decide. Prova `doubtFollowsPassage`.
+      - [x] **Le revisioni scattavano mentre un lavoro girava** (09/12/2026): ogni scrittura del lavoro rifaceva l'albero
+        nel thread della finestra e rileggeva tutta la revisione, anche mentre si scorreva. Ora l'albero si legge in un
+        thread (`refreshTreeLater`), e la rilettura aspetta che la lista sia ferma e, mentre un lavoro scrive, si fa al più
+        ogni due secondi (`TxReloader.still`, `TxScroll.scrolling`). Scorrendo Rivedi dubbi durante un'impaginazione i
+        blocchi oltre 100 ms sono passati da 78 (28 s) a 7 (circa 1 s).
+      - [x] **Rivedi impaginazione: dopo un «Accetta» mosse già decise tornavano «cambiata» e si rifacevano** (09/12/2026).
+        Una figura scelta in Rivedi figure o un dubbio deciso cambiavano la lezione, e tutte le mosse sotto il punto
+        cambiato, anche accettate, erano da rifare; lo si vedeva alla prima rilettura, dopo un «Accetta». Ora la zona
+        cambiata finisce al primo a capo colonna che c'era già quando la lezione è stata misurata (il testo misurato
+        tiene le mosse): dopo, le mosse restano e se ne rifà solo la pagina in piccolo (`layout::zoneOf`). Inoltre
+        `layout::lesson` interrotta lasciava le sue righe nella lezione senza il registro (in `arg5` e `arg19` tre a capo
+        che la revisione non mostrava): ora torna com'era se non arriva in fondo, e toglie le righe senza mossa
+        (`dropOrphans`). Prova `layoutLesson`.
+      - [ ] **Un a capo accettato dopo una zona cambiata resta anche se ora lascia più vuoto**: il teorema comincia sempre
+        in cima a una colonna, ma se sopra è sparito molto testo il vuoto prima di lui è cresciuto. Rimisurarlo nella
+        rimpaginazione e riaprire la mossa («da rivedere») se il vuoto è cresciuto di molto.
+      - [ ] **Sul progetto vero, «Impagina di nuovo» su `arg5`, `arg18` e `arg19`** (cambiate da figure e dubbi): toglie
+        gli a capo senza mossa di `arg5` e `arg19`. I testi misurati di prima non hanno le mosse: la prima volta queste
+        lezioni si rifanno ancora dal punto cambiato in giù.
       - [ ] **Dopo «Risolvi tutto» sul progetto vero, ricontrollare a occhio i disegni ridotti di più** (fino a circa il
         65%: `arg9`, `arg10`, `arg16`): se le scritte sono troppo piccole, quei disegni vanno ridisegnati più stretti
         («Ridisegna»), non ridotti. E impaginare di nuovo le lezioni toccate: i disegni più piccoli cambiano le pagine.
