@@ -58,6 +58,15 @@ QStringList doubtFiles(const Project &project, const QString &lesson)
     return out;
 }
 
+// Il passo com'è adesso, ricordato nel dubbio («ora») se non è più quello di quando è nato («latex»).
+void remember(QJsonObject &doubt, const QString &passage)
+{
+    if (passage == doubt.value("latex").toString())
+        doubt.remove("ora");
+    else
+        doubt["ora"] = passage;
+}
+
 // Cambia un dubbio nel suo file. `change` restituisce il perché se non si può.
 QString edit(const Project &project, const QString &lesson, const QString &id, const std::function<QString(QJsonObject &, QString &)> &change)
 {
@@ -95,24 +104,32 @@ QList<Doubt> doubts(const Project &project, const QString &lesson)
     for (const QString &path : doubtFiles(project, lesson))
       for (const QJsonValue &v : files::readObject(path).value("dubbi").toArray()) {
         const QJsonObject o = v.toObject();
-        if (path != own && !text.contains(o.value("ora").toString(o.value("latex").toString())))
+        const QString remembered = o.value("ora").toString(o.value("latex").toString());
+        const QString current = passageNow(text, remembered);
+        if (path != own && current.isEmpty())
             continue;                              // un dubbio rimasto senza lezione: è di chi ha il suo passo
         Doubt d;
         d.id = o.value("id").toString();
         d.lesson = lesson;
         d.what = o.value("what").toString();
-        d.latex = o.value("ora").toString(o.value("latex").toString());
+        d.latex = current.isEmpty() ? remembered : current;
+        d.moved = !current.isEmpty() && current != remembered;
         d.source = o.value("source").toString();
         d.page = o.value("page").toInt();
         d.near = o.value("vicina").toInt();
-        for (const QJsonValue &r : o.value("readings").toArray())
-            d.readings << Reading{r.toObject().value("text").toString(), r.toObject().value("latex").toString()};
+        for (const QJsonValue &r : o.value("readings").toArray()) {
+            Reading reading{r.toObject().value("text").toString(), r.toObject().value("latex").toString()};
+            if (d.moved)                           // le letture sul passo com'è adesso
+                if (const QString carried = carry(current, remembered, reading.latex); !carried.isEmpty())
+                    reading.latex = carried;
+            d.readings << reading;
+        }
         d.open = o.value("stato").toString("aperto") != "deciso";
         d.pending = o.value("stato").toString() == "da_confermare";
         d.why = o.value("perche").toString();
         d.chosen = o.value("scelta").toInt(-1);
         d.how = o.value("come").toString();
-        d.line = lineOnce(text, d.latex);
+        d.line = current.isEmpty() ? 0 : lineOnce(text, current);
         if (d.line > 0 && hasDrawing) {               // la profondità dei disegni, una volta per lezione
             if (depth.isEmpty()) {
                 lines = text.split('\n');
@@ -135,6 +152,102 @@ QList<Doubt> doubts(const Project &project, const QString &lesson)
         out << d;
     }
     return out;
+}
+
+QString passageNow(const QString &text, const QString &passage)
+{
+    if (passage.isEmpty())
+        return {};
+    if (lineOnce(text, passage))
+        return passage;
+    const QStringList p = passage.split('\n');
+    if (p.size() < 2)                                  // un pezzo di una riga: si cerca solo tale e quale
+        return {};
+    // le righe distintive (non una chiusura come «\end{itemize}») che nella lezione stanno una volta sola
+    const QStringList t = text.split('\n');
+    auto distinctive = [](const QString &line) { return line.size() >= 12; };
+    QHash<QString, int> count, where;
+    for (int k = 0; k < t.size(); ++k)
+        if (const QString l = t[k].trimmed(); distinctive(l)) {
+            ++count[l];
+            where[l] = k;
+        }
+    QList<std::pair<int, int>> anchors;                // riga del passo, riga della lezione
+    int wanted = 0;
+    for (int i = 0; i < p.size(); ++i)
+        if (const QString l = p[i].trimmed(); distinctive(l)) {
+            ++wanted;
+            if (count.value(l) == 1)
+                anchors << std::pair{i, where.value(l)};
+        }
+    // la sequenza più lunga che va avanti anche nella lezione
+    QList<int> length(anchors.size(), 1), previous(anchors.size(), -1);
+    int best = -1;
+    for (int a = 0; a < anchors.size(); ++a) {
+        for (int b = 0; b < a; ++b)
+            if (anchors[b].second < anchors[a].second && length[b] + 1 > length[a]) {
+                length[a] = length[b] + 1;
+                previous[a] = b;
+            }
+        if (best < 0 || length[a] > length[best])
+            best = a;
+    }
+    if (best < 0 || length[best] * 2 < wanted)        // meno della metà delle righe: non è più lui
+        return {};
+    int firstAnchor = best;
+    while (previous[firstAnchor] >= 0)
+        firstAnchor = previous[firstAnchor];
+    const auto [i0, k0] = anchors[firstAnchor];
+    const auto [i1, k1] = anchors[best];
+    // i bordi: la prima e l'ultima riga del passo, se ci sono ancora vicino a dove dovrebbero essere
+    int start = qMax(0, k0 - i0), end = qMin(int(t.size()) - 1, k1 + int(p.size()) - 1 - i1);
+    for (int k = k0; k >= qMax(0, k0 - i0 - 5); --k)
+        if (t[k].trimmed() == p.first().trimmed()) {
+            start = k;
+            break;
+        }
+    for (int k = k1; k <= qMin(int(t.size()) - 1, k1 + int(p.size()) - 1 - i1 + 5); ++k)
+        if (t[k].trimmed() == p.last().trimmed()) {
+            end = k;
+            break;
+        }
+    if (end < start)
+        return {};
+    const QString found = t.mid(start, end - start + 1).join('\n');
+    return lineOnce(text, found) ? found : QString();
+}
+
+QString carry(const QString &current, const QString &from, const QString &to)
+{
+    if (from == to)
+        return current;
+    if (current == from)
+        return to;
+    qsizetype p = 0, s = 0;
+    while (p < from.size() && p < to.size() && from[p] == to[p])
+        ++p;
+    while (s < from.size() - p && s < to.size() - p && from[from.size() - 1 - s] == to[to.size() - 1 - s])
+        ++s;
+    QString old = from.mid(p, from.size() - p - s), fresh = to.mid(p, to.size() - p - s);
+    if (old.size() * 2 > from.size())                  // quasi tutto il passo: al posto di com'è adesso
+        return to;
+    // la parte di prima, allargata a ciò che le sta attorno finché c'è una volta sola
+    while (current.count(old) != 1 && (p > 0 || s > 0)) {
+        if (p > 0) {
+            --p;
+            old.prepend(from[p]);
+            fresh.prepend(from[p]);
+        }
+        if (s > 0) {
+            const QChar c = from[from.size() - s];
+            old.append(c);
+            fresh.append(c);
+            --s;
+        }
+    }
+    if (old.isEmpty() || current.count(old) != 1)
+        return {};
+    return QString(current).replace(old, fresh);
 }
 
 QString flag(const Project &project, const QString &lesson, const QString &what, const QString &source, const QString &passage,
@@ -171,14 +284,19 @@ QString choose(const Project &project, const QString &lesson, const QString &id,
         const QJsonArray readings = doubt.value("readings").toArray();
         if (reading < 0 || reading >= readings.size())
             return QStringLiteral("Questa lettura non c'è.");
-        const QString now = doubt.value("ora").toString(doubt.value("latex").toString());
-        const QString wanted = readings[reading].toObject().value("latex").toString();
-        if (!wanted.isEmpty() && wanted != now) {
-            if (!lineOnce(text, now))
-                return QStringLiteral("Non trovo il passo nel testo una volta sola: correggilo a mano nella lezione.");
-            text.replace(now, wanted);
-            doubt["ora"] = wanted;
+        // sul passo com'è adesso: se è cambiato dopo il dubbio, solo ciò che la lettura cambia
+        const QString remembered = doubt.value("ora").toString(doubt.value("latex").toString());
+        const QString current = passageNow(text, remembered);
+        if (current.isEmpty())
+            return QStringLiteral("Non trovo più il passo nella lezione: correggilo a mano.");
+        const QString wanted = carry(current, remembered, readings[reading].toObject().value("latex").toString());
+        if (wanted.isEmpty())
+            return QStringLiteral("Il passo è cambiato e questa lettura non ci si applica più: correggilo a mano nella lezione.");
+        if (wanted != current) {
+            text.replace(current, wanted);
+            doubt["prima"] = current;                  // per «Annulla la modifica»: com'era subito prima
         }
+        remember(doubt, wanted);
         doubt["stato"] = "deciso";
         doubt["scelta"] = reading;
         doubt["come"] = reading == 0 ? "confermata" : "scelta";
@@ -189,13 +307,17 @@ QString choose(const Project &project, const QString &lesson, const QString &id,
 QString reopen(const Project &project, const QString &lesson, const QString &id, bool revert)
 {
     return edit(project, lesson, id, [&](QJsonObject &doubt, QString &text) -> QString {
-        const QString now = doubt.value("ora").toString(), original = doubt.value("latex").toString();
+        // com'era subito prima della scelta (o del modello); un dubbio di prima che non lo ricorda: com'era quando è nato
+        const QString now = doubt.value("ora").toString(), original = doubt.value("prima").toString(doubt.value("latex").toString());
         if (revert && !now.isEmpty() && now != original) {
-            if (!lineOnce(text, now))
+            const QString current = passageNow(text, now);
+            const QString back = current.isEmpty() ? QString() : carry(current, now, original);
+            if (back.isEmpty())
                 return QStringLiteral("Non trovo più il passo nel testo: non posso rimetterlo com'era.");
-            text.replace(now, original);
-            doubt.remove("ora");
+            text.replace(current, back);
+            remember(doubt, back);                     // com'era, con ciò che è cambiato dopo nel passo
         }
+        doubt.remove("prima");
         doubt["stato"] = "aperto";
         doubt.remove("scelta");
         doubt.remove("come");
@@ -480,13 +602,15 @@ QString decide(const Project &project, const Settings &settings, Model &model, c
     if (wanted.isEmpty())
         return QStringLiteral("Il modello non ha saputo decidere.");
     return edit(project, lesson, id, [&](QJsonObject &o, QString &text) -> QString {
-        const QString now = o.value("ora").toString(o.value("latex").toString());
+        // il modello ha visto il passo com'è adesso, e le letture portate su di lui
+        const QString now = passageNow(text, o.value("ora").toString(o.value("latex").toString()));
+        if (now.isEmpty())
+            return QStringLiteral("Non trovo più il passo nella lezione: va corretto a mano.");
         if (wanted != now) {
-            if (!lineOnce(text, now))
-                return QStringLiteral("Non trovo il passo nel testo una volta sola: va corretto a mano.");
             text.replace(now, wanted);
-            o["ora"] = wanted;
+            o["prima"] = now;
         }
+        remember(o, wanted);
         o["stato"] = "da_confermare";              // la lettura è scritta, ma il dubbio aspetta la conferma
         o["come"] = "modello";
         o["perche"] = wanted == now ? QStringLiteral("Nessuna modifica. %1").arg(why) : why;

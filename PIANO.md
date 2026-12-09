@@ -128,9 +128,11 @@ I progetti delle versioni di prima non si aprono più.
         niente della fonte. Ora il testo delle tre pagine più vicine al passo (`Pages::pageTexts`, `closestPages`), la più
         vicina nella scheda; la risposta del modello a destra sotto le scelte, in un riquadro. Sulla copia 8 dubbi su 9 ora
         citano le pagine 39–46 della versione nuova (0,30 $ circa). Prova `decideWholeSource`.
-      - [ ] **Un dubbio il cui passo è cambiato dopo** (per esempio «Risolvi tutto» che riduce un disegno dentro il passo)
-        non si trova più: «Decidi tu» risponde «Non trovo il passo nel testo una volta sola». Il dubbio dovrebbe seguire il
-        passo (come `figures` fa con le figure) o dire nella scheda che il passo è cambiato.
+      - [x] **Un dubbio il cui passo è cambiato dopo** (09/12/2026; per esempio «Risolvi tutto» che riduce un disegno dentro
+        il passo) non si trovava più: «Decidi tu» rispondeva «Non trovo il passo nel testo una volta sola». Ora il dubbio
+        segue il passo (`review::passageNow`: le righe distintive ancora una volta sola, nello stesso ordine), le letture ci
+        si portano sopra (`review::carry`), «Annulla la modifica» disfa solo la scelta (`prima`), e la scheda dice che il
+        passo è cambiato. Sulla copia il dubbio 9 di `arg5` ora si decide. Prova `doubtFollowsPassage`.
       - [ ] **Dopo «Risolvi tutto» sul progetto vero, ricontrollare a occhio i disegni ridotti di più** (fino a circa il
         65%: `arg9`, `arg10`, `arg16`): se le scritte sono troppo piccole, quei disegni vanno ridisegnati più stretti
         («Ridisegna»), non ridotti. E impaginare di nuovo le lezioni toccate: i disegni più piccoli cambiano le pagine.

@@ -182,6 +182,15 @@ Rectangle {
             onRowChanged: if (row.code === true && row.line > 0 && (!row.figure || (row.figures || []).some(f => !f)))
                               Qt.callLater(Workspace.renderDrawing, row.lesson, row.line)
             TxLabel { Layout.fillWidth: true; text: stageBox.drawn ? "La figura com'è adesso" : "Com'è scritto adesso"; color: Theme.textFaint; font.pixelSize: Theme.smallSize }
+            // il passo cambiato dopo il dubbio lo segue (review::passageNow); uno che non si trova più va corretto a mano
+            TxLabel {
+                Layout.fillWidth: true
+                visible: row.open === true && (row.moved === true || row.line === 0)
+                text: row.line === 0 ? "Non trovo più questo passo nella lezione: correggilo a mano."
+                                     : "Il passo è cambiato dopo il dubbio: le letture valgono per com'è adesso."
+                color: row.line === 0 ? Theme.warn : Theme.textMuted
+                font.pixelSize: Theme.smallSize
+            }
             TxRendered { visible: !stageBox.drawn; text: row.latex || ""; kind: "latex"; mono: row.code === true; zoom: 0.62 }
             Rectangle {
                 property real ratio: 0

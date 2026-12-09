@@ -3589,6 +3589,57 @@ private slots:
         QCOMPARE(files::read(p.path(lesson)), tex);
     }
 
+    // Un dubbio segue il suo passo anche se cambia dopo (qui «Risolvi tutto» riduce il circuito che sta dentro): le letture
+    // si applicano a com'è adesso, e annullare non disfa ciò che è cambiato in mezzo. Prima «Non trovo il passo».
+    void doubtFollowsPassage()
+    {
+        QTemporaryDir dir;
+        const Project p(dir.path());
+        const QString lesson = "src/src1.tex";
+        const QStringList drawing{"    \\begin{circuitikz}", "        \\draw (0,0) to[R, l=$R_1 = 1\\,k\\Omega$] (2,0);", "    \\end{circuitikz}"};
+        const QString passage = "\\begin{exercisebox}[Partitore RC caricato]\n    Per il circuito si determini la funzione di trasferimento.\n"
+                                + drawing.join('\n') + "\n    Si tracci il diagramma di Bode qualitativo.\n\\end{exercisebox}";
+        files::write(p.path(lesson), "\\section{S}\nPrima.\n\n" + passage + "\n\nDopo.\n");
+        QString twoK = passage;
+        twoK.replace("1\\,k", "2\\,k");
+        QCOMPARE(review::flag(p, lesson, "1 o 2 kΩ?", "a.pdf", passage, "1 kΩ", {review::Reading{"2 kΩ", twoK}, review::Reading{"Lo tolgo", "% Tolto."}}), QString());
+        const QString id = review::doubts(p, lesson).first().id;
+
+        // il circuito ridotto alla colonna, come fa «Risolvi tutto»
+        QString text = files::read(p.path(lesson));
+        text.replace(drawing.join('\n'), figures::fitToColumn(drawing.join('\n'), "    "));
+        files::write(p.path(lesson), text);
+        review::Doubt d = review::doubts(p, lesson).first();
+        QVERIFY(d.moved);
+        QVERIFY(d.line > 0);
+        QVERIFY(d.latex.contains("\\resizebox"));
+        QVERIFY(d.readings[1].latex.contains("\\resizebox") && d.readings[1].latex.contains("2\\,k"));
+        QCOMPARE(review::passageNow(text, "\\begin{exercisebox}[Altro]\nNiente di questo\n\\end{exercisebox}"), QString());
+
+        // la lettura scelta tiene la riduzione; annullare rimette il valore, non toglie la riduzione
+        QCOMPARE(review::choose(p, lesson, id, 1), QString());
+        text = files::read(p.path(lesson));
+        QVERIFY(text.contains("\\resizebox") && text.contains("2\\,k") && !text.contains("1\\,k"));
+        QVERIFY(!review::doubts(p, lesson).first().moved);                             // ora ricorda com'è
+        QCOMPARE(review::reopen(p, lesson, id, true), QString());
+        text = files::read(p.path(lesson));
+        QVERIFY(text.contains("\\resizebox") && text.contains("1\\,k") && !text.contains("2\\,k"));
+
+        // una riga del passo riscritta (una riga troppo vuota): «Lo tolgo» toglie tutto il passo com'è adesso
+        text.replace("Si tracci il diagramma di Bode qualitativo.", "Se ne tracci il diagramma di Bode.");
+        files::write(p.path(lesson), text);
+        QCOMPARE(review::choose(p, lesson, id, 2), QString());
+        QCOMPARE(files::read(p.path(lesson)), "\\section{S}\nPrima.\n\n% Tolto.\n\nDopo.\n");
+
+        // un pezzo di una riga cambiato non si indovina: il dubbio dice che il passo non c'è più
+        files::write(p.path(lesson), "\\section{S}\nIl modulo è $|z|$.\n");
+        QCOMPARE(review::flag(p, lesson, "z o 2?", "a.pdf", "$|z|$", "z", {review::Reading{"2", "$|2|$"}}), QString());
+        files::write(p.path(lesson), "\\section{S}\nIl modulo è $|w|$.\n");
+        d = review::doubts(p, lesson).last();
+        QCOMPARE(d.line, 0);
+        QVERIFY(!review::choose(p, lesson, d.id, 1).isEmpty());
+    }
+
     // Un dubbio su tutta la fonte (ciò che la versione nuova di un PDF non ha più): il modello riceve il testo delle pagine
     // più vicine al passo, e la più vicina resta nel dubbio per la scheda. Prima non riceveva niente, e diceva di non
     // aver potuto leggere la fonte.

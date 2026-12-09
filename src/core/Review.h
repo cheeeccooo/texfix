@@ -29,11 +29,20 @@ struct Doubt {
     QString how;                           // scelta | confermata | corretta | modello
     QString why;                           // perché il modello ha deciso così
     int line = 0;                          // la riga del passo nella lezione; 0 se non si trova una volta sola
+    bool moved = false;                    // il passo è cambiato dopo il dubbio (una riga riscritta, un disegno ridotto):
+                                           // latex è com'è adesso, e le letture sono portate su di lui (review::carry)
     bool code = false;                     // il passo sta dentro un disegno: si mostra la figura, non il codice
     QStringList parts;                     // in un disegno, di ogni lettura solo ciò che cambia (snippets::differing),
                                            // se è un valore; se cambia il disegno, vuoto: si mostra la figura di ogni lettura
 };
 QList<Doubt> doubts(const Project &project, const QString &lesson);
+// Il passo di un dubbio com'è adesso nel testo: quello ricordato, se c'è una volta sola; se è cambiato dopo, il pezzo che
+// ne ha ancora la maggior parte delle righe distintive, nello stesso ordine. Vuoto se non si trova.
+QString passageNow(const QString &text, const QString &passage);
+// Il cambiamento da `from` a `to` portato su `current`, il passo com'è adesso: `to` se il passo non è cambiato, o se il
+// cambiamento è quasi tutto il passo (toglierlo, riscriverlo); altrimenti solo la parte diversa, se la parte di prima
+// c'è una volta sola. Vuoto se non si può.
+QString carry(const QString &current, const QString &from, const QString &to);
 // Sceglie una lettura. Quella già scritta chiude e basta; un'altra riscrive il passo, se si trova una volta sola.
 // Vuoto se è andata; altrimenti il perché.
 QString choose(const Project &project, const QString &lesson, const QString &id, int reading);

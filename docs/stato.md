@@ -103,7 +103,13 @@ sta a destra, sotto «Conferma» e «Riapri», in un riquadro suo. Un dubbio sen
 versione nuova di un PDF non ha più): il modello riceve il testo delle tre pagine più vicine al passo
 (`Pages::pageTexts`, le parole rare in comune), la più vicina resta nel dubbio (`vicina`) e la scheda mostra quella;
 prima non riceveva niente e rispondeva di non aver potuto leggere la fonte. Prova `decideWholeSource`. Un dubbio non
-deciso dice il perché nell'esito. Domande, letture e aggiunte si disegnano subito (`TxRendered`, `LatexText`): testo e formule, non
+deciso dice il perché nell'esito. Un dubbio segue il suo passo anche se cambia dopo (una riga riscritta da «Risolvi
+tutto», un disegno ridotto alla colonna): `review::passageNow` lo ritrova dalle righe distintive che stanno ancora una
+volta sola nella lezione, nello stesso ordine (almeno la metà); le letture e le scelte si portano sul passo com'è adesso
+con `review::carry` (solo la parte che cambiano; togliere o riscrivere tutto vale per tutto il passo), e «Annulla la
+modifica» torna a com'era subito prima della scelta (`prima`), senza disfare ciò che è cambiato in mezzo. La scheda dice
+«Il passo è cambiato dopo il dubbio», o che non si trova più (un pezzo di una riga cambiato non si indovina). Prova
+`doubtFollowsPassage`. Domande, letture e aggiunte si disegnano subito (`TxRendered`, `LatexText`): testo e formule, non
 identici al PDF (i riquadri sono il loro nome in grassetto) ma senza attese; il prima e il dopo di una correzione sono il sorgente. In Rivedi correzioni ci sono anche errori e righe fuori misura
 dell'ultima compilazione, con «Sistema» (`fixAll(lezione)`). Quando una lezione va nel suo argomento i dubbi seguono il loro
 passo nel file che lo contiene. La lista si rilegge ma cambia solo ciò che è cambiato (`ReviewView.reload`: una riga

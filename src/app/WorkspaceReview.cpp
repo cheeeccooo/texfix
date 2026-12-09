@@ -119,7 +119,7 @@ QVariantList Workspace::reviewItems(const QString &section, bool summary, const 
                                 {"figure", d.code ? figures::drawingAt(m_project, d.lesson, d.line, false) : QString()},
                                 {"figures", d.code && d.parts.isEmpty() ? drawnReadings(d) : QStringList()},
                                 {"pending", d.pending}, {"why", d.why}, {"before", change.before}, {"after", change.after},
-                                {"page", d.page}, {"near", d.near}, {"source", d.source}, {"piece", course::pieceAt(lesson.pieces, d.line)},
+                                {"page", d.page}, {"near", d.near}, {"moved", d.moved}, {"source", d.source}, {"piece", course::pieceAt(lesson.pieces, d.line)},
                                 {"sourcePath", d.source.endsWith(".pdf", Qt::CaseInsensitive) ? sourcePath(d.source) : QString()}};
         }
         for (const review::Declared &d : lesson.declared)
