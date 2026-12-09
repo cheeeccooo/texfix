@@ -21,7 +21,7 @@ Rectangle {
         const id = row.id
         items = items.map(i => i.type === "figure" && i.id === id ? Object.assign({}, i, { decision: accepted ? "accettata" : "" }) : i)
         if (next)
-            deck.next(row, "top")
+            deck.next(row)
         deck.whenStill(() => Workspace.acceptFigure(id, accepted))
     }
     // Si rilegge, ma una riga uguale a prima resta la stessa; dopo una decisione la sua lezione sola, a vista ferma (se no
@@ -109,7 +109,7 @@ Rectangle {
     function regenerate(row, note) {
         const r = row
         root.items = root.items.map(i => i.type === "figure" && i.id === r.id ? Object.assign({}, i, { drawing: true }) : i)
-        deck.next(r, "top")
+        deck.next(r)
         deck.whenStill(() => Workspace.redoFigure(r.id, "ridisegna", note))
     }
 

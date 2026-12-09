@@ -76,7 +76,7 @@ Rectangle {
         if (!c || c.type !== "doubt" || c.pending || index >= (c.readings || []).length)
             return
         Workspace.chooseReading(c.lesson, c.id, index)
-        deck.next(c, true)
+        deck.next(c)
     }
     Repeater {
         model: 9
@@ -96,13 +96,13 @@ Rectangle {
                 c.state === "tolta" ? Workspace.restoreDeclared(c.lesson, c.hash) : Workspace.keepDeclared(c.lesson, c.hash, true)
             else
                 return
-            deck.next(c, true)
+            deck.next(c)
         }
     }
     Shortcut {                                         // L: toglie un'aggiunta
         sequence: "L"
         enabled: root.visible && deck.card !== null && deck.card.type === "declared" && deck.card.state !== "tolta"
-        onActivated: { const c = deck.card; Workspace.dropDeclared(c.lesson, c.hash); deck.next(c, true) }
+        onActivated: { const c = deck.card; Workspace.dropDeclared(c.lesson, c.hash); deck.next(c) }
     }
     Shortcut {                                         // M: correggo io
         sequence: "M"

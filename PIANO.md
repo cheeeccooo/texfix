@@ -173,6 +173,10 @@ I progetti delle versioni di prima non si aprono più.
         spostamento di tutto il gesto, anche oltre il bordo, e un gesto nuovo durante lo slancio di prima arriva come il
         suo seguito: tornando indietro bisognava prima «restituire» ciò che era andato oltre. Ora all'inversione il gesto
         riparte da dove è la lista (`TrackpadReversal`, per tutte le liste). Provato con il gesto `trackpad`.
+      - [x] **Le revisioni scorrono verso il prossimo elemento sempre** (09/12/2026): prima solo «A» in Rivedi figure
+        scorreva fino al prossimo; le frecce e le altre decisioni saltavano. Ora ogni passo scorre fino all'elemento e lo
+        mette in cima; un argomento si apre sul primo elemento da rivedere; se si è scorso sopra l'elemento evidenziato, ↓
+        porta a lui. Provato con i gesti sul progetto finto (`../prova-frecce`).
 
 ## Idee da valutare (brainstorm del 03/12/2026)
 

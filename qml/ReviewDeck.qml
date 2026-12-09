@@ -113,7 +113,7 @@ Rectangle {
         if (lesson !== card.lesson)
             open(card.lesson)
         focusKey = key
-        Qt.callLater(() => reveal(key))
+        Qt.callLater(() => toTop(key))
     }
     function pendingOf(g) { return g.cards.filter(c => isOpen(c)).length }
     onGroupChanged: if (group) lessonTitle = group.row.title || ""
@@ -158,6 +158,13 @@ Rectangle {
         focusKey = first ? keyOf(first) : ""
         list.contentY = 0
         anchor = { key: "", offset: 0 }
+        // si apre sul primo elemento da rivedere, già in cima (senza scorrere: è un'altra lezione); ancorato a lui, resta lì
+        // mentre gli elementi sopra prendono la loro altezza
+        if (first) {
+            anchor = { key: focusKey, offset: -Theme.gap }
+            keepAnchor()
+            Qt.callLater(keepAnchor)
+        }
     }
     function back() { slide.stop(); slideKey = ""; lesson = ""; focusKey = ""; entryModel.clear() }
     function stepLesson(by) {
@@ -165,28 +172,30 @@ Rectangle {
         if (at >= 0 && at + by >= 0 && at + by < groups.length)
             open(groups[at + by].row.lesson)
     }
-    // con i tasti: un elemento prima o dopo, e lo si porta in vista
+    // con i tasti: un elemento prima o dopo, e si scorre fino a lui (toTop). Se la vista è sopra l'elemento evidenziato
+    // (lo si è lasciato più giù scorrendo), ↓ porta a lui e non a quello dopo; se è tutto sopra la vista, così ↑
     function step(by) {
         if (cards.length === 0)
             return
         const at = cards.findIndex(c => keyOf(c) === focusKey)
+        const e = at >= 0 && slideKey !== focusKey ? entryOf(focusKey) : null   // ci si sta già andando: il tasto va oltre
+        if (e) {
+            const top = entryColumn.y + e.y
+            if (by > 0 && list.contentY < clamped(top - Theme.gap) - 2 || by < 0 && top + e.height <= list.contentY)
+                return toTop(focusKey)
+        }
         const to = at < 0 ? 0 : Math.max(0, Math.min(cards.length - 1, at + by))
         focusKey = keyOf(cards[to])
-        reveal(focusKey)
+        toTop(focusKey)
     }
-    // dopo una decisione su `row`: si evidenzia il prossimo elemento ancora da rivedere, senza scorrere (`show`: lo si
-    // porta in vista; "top": in cima, com'era quello appena deciso)
-    function next(row, show) {
+    // dopo una decisione su `row`: si evidenzia il prossimo elemento ancora da rivedere e si scorre fino a lui
+    function next(row) {
         hold(row || card)
         const from = cards.findIndex(c => keyOf(c) === keyOf(row || card || {}))
         for (let i = from + 1; i < cards.length; ++i)
             if (isOpen(cards[i])) {
                 focusKey = keyOf(cards[i])
-                if (show === "top")
-                    toTop(focusKey)
-                else if (show)
-                    reveal(focusKey)
-                return
+                return toTop(focusKey)
             }
     }
     function entryOf(key) {
@@ -197,10 +206,10 @@ Rectangle {
         }
         return null
     }
-    // in cima, scorrendo in fretta (non un salto): la meta si rilegge a ogni passo, perché l'elemento appena deciso può
-    // cambiare altezza mentre si scorre
+    // Verso un elemento (con i tasti, dopo una decisione, dopo ⌘Z): in cima, scorrendo in fretta, non un salto. La meta si
+    // rilegge a ogni passo, perché l'elemento appena deciso può cambiare altezza mentre si scorre
     readonly property bool sliding: slideKey !== ""
-    readonly property bool scrolling: list.scrolling   // si scorre: le riletture aspettano (TxReloader.still)
+    readonly property bool scrolling: list.scrolling || sliding   // si scorre: le riletture aspettano (TxReloader.still)
     property var afterSlide: []                        // ciò che aspetta la fine dello scorrimento (il lavoro pesante)
     // `work` subito, o appena lo scorrimento è finito: niente rilettura a metà, che lo farebbe scattare
     function whenStill(work) {
@@ -213,8 +222,11 @@ Rectangle {
     property real slideFrom: 0
     property real slideT: 0
     function toTop(key) {
-        if (!entryOf(key))
+        const e = entryOf(key)
+        if (!e)
             return
+        if (Math.abs(clamped(entryColumn.y + e.y - Theme.gap) - list.contentY) < 1)
+            return anchorOn(e)                         // è già lì
         slide.stop()
         slideKey = key
         slideFrom = list.contentY
@@ -231,8 +243,8 @@ Rectangle {
         property: "slideT"
         from: 0
         to: 1
-        duration: 320
-        easing.type: Easing.InOutCubic
+        duration: 300
+        easing.type: Easing.OutCubic                   // parte subito: con un tasto tenuto giù si riparte di continuo
         onFinished: {
             const e = deck.entryOf(deck.slideKey)
             deck.slideKey = ""
@@ -244,24 +256,15 @@ Rectangle {
                 work()
         }
     }
-    function reveal(key) {
-        const entry = entryOf(key)
-        if (!entry)
-            return
-        const top = entryColumn.y + entry.y, bottom = top + entry.height
-        if (top < list.contentY)
-            scrollTo(top - Theme.gap)
-        else if (bottom > list.contentY + list.height)
-            scrollTo(Math.min(top - Theme.gap, bottom - list.height + Theme.gap))
-    }
 
     // lo scorrimento ancorato: l'elemento in cima allo schermo e quanto ne è già passato
     property var anchor: ({ key: "", offset: 0 })
     property bool restoring: false
-    function scrollTo(y) {
+    function scrollTo(y) { list.contentY = clamped(y) }
+    function clamped(y) {
         // l'altezza del contenuto dalla colonna: `contentHeight` si aggiorna un attimo dopo
         const total = entryColumn.implicitHeight + 3 * Theme.gap
-        list.contentY = Math.max(0, Math.min(y, Math.max(0, total - list.height)))
+        return Math.max(0, Math.min(y, Math.max(0, total - list.height)))
     }
     // l'ancora: il primo elemento che comincia dentro lo schermo (se nessuno, quello che lo riempie)
     function takeAnchor() {
@@ -295,7 +298,8 @@ Rectangle {
     function keepAnchor() {
         if (slideKey !== "")                           // mentre scorre verso la meta, è lei a decidere
             return
-        if (anchor.key === "" || list.contentY <= 0 && anchor.offset <= 0)
+        const firstKey = entries.count > 0 && entries.itemAt(0) ? entries.itemAt(0).key : ""
+        if (anchor.key === "" || list.contentY <= 0 && anchor.offset <= 0 && anchor.key === firstKey)
             return
         const e = entryOf(anchor.key)
         if (!e)

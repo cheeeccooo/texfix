@@ -102,7 +102,11 @@ più (`m_treeSoon`; il guardiano dei file non rifà tutto per ciò che Texfix ha
 rileggono una lezione sola, una volta, e tengono le righe uguali per chiave (`ReviewDeck.merged`; in Rivedi impaginazione
 anche le schede e la scheda aperta, `currentKey`); dopo ⌘Z (`stepped`) portano in vista ciò che è cambiato. Gli stessi
 tasti nelle quattro: ↑ ↓ l'elemento, ← → l'argomento, Esc l'elenco; A accetta, R riapre, M a mano, S al modello (decide,
-rigenera, all'agente). `texfix_bench --progetto CARTELLA` scrive il progetto finto (30 lezioni con dubbi, aggiunte e
+rigenera, all'agente). In dubbi, correzioni e figure (`ReviewDeck`) un argomento si apre sul suo primo elemento da
+rivedere, già in cima; ogni passo verso un altro elemento (le frecce, dopo una decisione col tasto o col mouse, dopo ⌘Z)
+scorre fino a lui e lo mette in cima (`toTop`, 300 ms). Se la vista è sopra l'elemento evidenziato (si è scorso in su
+dopo averlo raggiunto), ↓ porta a lui e non a quello dopo; con l'evidenza su un elemento sopra, ↓ va al seguente come
+sempre. In Rivedi impaginazione si vede una scheda alla volta: lì non c'è niente da scorrere. `texfix_bench --progetto CARTELLA` scrive il progetto finto (30 lezioni con dubbi, aggiunte e
 figure) per provare le revisioni con i gesti; «una decisione, dalla scelta alle righe della sua lezione» è circa 7 ms.
 Mentre un lavoro gira le revisioni scorrono senza scatti: l'albero (fonti, lezioni, conti) si legge in un thread
 (`Workspace::refreshTreeLater`: `treeInput` copia ciò che serve, `collectTree` legge il disco, `applyTree` confronta e
