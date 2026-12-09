@@ -82,7 +82,7 @@ Rectangle {
             before[keyOf(r)] = r
         return fresh.map(r => { const o = before[keyOf(r)]; return o && JSON.stringify(o) === JSON.stringify(r) ? o : r })
     }
-    TxReloader { id: reloader; active: root.visible; onReread: (scope, reveal) => root.reread(scope, reveal) }
+    TxReloader { id: reloader; active: root.visible; still: !overview.scrolling && !pagesScroll.scrolling; onReread: (scope, reveal) => root.reread(scope, reveal) }
     function reread(scope, revealChange) {
         let fresh = null
         if (scope !== "") {

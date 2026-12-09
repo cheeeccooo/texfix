@@ -1,4 +1,6 @@
 #include "Workspace.h"
+#include <QFutureWatcher>
+#include <QtConcurrent/QtConcurrentRun>
 #include "core/Prompts.h"
 #include <QJsonObject>
 
@@ -61,14 +63,14 @@ Workspace::Workspace()
     m_refresh.setSingleShot(true);
     m_refresh.setInterval(150);
     connect(&m_refresh, &QTimer::timeout, this, [this] {
-        refreshTree();
+        refreshTreeLater();
         emit filesChanged();
     });
     // ciò che Texfix stesso ha appena scritto (una decisione) non rifà tutto subito: la vista l'ha già aggiornato, e
     // l'albero intero aspetta che niente si muova più
     m_treeSoon.setSingleShot(true);
     m_treeSoon.setInterval(1200);
-    connect(&m_treeSoon, &QTimer::timeout, this, &Workspace::refreshTree);
+    connect(&m_treeSoon, &QTimer::timeout, this, &Workspace::refreshTreeLater);
     auto changed = [this] { QDateTime::currentMSecsSinceEpoch() < m_selfUntil ? m_treeSoon.start() : m_refresh.start(); };
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, changed);
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, changed);
@@ -453,7 +455,7 @@ void Workspace::discardProposal(const QString &kind)
 
 // La riga di una lezione (un argomento) nell'albero, e ciò che le resta da rivedere: la rifà refreshTree per tutte,
 // refreshLesson per una sola (una decisione).
-QVariantMap Workspace::lessonRow(const Lesson &lesson, const QString &text, const QVariantList &sources, LessonCounts &counts) const
+QVariantMap Workspace::lessonRow(const TreeInput &in, const Lesson &lesson, const QString &text, const QVariantList &sources, LessonCounts &counts)
 {
     QVariantList pieces;                           // dentro l'argomento: le sue lezioni, con la data e gli approfondimenti
     for (const course::Piece &piece : course::pieces(text))
@@ -461,7 +463,7 @@ QVariantMap Workspace::lessonRow(const Lesson &lesson, const QString &text, cons
                               {"detail", piece.deepenings.isEmpty() ? QString() : plural(int(piece.deepenings.size()), "approfondimento", "approfondimenti")},
                               {"deepenings", piece.deepenings}};
     // ciò che c'è da rivedere nella lezione: quanto resta, e se c'è qualcosa da mostrare
-    const review::Summary sum = review::summarize(m_project, m_settings, lesson.file, text, m_states.value(lesson.file, "idle"), m_details.value(lesson.file));
+    const review::Summary sum = review::summarize(in.project, in.settings, lesson.file, text, in.states.value(lesson.file, "idle"), in.details.value(lesson.file));
     QVariantList rows;
     auto row = [&rows](const QString &name, const QString &panel, int all, int left) {
         if (all > 0)
@@ -471,7 +473,7 @@ QVariantMap Workspace::lessonRow(const Lesson &lesson, const QString &text, cons
     counts.declared += sum.declaredOpen;
     counts.figures += sum.figuresOpen;
     counts.layout += sum.movesOpen + (sum.paginate ? 1 : 0);       // da impaginare solo ciò che compila pulito
-    QString state = m_states.value(lesson.file, "idle"), detail = m_details.value(lesson.file);
+    QString state = in.states.value(lesson.file, "idle"), detail = in.details.value(lesson.file);
     if (sum.toReview() > 0 && state != "bad") {    // pronta solo quando non resta niente da decidere
         state = "warn";
         detail = QStringLiteral("%1 da rivedere").arg(sum.toReview());
@@ -490,16 +492,33 @@ QVariantMap Workspace::lessonRow(const Lesson &lesson, const QString &text, cons
                            {"detail", detail}};
 }
 
-void Workspace::refreshTree()
+// Ciò che serve per rifare l'albero, copiato dalla finestra: così lo si rifà anche in un altro thread.
+Workspace::TreeInput Workspace::treeInput() const
 {
-    if (!hasProject())
-        return;
-    readProposals();
-    QVariantList lessons, others;
+    TreeInput in;
+    in.project = m_project;
+    in.settings = m_settings;
+    in.style = m_style;
+    in.states = m_states;
+    in.details = m_details;
+    in.sortWaiting = m_sortWaiting;
+    in.unrecognized = m_unrecognized;
+    in.recognizing = m_jobTitle == QStringLiteral("Riconosco il materiale") && jobRunning();
+    if (!m_run.id.isEmpty() && m_run.state != "finito")
+        in.run = m_run.id;
+    return in;
+}
+
+// L'albero letto dal disco: le lezioni con i loro conti, il documento, le fonti, in arrivo, i piani. Non tocca la
+// finestra (applyTree lo fa): costa (nel progetto vero 200 ms: i riassunti, le figure fuori registro, git), e il
+// guardiano dei file lo fa fare in un altro thread.
+Workspace::Tree Workspace::collectTree(const TreeInput &in)
+{
+    Tree tree;
+    const Project &m_project = in.project;             // i nomi di prima: il corpo è quello di quando stava nella finestra
+    QVariantList &lessons = tree.lessons, &others = tree.others;
     QStringList inMain;
-    const auto counted = std::tuple(m_openDoubts, m_openDeclared, m_openFigures, m_openLayout);
-    m_openDoubts = m_openDeclared = m_openFigures = m_openLayout = 0;
-    m_openFigures = figures::unadopted(m_project, m_style);      // le figure scritte fuori, non ancora nel registro
+    tree.openFigures = figures::unadopted(m_project, in.style);   // le figure scritte fuori, non ancora nel registro
     // le fonti usate, e di chi sono (sources::map: della lezione che le nomina nei suoi marcatori; un originale delle
     // lezioni che hanno le sue figlie)
     const QList<Lesson> known = m_project.lessons();
@@ -509,7 +528,7 @@ void Workspace::refreshTree()
     const sources::Map sourceMap = sources::map(m_project, textOf);
     QList<std::pair<QString, QString>> used;           // (file, nome) di ogni fonte usata, originale o figlia, per nome
     QHash<QString, QStringList> usedBy;                // fonte usata → le sue lezioni
-    m_versionTarget.clear();                           // di chi si carica una versione nuova: l'originale, anche dalla sua figlia
+    QHash<QString, QString> &m_versionTarget = tree.versionTarget;   // di chi si carica una versione nuova: l'originale, anche dalla sua figlia
     for (const sources::Original &o : sourceMap.originals) {
         used.append({o.file, o.name});
         usedBy.insert(o.file, o.lessons);
@@ -538,26 +557,26 @@ void Workspace::refreshTree()
             if (usedBy.value(file).contains(lesson.file))
                 sources << QVariantMap{{"file", file}, {"name", name}};
         LessonCounts counts;
-        const QVariantMap entry = lessonRow(lesson, text, sources, counts);
-        m_lessonCounts.insert(lesson.file, counts);
-        m_openDoubts += counts.doubts;
-        m_openDeclared += counts.declared;
-        m_openFigures += counts.figures;
-        m_openLayout += counts.layout;
+        const QVariantMap entry = lessonRow(in, lesson, text, sources, counts);
+        tree.counts.insert(lesson.file, counts);
+        tree.openDoubts += counts.doubts;
+        tree.openDeclared += counts.declared;
+        tree.openFigures += counts.figures;
+        tree.openLayout += counts.layout;
         lessons << entry;
     }
     // il documento e, sotto, lo stile che usa; texfix.sty è del programma e non si mostra
     if (QFileInfo::exists(m_project.path(Project::MAIN)))
         others << QVariantMap{{"file", QString::fromUtf8(Project::MAIN)}, {"name", QString::fromUtf8(Project::MAIN)}};
-    if (const QString &style = m_settings.style; QFileInfo::exists(m_project.path(style + ".sty")))
+    if (const QString &style = in.settings.style; QFileInfo::exists(m_project.path(style + ".sty")))
         others << QVariantMap{{"file", style + ".sty"}, {"name", style + ".sty"}, {"indent", 22}, {"detail", QStringLiteral("stile")}};
-    if (!m_settings.profile.name.isEmpty())                // il profilo del corso: si apre nella sua finestra
-        others << QVariantMap{{"file", QStringLiteral("profilo:")}, {"name", m_settings.profile.name}, {"indent", 22}, {"detail", QStringLiteral("profilo")}};
+    if (!in.settings.profile.name.isEmpty())           // il profilo del corso: si apre nella sua finestra
+        others << QVariantMap{{"file", QStringLiteral("profilo:")}, {"name", in.settings.profile.name}, {"indent", 22}, {"detail", QStringLiteral("profilo")}};
     for (const QString &name : QDir(m_project.path("src")).entryList({"*.tex"}, QDir::Files, QDir::Name))
         if (!inMain.contains("src/" + name))
             others << QVariantMap{{"file", "src/" + name}, {"name", name}};
     // i file di una cartella, anche nelle sue sottocartelle, in ordine di nome
-    auto listing = [this](const char *dir) {
+    auto listing = [&m_project](const char *dir) {
         QVariantList out;
         const QString base = m_project.path(dir);
         for (QDirIterator it(base, QDir::Files, QDirIterator::Subdirectories); it.hasNext();) {
@@ -570,19 +589,17 @@ void Workspace::refreshTree()
         });
         return out;
     };
-    const int changeCount = int(git::changes(m_project).size());
-    const bool gitChanged = changeCount != m_changeCount;
-    m_changeCount = changeCount;
-    QVariantList jobs;
+    tree.changeCount = int(git::changes(m_project).size());
+    QVariantList &jobs = tree.jobs;
     for (const plans::Info &info : plans::open(m_project))
         jobs << QVariantMap{{"id", info.id}, {"title", info.title}, {"state", info.state}, {"kind", plans::load(m_project, info.id).value("tipo").toString()},
                             {"run", !run::load(m_project, info.id).isEmpty()}};   // avviato: si apre la finestra del lavoro
-    QVariantList outcomes;                             // «AAAA-MM-GG HH.MM — titolo.md»: il titolo a sinistra, quando a destra
+    QVariantList &outcomes = tree.outcomes;            // «AAAA-MM-GG HH.MM — titolo.md»: il titolo a sinistra, quando a destra
     for (const QString &name : QDir(m_project.path(plans::OUTCOMES)).entryList({"*.md"}, QDir::Files, QDir::Name | QDir::Reversed)) {
         const QString stem = QFileInfo(name).completeBaseName();
         outcomes << QVariantMap{{"file", QString::fromLatin1(plans::OUTCOMES) + '/' + name}, {"name", stem.section(" — ", 1)}, {"detail", stem.section(" — ", 0, 0)}};
     }
-    QVariantList originals;                            // le fonti originali: a destra le lezioni che le usano
+    QVariantList &originals = tree.originals;          // le fonti originali: a destra le lezioni che le usano
     QHash<QString, QString> shortName;                 // argomento → il suo titolo
     for (const Lesson &lesson : known)
         shortName.insert(lesson.file, lesson.title);
@@ -594,7 +611,7 @@ void Workspace::refreshTree()
                              : where.size() == 1 ? where.first() : QStringLiteral("%1 argomenti").arg(where.size());
         originals << QVariantMap{{"file", o.file}, {"name", o.name}, {"detail", detail}, {"state", where.isEmpty() ? "sola" : ""}};
     }
-    const QVariantList documents = listing("docs");
+    tree.documents = listing("docs");
     // in arrivo: ogni file ha uno stato (state: piano, lavoro, attesa, errore, smistare) e il suo perché
     QHash<QString, QString> inPlan;                    // file → il piano che lo contiene
     for (const plans::Info &info : plans::open(m_project)) {
@@ -604,19 +621,20 @@ void Workspace::refreshTree()
                 inPlan.insert(f.toString(), info.id);
     }
     QSet<QString> waiting;
-    for (const QStringList &files : std::as_const(m_sortWaiting))
+    for (const QStringList &files : std::as_const(in.sortWaiting))
         for (const QString &f : files)
             waiting.insert(f);
     QSet<QString> runFiles;                            // ciò che il lavoro di «Avvia» sta usando
-    if (!m_run.id.isEmpty() && m_run.state != "finito") {
-        const QJsonObject state = run::load(m_project, m_run.id);
+    if (!in.run.isEmpty()) {
+        const QJsonObject state = run::load(m_project, in.run);
         for (const QJsonValue &v : state.value("fonti").toArray())
             runFiles.insert(texsource::parseSpec(v.toString()).path);
         for (const QJsonValue &t : state.value("compiti").toArray())
             for (const QJsonValue &v : t.toObject().value("fonti").toArray())
                 runFiles.insert(v.toString());
     }
-    QVariantList queue = listing(Project::QUEUE);
+    QVariantList &queue = tree.queue;
+    queue = listing(Project::QUEUE);
     for (QVariant &v : queue) {
         QVariantMap entry = v.toMap();
         const QString file = entry.value("file").toString();
@@ -626,20 +644,21 @@ void Workspace::refreshTree()
         } else if (inPlan.contains(file)) {
             entry["state"] = "piano";
             entry["detail"] = QStringLiteral("nel piano");
-        } else if (waiting.contains(file) || (m_jobTitle == QStringLiteral("Riconosco il materiale") && jobRunning())) {
+        } else if (waiting.contains(file) || in.recognizing) {
             entry["state"] = "attesa";
             entry["detail"] = QStringLiteral("da riconoscere");
-        } else if (m_unrecognized.contains(file)) {
+        } else if (in.unrecognized.contains(file)) {
             entry["state"] = "errore";
             entry["detail"] = QStringLiteral("non riconosciuto");
-            entry["why"] = m_unrecognized.value(file);
+            entry["why"] = in.unrecognized.value(file);
         } else {
             entry["state"] = "smistare";
             entry["detail"] = QStringLiteral("da smistare");
         }
         v = entry;
     }
-    QVariantList images = listing("imgs");             // di ogni immagine, la lezione che la usa
+    QVariantList &images = tree.images;                // di ogni immagine, la lezione che la usa
+    images = listing("imgs");
     for (QVariant &v : images) {
         QVariantMap image = v.toMap();
         const QString stem = QFileInfo(image.value("file").toString()).completeBaseName();
@@ -650,24 +669,79 @@ void Workspace::refreshTree()
             }
         v = image;
     }
-    const bool lessonsMoved = lessons != m_lessons || counted != std::tuple(m_openDoubts, m_openDeclared, m_openFigures, m_openLayout);
+    return tree;
+}
+
+// L'albero nella finestra: ciò che è cambiato, con i suoi segnali.
+void Workspace::applyTree(const Tree &tree)
+{
+    readProposals();
+    const auto counted = std::tuple(m_openDoubts, m_openDeclared, m_openFigures, m_openLayout);
+    m_lessonCounts = tree.counts;
+    m_openDoubts = tree.openDoubts;
+    m_openDeclared = tree.openDeclared;
+    m_openFigures = tree.openFigures;
+    m_openLayout = tree.openLayout;
+    m_versionTarget = tree.versionTarget;
+    const bool gitChanged = tree.changeCount != m_changeCount;
+    m_changeCount = tree.changeCount;
+    const bool lessonsMoved = tree.lessons != m_lessons || counted != std::tuple(m_openDoubts, m_openDeclared, m_openFigures, m_openLayout);
     if (lessonsMoved) {
-        m_lessons = lessons;
+        m_lessons = tree.lessons;
         emit lessonsChanged();
     }
-    if (gitChanged || lessonsMoved || originals != m_originals || outcomes != m_outcomes || jobs != m_jobs || lessons != m_lessons || others != m_documentFiles || queue != m_queue || documents != m_documents || images != m_images) {
-        m_jobs = jobs;
-        m_outcomes = outcomes;
-        m_originals = originals;
-        m_lessons = lessons;
-        m_documentFiles = others;
-        m_queue = queue;
-        m_documents = documents;
-        m_images = images;
+    if (gitChanged || lessonsMoved || tree.originals != m_originals || tree.outcomes != m_outcomes || tree.jobs != m_jobs || tree.others != m_documentFiles
+        || tree.queue != m_queue || tree.documents != m_documents || tree.images != m_images) {
+        m_jobs = tree.jobs;
+        m_outcomes = tree.outcomes;
+        m_originals = tree.originals;
+        m_documentFiles = tree.others;
+        m_queue = tree.queue;
+        m_documents = tree.documents;
+        m_images = tree.images;
         emit treeChanged();
     }
     watch();
 }
+
+void Workspace::refreshTree()
+{
+    if (!hasProject())
+        return;
+    ++m_treeGeneration;                                // un albero letto prima in un altro thread non vale più
+    applyTree(collectTree(treeInput()));
+}
+
+// Come refreshTree, ma letto in un altro thread: per il guardiano dei file, che durante un lavoro scatta a ogni
+// scrittura (prima, nel progetto vero, 200 ms di finestra ferma ogni volta: scorrere una revisione scattava). Uno solo
+// alla volta; ciò che arriva intanto ne fa fare un altro dopo.
+void Workspace::refreshTreeLater()
+{
+    if (!hasProject())
+        return;
+    if (m_treeRunning) {
+        m_treeAgain = true;
+        return;
+    }
+    m_treeRunning = true;
+    const quint64 generation = m_treeGeneration;
+    const QString root = m_project.root();
+    auto *watcher = new QFutureWatcher<Tree>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, generation, root] {
+        const Tree tree = watcher->result();
+        watcher->deleteLater();
+        m_treeRunning = false;
+        if (hasProject() && m_project.root() == root && generation == m_treeGeneration)
+            applyTree(tree);
+        if (m_treeAgain) {
+            m_treeAgain = false;
+            refreshTreeLater();
+        }
+    });
+    watcher->setFuture(QtConcurrent::run(&Workspace::collectTree, treeInput()));
+}
+
+
 
 // Dopo una decisione: solo la riga della sua lezione e i conti (l'albero intero si rifà poco dopo, quando niente si muove:
 // lì ci sono anche Version control, i piani, le fonti).
@@ -680,7 +754,7 @@ void Workspace::refreshLesson(const QString &file)
         if (old.value("file").toString() != file)
             continue;
         LessonCounts counts;
-        const QVariantMap row = lessonRow(Project::lessonOf(file, read(file)), read(file), old.value("sources").toList(), counts);
+        const QVariantMap row = lessonRow(treeInput(), Project::lessonOf(file, read(file)), read(file), old.value("sources").toList(), counts);
         const LessonCounts was = m_lessonCounts.value(file);
         m_openDoubts += counts.doubts - was.doubts;
         m_openDeclared += counts.declared - was.declared;

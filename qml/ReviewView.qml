@@ -16,6 +16,7 @@ Rectangle {
     // sola, una volta (più segnali vicini, una rilettura); dopo ⌘Z si porta in vista ciò che è cambiato.
     TxReloader {
         active: root.visible
+        still: !deck.scrolling
         onReread: (scope, reveal) => {
             const next = scope !== "" ? deck.merged(root.items, Workspace.reviewItems(root.section, true, scope), scope, reveal) : null
             root.items = next !== null ? next : deck.merged(root.items, Workspace.reviewItems(root.section, true), "", reveal)

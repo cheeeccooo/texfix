@@ -182,6 +182,7 @@ Rectangle {
     // in cima, scorrendo in fretta (non un salto): la meta si rilegge a ogni passo, perché l'elemento appena deciso può
     // cambiare altezza mentre si scorre
     readonly property bool sliding: slideKey !== ""
+    readonly property bool scrolling: list.scrolling   // si scorre: le riletture aspettano (TxReloader.still)
     property var afterSlide: []                        // ciò che aspetta la fine dello scorrimento (il lavoro pesante)
     // `work` subito, o appena lo scorrimento è finito: niente rilettura a metà, che lo farebbe scattare
     function whenStill(work) {

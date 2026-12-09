@@ -29,6 +29,7 @@ Rectangle {
     TxReloader {
         id: reloader
         active: root.visible
+        still: !deck.scrolling
         onReread: (scope, reveal) => {
             if (deck.sliding)                          // a vista ferma
                 return deck.whenStill(() => reloader.later(scope, reveal))

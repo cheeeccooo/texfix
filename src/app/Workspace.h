@@ -593,7 +593,29 @@ private:
         int doubts = 0, declared = 0, figures = 0, layout = 0;
     };
     QHash<QString, LessonCounts> m_lessonCounts;
-    QVariantMap lessonRow(const tx::Lesson &lesson, const QString &text, const QVariantList &sources, LessonCounts &counts) const;
+    // l'albero: ciò che serve per leggerlo (copiato, per un altro thread), ciò che se ne legge, e come entra nella finestra
+    struct TreeInput {
+        tx::Project project;
+        tx::Settings settings;
+        tx::Style style = tx::Style::classic();
+        QHash<QString, QString> states, details, unrecognized;
+        QList<QStringList> sortWaiting;
+        bool recognizing = false;
+        QString run;                                   // il lavoro di «Avvia» non finito
+    };
+    struct Tree {
+        QVariantList lessons, others, jobs, outcomes, originals, queue, documents, images;
+        QHash<QString, LessonCounts> counts;
+        QHash<QString, QString> versionTarget;
+        int openDoubts = 0, openDeclared = 0, openFigures = 0, openLayout = 0, changeCount = 0;
+    };
+    TreeInput treeInput() const;
+    static Tree collectTree(const TreeInput &in);
+    void applyTree(const Tree &tree);
+    void refreshTreeLater();
+    bool m_treeRunning = false, m_treeAgain = false;
+    quint64 m_treeGeneration = 0;
+    static QVariantMap lessonRow(const TreeInput &in, const tx::Lesson &lesson, const QString &text, const QVariantList &sources, LessonCounts &counts);
     bool isLesson(const QString &file) const;
     void jobDone(const QString &step, const QString &said, bool lessons = true);
     bool m_usageAsking = false;                        // la chiamata che legge l'utilizzo è in corso
