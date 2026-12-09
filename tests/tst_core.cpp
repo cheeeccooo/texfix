@@ -2896,6 +2896,75 @@ private slots:
         QVERIFY(!course::reorder(p, {"src/arg3.tex", "src/arg2.tex", "src/arg1.tex"}));    // già così
     }
 
+    // I file degli argomenti hanno il nome del loro posto nel documento: dopo un riordino si rinominano anche in giro, e
+    // ciò che Texfix ricorda di ognuno li segue. Un file che l'utente ha chiamato a modo suo resta com'è.
+    void renumberTopics()
+    {
+        QTemporaryDir dir;
+        const QString root = dir.filePath("prova");
+        QCOMPARE(Project::create(root), QString());
+        const Project p(root);
+        QString main = files::read(p.path("main.tex"));
+        files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/arg3}\n\\clearpage\n\n\\input{src/arg1.tex}\n\\clearpage\n\n"
+                                                                          "\\input{src/segnali.tex}\n\\clearpage\n\n\\input{src/arg2.tex}\n\\clearpage\n\n\\end{document}"));
+        for (const QString &name : {"arg1", "arg2", "arg3", "segnali"})
+            files::write(p.path("src/" + name + ".tex"), QStringLiteral("\\section{%1}\n").arg(name));
+        // un file fuori dal documento occupa il nome che vorrebbe arg2: arg2 resta, e così chi voleva il suo nome
+        files::write(p.path("src/arg4.tex"), "\\section{Fuori dal documento}\n");
+        QVERIFY(course::numbering(p).isEmpty());
+        QFile::remove(p.path("src/arg4.tex"));
+        QCOMPARE(course::numbering(p), (QHash<QString, QString>{{"src/arg3.tex", "src/arg1.tex"}, {"src/arg1.tex", "src/arg2.tex"}, {"src/arg2.tex", "src/arg4.tex"}}));
+
+        // ciò che segue i file: i dubbi, le pagine dell'impaginazione, i JSON che ne parlano, lo stato delle compilazioni
+        files::writeObject(p.path("salvataggi/dubbi/arg3.json"), QJsonObject{{"dubbi", QJsonArray{QJsonObject{{"id", "arg3-d1"}}}}});
+        files::writeObject(p.path("salvataggi/impaginazione.json"), QJsonObject{{"src/arg1.tex", QJsonObject{{"b1", "accettata"}}},
+                                                                                 {"src/arg3.tex", QJsonObject{{"b2", "lasciata"}}}});
+        files::writeObject(p.path("salvataggi/fonti.json"), QJsonObject{{"lezioni", QJsonObject{{"a.pdf", QJsonArray{"src/arg2.tex", "src/arg3.tex"}}}},
+                                                                         {"nota", "src/arg3.tex riga 4"}});
+        files::writeObject(p.path("build/stato-lezioni.json"), QJsonObject{{"src/arg1.tex", QJsonObject{{"stato", "bad"}}}});
+        files::write(p.path("build/impaginazione/arg3/misurata-abc.tex"), "tre");
+        files::write(p.path("build/impaginazione/arg1/misurata-def.tex"), "uno");
+        files::write(p.path("build/lezioni/arg3.pdf"), "pdf");
+        QCOMPARE(course::renameTopics(p, course::numbering(p)), QString());
+
+        QCOMPARE(p.inputs(), (QStringList{"src/arg1.tex", "src/arg2.tex", "src/segnali.tex", "src/arg4.tex"}));
+        QCOMPARE(files::read(p.path("src/arg1.tex")), "\\section{arg3}\n");
+        QCOMPARE(files::read(p.path("src/arg2.tex")), "\\section{arg1}\n");
+        QCOMPARE(files::read(p.path("src/arg4.tex")), "\\section{arg2}\n");
+        QVERIFY(!QFileInfo::exists(p.path("src/arg3.tex")));
+        QVERIFY(course::numbering(p).isEmpty());
+        QCOMPARE(files::readObject(p.path("salvataggi/dubbi/arg1.json")).value("dubbi").toArray().first().toObject().value("id"), "arg3-d1");
+        QVERIFY(!QFileInfo::exists(p.path("salvataggi/dubbi/arg3.json")));
+        const QJsonObject layout = files::readObject(p.path("salvataggi/impaginazione.json"));
+        QCOMPARE(layout.value("src/arg1.tex").toObject().value("b2"), "lasciata");
+        QCOMPARE(layout.value("src/arg2.tex").toObject().value("b1"), "accettata");
+        const QJsonObject sources = files::readObject(p.path("salvataggi/fonti.json"));
+        QCOMPARE(sources.value("lezioni").toObject().value("a.pdf").toArray(), (QJsonArray{"src/arg4.tex", "src/arg1.tex"}));
+        QCOMPARE(sources.value("nota"), "src/arg3.tex riga 4");                          // un testo che non è solo il nome resta
+        QVERIFY(files::readObject(p.path("build/stato-lezioni.json")).contains("src/arg2.tex"));
+        QCOMPARE(files::read(p.path("build/impaginazione/arg1/misurata-abc.tex")), "tre");
+        QCOMPARE(files::read(p.path("build/impaginazione/arg1/misurata-def.tex")), "uno");   // tenuta per tornare indietro
+        QCOMPARE(files::read(p.path("build/impaginazione/arg2/misurata-def.tex")), "uno");
+        QVERIFY(!QFileInfo::exists(p.path("build/lezioni/arg3.pdf")));                    // ha i nomi di prima dentro: si rifà
+        QVERIFY(QDir(p.path("src")).entryList({".rinumera*"}, QDir::Files | QDir::Hidden).isEmpty());
+
+        // di nuovo verso un nome di prima: la sua cartella c'è ancora (i testi misurati tenuti), e dei dubbi senza lezione
+        files::write(p.path("build/impaginazione/arg3/L1.2-prima.png"), "di una lezione che non c'è più");
+        files::writeObject(p.path("salvataggi/dubbi/arg3.json"), QJsonObject{{"dubbi", QJsonArray{QJsonObject{{"id", "vecchio-d1"}}}}});
+        QCOMPARE(course::renameTopics(p, {{"src/arg1.tex", "src/arg3.tex"}}), QString());
+        QCOMPARE(files::read(p.path("src/arg3.tex")), "\\section{arg3}\n");
+        QCOMPARE(files::readObject(p.path("salvataggi/dubbi/arg3.json")).value("dubbi").toArray().size(), 2);
+        QVERIFY(!QFileInfo::exists(p.path("build/impaginazione/arg3/L1.2-prima.png")));
+        QCOMPARE(files::read(p.path("build/impaginazione/arg3/misurata-abc.tex")), "tre");
+        QCOMPARE(course::renameTopics(p, {{"src/arg3.tex", "src/arg1.tex"}}), QString());
+        QFile::remove(p.path("salvataggi/dubbi/arg3.json"));
+
+        // un dubbio nuovo non prende il nome di uno che c'è già in un'altra lezione
+        files::write(p.path("src/arg3.tex"), "\\section{Tre}\nUn passo da chiarire.\n");
+        QCOMPARE(review::flag(p, "src/arg3.tex", "che cosa", "a.pdf", "Un passo da chiarire.", "Un passo da chiarire.", {}), QString());
+        QCOMPARE(files::readObject(p.path("salvataggi/dubbi/arg3.json")).value("dubbi").toArray().first().toObject().value("id"), "arg3-d2");
+    }
+
     // Il programma del corso: il modello lo legge una volta, poi la risposta è tenuta; senza programma, niente.
     void courseProgram()
     {

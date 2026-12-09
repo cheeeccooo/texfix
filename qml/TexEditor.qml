@@ -52,6 +52,7 @@ Item {
         return { text: edit.selectedText.replace(/\u2029/g, "\n"), from: backend.lineOf(edit.selectionStart), to: to }
     }
     Component.onCompleted: load()
+    onFileChanged: Workspace.watchFile(file)           // rinominato: il testo è lo stesso, il nome no
 
     // Il file è cambiato su disco (un lavoro, un altro programma): senza modifiche in sospeso si rilegge. Con modifiche in
     // sospeso non si tocca, ma lo si dice: salvando, il testo dell'editor prenderebbe il posto di ciò che è cambiato.

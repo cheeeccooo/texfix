@@ -98,7 +98,7 @@ I moduli in una riga (il dettaglio in `docs/moduli.md`):
 | `core/Concepts`, `core/Sort` | lo smistamento per concetti: lettura, concetti uniti, mappa, piano, stima, `prepare` |
 | `core/Sources` | fonti originali e figlie, il registro `salvataggi/fonti.json` |
 | `core/TexSource` | le fonti `.tex` di altri autori, lezione per data |
-| `core/Course` | argomenti e lezioni con la data, `place`, `renumber`, `reorder` |
+| `core/Course` | argomenti e lezioni con la data, `place`, `renumber`, `reorder`; i file con il nome del loro posto (`numbering`, `renameTopics`) |
 | `core/Provenance` | i tag di provenienza |
 | `core/Git` | il version control dell'utente |
 | `app/Workspace` | il progetto aperto per la finestra (`Workspace.cpp`, `WorkspaceReview.cpp`, `WorkspaceRun.cpp`); `app/RunWindow` la finestra del lavoro |
@@ -117,7 +117,7 @@ texfix.sty          carica lo stile del progetto (\RequirePackage{<stile>}) e ha
                     programma per intero e l'albero non lo mostra. main.tex carica solo questo
 <stile>.sty         lo stile del progetto, con accanto <stile>.stile.json, la sua descrizione
 .latexmkrc          creato se manca; quello dell'utente non si tocca (e allora niente via veloce)
-src/ imgs/          lezioni (un file per argomento) e immagini
+src/ imgs/          lezioni (un file per argomento, `argN` dal suo posto nel documento) e immagini
 fonti/coda/         in arrivo
 fonti/usate/        gli originali usati; pezzi/ le figlie
 docs/               documenti di consultazione

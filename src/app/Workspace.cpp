@@ -52,6 +52,7 @@
 using namespace tx;
 
 namespace {
+const char *const NAMES_IN_PDF = "build/nomi-nel-pdf.json";   // Workspace::m_inPdf
 const char *const STATES = "build/stato-lezioni.json"; // lo stato dell'ultima compilazione di ogni lezione: si rifà
 const char *const UNRECOGNIZED = "build/lavori/smistamento/non-riconosciuti.json";   // in arrivo, non riconosciuti: il perché
 
@@ -101,6 +102,7 @@ Workspace::Workspace()
     connect(this, &Workspace::busyChanged, this, &Workspace::nextSort, Qt::QueuedConnection);   // prima il materiale che aspetta
     connect(this, &Workspace::busyChanged, this, &Workspace::nextLater, Qt::QueuedConnection);
     connect(this, &Workspace::busyChanged, this, &Workspace::nextAgentAction, Qt::QueuedConnection);   // ciò che ha avviato l'agente, uno alla volta
+    connect(this, &Workspace::busyChanged, this, &Workspace::renumberTopics, Qt::QueuedConnection);    // dopo, se niente è ripartito
     m_runTimer.setSingleShot(true);
     m_runTimer.setInterval(250);
     connect(&m_runTimer, &QTimer::timeout, this, [this] {
@@ -329,6 +331,9 @@ void Workspace::open(const QString &path)
     }
     if (QFileInfo::exists(Compiler::pdfOf(m_project, {})))
         m_pdf = Compiler::pdfOf(m_project, {});
+    const QJsonObject names = files::readObject(m_project.path(NAMES_IN_PDF));
+    for (auto it = names.begin(); it != names.end(); ++it)
+        m_inPdf.insert(it.key(), it.value().toString());
     loadRun();                                         // un lavoro di «Avvia» non archiviato: la sua finestra lo mostra
     remember(m_project.root());
     refreshTreeNow();
@@ -338,6 +343,7 @@ void Workspace::open(const QString &path)
         say(QStringLiteral("Texfix si era chiuso male e %1 di un lavoro %2 ancora: %3 fermat%4. Il lavoro si riprende da «Riprendi».")
                 .arg(strays == 1 ? QStringLiteral("un agente") : QStringLiteral("%1 agenti").arg(strays), strays == 1 ? "lavorava" : "lavoravano",
                      strays == 1 ? "l'ho" : "li ho", strays == 1 ? "o" : "i"));
+    QTimer::singleShot(0, this, &Workspace::renumberTopics);   // dopo che la finestra ha preso il progetto
 }
 
 void Workspace::closeProject()
@@ -377,6 +383,7 @@ void Workspace::closeProject()
     m_issues.clear();
     m_states.clear();
     m_details.clear();
+    m_inPdf.clear();
     m_errorCount = 0;
     m_pdf.clear();
     emit treeChanged();
@@ -885,6 +892,10 @@ void Workspace::onBuildFinished(const BuildResult &result)
         saved[it.key()] = QJsonObject{{"stato", it.value()}, {"dettaglio", m_details.value(it.key())}};
     files::writeObject(m_project.path(STATES), saved);
     refreshTree();
+    if (result.lesson.isEmpty() && QFileInfo::exists(result.pdf) && !m_inPdf.isEmpty()) {   // il documento ha i nomi di adesso
+        m_inPdf.clear();
+        QFile::remove(m_project.path(NAMES_IN_PDF));
+    }
 
     if (QFileInfo::exists(result.pdf)) {
         if (m_pdf != result.pdf) {
@@ -936,7 +947,7 @@ QVariantMap Workspace::toPdf(const QString &file, int line) const
         for (const int delta : {0, 1, 2, -1, 3, -2, 4, 5, 6}) {
             if (line + delta < 1)
                 continue;
-            spot = synctex::toPdf(m_project.root(), pdf, file, line + delta);
+            spot = synctex::toPdf(m_project.root(), pdf, pdf == whole ? inPdf(file) : file, line + delta);
             if (spot.ok)
                 return {{"ok", true}, {"page", spot.page}, {"x", spot.x}, {"y", spot.y}, {"height", spot.height}, {"pdf", pdf}};
         }
@@ -958,7 +969,12 @@ void Workspace::showPdf(const QString &pdf)
 QVariantMap Workspace::toSource(int page, qreal x, qreal y) const
 {
     const synctex::Spot spot = synctex::toSource(m_project.root(), m_pdf, page, x, y);
-    return {{"ok", spot.ok}, {"file", spot.file}, {"line", spot.line}};
+    QString file = spot.file;                          // nel PDF del documento un file rinominato ha il nome di prima
+    if (m_pdf == Compiler::pdfOf(m_project, {}))
+        for (auto it = m_inPdf.cbegin(); it != m_inPdf.cend(); ++it)
+            if (it.value() == spot.file)
+                file = it.key();
+    return {{"ok", spot.ok}, {"file", file}, {"line", spot.line}};
 }
 
 void Workspace::moved(const History::Outcome &outcome)
@@ -1917,6 +1933,15 @@ QString Workspace::renameFile(const QString &file, const QString &newName)
 {
     if (busy())
         return QStringLiteral("Aspetta la fine del lavoro in corso.");
+    if (isLesson(file)) {                              // una lezione porta con sé ciò che Texfix ne ricorda
+        QString name = newName.trimmed();
+        if (name.isEmpty() || name.contains('/'))
+            return QStringLiteral("Serve un nome, senza barre.");
+        if (QFileInfo(name).suffix().isEmpty())
+            name += QStringLiteral(".tex");
+        const QString to = QFileInfo(file).path() + '/' + name;
+        return to == file ? QString() : renameLessons({{file, to}}, QStringLiteral("File rinominato"));
+    }
     checkpoint(QStringLiteral("Modifiche a mano"));
     const QString error = fileops::rename(m_project, file, newName);
     if (!error.isEmpty())
@@ -1929,6 +1954,76 @@ QString Workspace::renameFile(const QString &file, const QString &newName)
     emit fileRenamed(file, QFileInfo(file).path() + '/' + name);
     return {};
 }
+
+void Workspace::renumberTopics()
+{
+    if (!hasProject() || busy() || resumable() || m_closing || !m_later.isEmpty() || !m_sortWaiting.isEmpty() || !m_agentActions.isEmpty())
+        return;
+    const QHash<QString, QString> map = course::numbering(m_project);
+    if (map.isEmpty())
+        return;
+    if (const QString error = renameLessons(map, QStringLiteral("File degli argomenti rinumerati")); !error.isEmpty())
+        say(error);
+}
+
+QString Workspace::renameLessons(const QHash<QString, QString> &map, const QString &title)
+{
+    emit aboutToRenameFiles();                         // ciò che è in sospeso negli editor va nel file di prima
+    checkpoint(QStringLiteral("Modifiche a mano"));
+    if (const QString error = course::renameTopics(m_project, map); !error.isEmpty())
+        return error;
+    checkpoint(title);                                 // ⌘Z torna ai nomi di prima
+
+    // ciò che la finestra tiene per file
+    auto rekey = [&map](QHash<QString, QString> &hash) {
+        QHash<QString, QString> out;
+        for (auto it = hash.cbegin(); it != hash.cend(); ++it)
+            out.insert(map.value(it.key(), it.key()), it.value());
+        hash = out;
+    };
+    rekey(m_states);
+    rekey(m_details);
+    for (QVariant &v : m_issues) {
+        QVariantMap issue = v.toMap();
+        issue["file"] = map.value(issue.value("file").toString(), issue.value("file").toString());
+        v = issue;
+    }
+    m_shotsTried.clear();
+    // il PDF del documento ha ancora i nomi di prima: i salti li traducono finché non si ricompila
+    QHash<QString, QString> now;
+    for (auto it = map.cbegin(); it != map.cend(); ++it)
+        now.insert(it.value(), inPdf(it.key()));
+    for (auto it = m_inPdf.cbegin(); it != m_inPdf.cend(); ++it)
+        if (!map.contains(it.key()) && !now.contains(it.key()))
+            now.insert(it.key(), it.value());
+    for (auto it = now.begin(); it != now.end();)
+        it = it.key() == it.value() ? now.erase(it) : std::next(it);
+    m_inPdf = now;
+    QJsonObject names;
+    for (auto it = m_inPdf.cbegin(); it != m_inPdf.cend(); ++it)
+        names.insert(it.key(), it.value());
+    files::writeObject(m_project.path(NAMES_IN_PDF), names);
+    if (!m_pdf.isEmpty() && !QFileInfo::exists(m_pdf)) {   // il PDF di una lezione rinominata: si rifà
+        const QString whole = Compiler::pdfOf(m_project, {});
+        m_pdf = QFileInfo::exists(whole) ? whole : QString();
+        emit pdfChanged();
+    }
+
+    refreshTreeNow();
+    emit issuesChanged();
+    QVariantMap renamed;
+    for (auto it = map.cbegin(); it != map.cend(); ++it)
+        renamed.insert(it.key(), it.value());
+    emit filesRenamed(renamed);
+    emit filesChanged();
+    if (map.size() == 1)
+        say(QStringLiteral("«%1» ora si chiama «%2».").arg(QFileInfo(map.cbegin().key()).fileName(), QFileInfo(map.cbegin().value()).fileName()));
+    else
+        say(QStringLiteral("I file degli argomenti hanno il nome del loro posto nel documento: %1 rinominati (⌘Z li riporta come erano).").arg(map.size()));
+    return {};
+}
+
+QString Workspace::inPdf(const QString &file) const { return m_inPdf.value(file, file); }
 
 void Workspace::duplicateFile(const QString &file)
 {

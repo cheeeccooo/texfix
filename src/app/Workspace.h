@@ -358,6 +358,9 @@ public:
 
     // Il menu contestuale dei file: ogni azione è un passo della cronologia.
     Q_INVOKABLE QString renameFile(const QString &file, const QString &newName);   // vuoto se è andata
+    // I file degli argomenti prendono il nome del loro posto nel documento (course::numbering), da sé: all'apertura e
+    // quando niente lavora più. Non con un lavoro da riprendere o un'azione che aspetta: parlano dei nomi di adesso.
+    void renumberTopics();
     Q_INVOKABLE void duplicateFile(const QString &file);
     Q_INVOKABLE void trashFile(const QString &file);
     Q_INVOKABLE void revealFile(const QString &file) const;                // nel Finder
@@ -506,6 +509,8 @@ signals:
     void styleProposed(const QString &name, const QVariantList &environments);
     void styleQuestions(const QString &name, const QVariantList &questions);
     void fileRenamed(const QString &from, const QString &to);
+    void aboutToRenameFiles();                         // gli editor salvano: i file stanno per cambiare nome
+    void filesRenamed(const QVariantMap &map);         // vecchio → nuovo: schede, revisioni e albero seguono i file
     void agentAsked(const QString &message, const QString &title);
     void proposalsChanged();   // una procedura da affidare all'agente, in una chat sua con il suo nome
     void runChanged();
@@ -557,6 +562,9 @@ private:
     RunWindow m_run;                                   // la finestra del lavoro di «Avvia»
     QTimer m_runTimer;                                 // più eventi vicini, un aggiornamento solo
     bool m_closing = false;
+    // i file rinominati dopo l'ultima compilazione del documento: nome di adesso → nome nel suo PDF (e nel suo SyncTeX).
+    // Sta anche in build/, finché il documento non si ricompila
+    QHash<QString, QString> m_inPdf;
     QDateTime m_pausedUntil;                           // il lavoro in corso aspetta la fine del limite di utilizzo
     bool m_pauseCap = false;                           // la pausa del lavoro è per il tetto
     bool m_capOn = false;
@@ -615,6 +623,8 @@ private:
     void applyTree(const Tree &tree);
     void refreshTreeLater();
     void refreshTreeNow();
+    QString renameLessons(const QHash<QString, QString> &map, const QString &title);
+    QString inPdf(const QString &file) const;          // il nome che il file ha nel PDF del documento
     bool m_treeRunning = false, m_treeAgain = false;
     quint64 m_treeGeneration = 0;
     static QVariantMap lessonRow(const TreeInput &in, const tx::Lesson &lesson, const QString &text, const QVariantList &sources, LessonCounts &counts);

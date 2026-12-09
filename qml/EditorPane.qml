@@ -127,6 +127,12 @@ Rectangle {
         if (to !== "")
             openFile(to, 0)
     }
+    // Dei file che hanno cambiato nome insieme (vecchio → nuovo): le schede li seguono, con ciò che hanno in sospeso.
+    function filesRenamed(map) {
+        for (let i = 0; i < tabs.count; ++i)
+            if (map[tabs.get(i).file] !== undefined)
+                tabs.setProperty(i, "file", map[tabs.get(i).file])
+    }
     function saveAll() {
         for (let i = 0; i < tabs.count; ++i) {
             const editor = editors.itemAt(i)
@@ -263,7 +269,7 @@ Rectangle {
                         else if (kind === "image")
                             setSource("ImageView.qml", { file: file })
                         else
-                            setSource("TexEditor.qml", { file: file, wrap: Qt.binding(() => root.wrap) })
+                            setSource("TexEditor.qml", { file: Qt.binding(() => page.file), wrap: Qt.binding(() => root.wrap) })
                     }
                     Connections {
                         target: page.kind === "review" ? page.item : null

@@ -241,6 +241,12 @@ Item {
                 editor.showLesson(lesson)
         }
         function onFileRenamed(from, to) { editor.fileRenamed(from, to) }
+        function onAboutToRenameFiles() { editor.saveAll() }
+        function onFilesRenamed(map) {
+            editor.filesRenamed(map)
+            if (root.manual && map[root.manual.lesson] !== undefined)
+                root.manual = Object.assign({}, root.manual, { lesson: map[root.manual.lesson] })
+        }
         function onAgentAsked(message, title) { root.chatOpen = true; Chat.startProcedure(title, message) }
         function onFilesChanged() { root.refreshManual() }
         function onLessonTouched(file) { root.refreshManual() }

@@ -160,6 +160,15 @@ I progetti delle versioni di prima non si aprono più.
         più stretti con «Ridisegna» (il modello, sul progetto vero: lo fa l'utente). D'ora in poi «Risolvi tutto» dice da
         sé quali disegni ha ridotto a meno di tre quarti (`fix::Result::small`; la larghezza della colonna nel log, da
         `texfix.sty`). Prova `fixWideDrawings`.
+      - [x] **Il file del quarto argomento si chiamava `arg5`** (09/12/2026): i nomi nascevano con il primo numero
+        libero e non seguivano i riordini. Ora i file degli argomenti hanno il nome del loro posto nel documento, da sé:
+        all'apertura e quando niente lavora più (`course::numbering`, `course::renameTopics`, `Workspace::renumberTopics`),
+        un passo della cronologia. Con loro vanno ciò che Texfix ne ricorda (i JSON di `salvataggi/`, i dubbi, le pagine
+        dell'impaginazione, lo stato delle compilazioni) e le schede aperte, anche con modifiche in sospeso; vale anche
+        per «Rinomina» di una lezione. I salti nel PDF del documento traducono i nomi finché non si ricompila
+        (`build/nomi-nel-pdf.json`). Un file chiamato a modo suo dall'utente resta com'è. Sulla copia del progetto vero
+        (`../prova-rinumera`): 10 file rinominati, registri identici a prima con i nomi nuovi. Gli esiti dei lavori
+        passati (`salvataggi/esiti/*.md`) restano con i nomi di allora. Prova `renumberTopics`.
 
 ## Idee da valutare (brainstorm del 03/12/2026)
 

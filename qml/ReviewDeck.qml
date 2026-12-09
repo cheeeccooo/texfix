@@ -55,6 +55,24 @@ Rectangle {
         return out
     }
     property string focusKey: ""                       // l'elemento evidenziato: i tasti valgono per lui
+    // i file degli argomenti rinominati (Workspace.filesRenamed): la lezione aperta e l'elemento evidenziato li seguono
+    Connections {
+        target: Workspace
+        function onFilesRenamed(map) {
+            const follow = key => {
+                try {
+                    const parts = JSON.parse(key)
+                    return Array.isArray(parts) ? JSON.stringify(parts.map(p => map[p] !== undefined ? map[p] : p)) : key
+                } catch (e) {
+                    return key
+                }
+            }
+            if (map[deck.lesson] !== undefined)
+                deck.lesson = map[deck.lesson]
+            deck.focusKey = deck.focusKey !== "" ? follow(deck.focusKey) : ""
+            deck.slideKey = deck.slideKey !== "" ? follow(deck.slideKey) : ""
+        }
+    }
     readonly property var card: focusKey !== "" ? rowOf[focusKey] || null : null
     function isFocused(row) { return focusKey !== "" && keyOf(row) === focusKey }
 

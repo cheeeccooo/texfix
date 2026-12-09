@@ -18,6 +18,10 @@ Rectangle {
     // la scheda aperta, per chiave (lezione e blocco): resta lei anche quando le mosse si rifanno; vuota: la panoramica
     property string currentKey: ""
     function keyOf(row) { return row.type === "move" ? row.lesson + "|" + row.block : row.type + "|" + row.lesson }
+    Connections {                                      // i file degli argomenti rinominati: la scheda aperta li segue
+        target: Workspace
+        function onFilesRenamed(map) { root.currentKey = root.currentKey.split("|").map(p => map[p] !== undefined ? map[p] : p).join("|") }
+    }
     readonly property var moves: items.filter(i => i.type === "move")
     readonly property var rowOf: {
         const out = {}

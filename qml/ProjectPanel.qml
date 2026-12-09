@@ -126,6 +126,15 @@ Rectangle {
 
     // le lezioni che l'utente ha aperto: restano così fra un aggiornamento e l'altro
     property var openLessons: ({})
+    Connections {                                      // i file degli argomenti rinominati: restano aperti
+        target: Workspace
+        function onFilesRenamed(map) {
+            const all = {}
+            for (const file in root.openLessons)
+                all[map[file] !== undefined ? map[file] : file] = root.openLessons[file]
+            root.openLessons = all
+        }
+    }
     signal panelAsked(string panel, string lesson)
 
     // il menu di una lezione

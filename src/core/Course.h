@@ -2,6 +2,7 @@
 #include "core/Project.h"
 
 #include <QDate>
+#include <QHash>
 #include <QList>
 
 // La struttura del corso: un file per argomento (il primo \section è il suo titolo). Dentro, i pezzi delle lezioni: un
@@ -65,5 +66,13 @@ bool reorder(const Project &project, const QStringList &files);
 // I numeri delle lezioni: l'ordine delle date in tutto il corso (lo stesso giorno, lo stesso numero); senza data nessun
 // numero. Riscrive solo le righe \lezione che cambiano. Quante ne ha cambiate.
 int renumber(const Project &project);
+// I nomi dei file degli argomenti seguono il loro posto nel documento, il numero della sezione nel PDF: il quarto è
+// «src/arg4.tex». Solo i file con un nome di Texfix (argN); uno che l'utente ha chiamato a modo suo resta com'è.
+// numbering dice che cosa cambierebbe (vecchio → nuovo), renameTopics lo fa.
+QHash<QString, QString> numbering(const Project &project);
+// Rinomina dei file di argomenti e porta con loro ciò che Texfix ricorda di ognuno: main.tex, i JSON di salvataggi/ (le
+// chiavi e i testi che sono proprio il nome), lo stato delle compilazioni, i dubbi, le pagine dell'impaginazione. I nomi
+// possono scambiarsi fra loro. Vuoto se è andata.
+QString renameTopics(const Project &project, const QHash<QString, QString> &map);
 
 }

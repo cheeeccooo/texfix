@@ -265,9 +265,11 @@ QString flag(const Project &project, const QString &lesson, const QString &what,
     QJsonArray readings{QJsonObject{{"text", kept}, {"latex", passage}}};
     for (const Reading &r : others)
         readings.append(QJsonObject{{"text", r.text}, {"latex", r.latex}});
+    // un nome nuovo fra tutti i dubbi: dopo una rinumerazione dei file un'altra lezione ha i dubbi con il nome di prima
     QSet<QString> ids;
-    for (const QJsonValue &v : std::as_const(list))
-        ids.insert(v.toObject().value("id").toString());
+    for (const QFileInfo &f : QDir(project.path("salvataggi/dubbi")).entryInfoList({"*.json"}, QDir::Files))
+        for (const QJsonValue &v : files::readObject(f.absoluteFilePath()).value("dubbi").toArray())
+            ids.insert(v.toObject().value("id").toString());
     int n = int(list.size()) + 1;
     while (ids.contains(QStringLiteral("%1-d%2").arg(QFileInfo(lesson).completeBaseName()).arg(n)))
         ++n;

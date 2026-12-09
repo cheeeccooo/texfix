@@ -66,7 +66,16 @@ lì) con gli approfondimenti contati, e le revisioni vanno per argomento con la 
 «Avvia» un compito dell'agente su un argomento in cui la conversione colloca una lezione aspetta che la conversione
 abbia finito (un file, uno alla volta). Se propone un ordine più logico, il piano ha
 «Ordine degli argomenti» (com'è, come diventa, la spunta: `Workspace::setPlanOrder`); «Avvia» lo applica alla fine del lavoro
-(`course::reorder`, per file, solo le righe `\input`). Il modello può mettere un argomento nuovo dopo un altro nuovo (`after`
+(`course::reorder`, per file, solo le righe `\input`). I file degli argomenti hanno il nome del loro posto nel
+documento (il quarto è `src/arg4.tex`): `Workspace::renumberTopics` li rinomina da sé all'apertura e quando niente lavora
+più (non con un lavoro da riprendere o un'azione che aspetta), un passo della cronologia («File degli argomenti
+rinumerati»); un file chiamato a modo suo resta com'è (`course::numbering`). `course::renameTopics` porta con i file
+`main.tex`, le chiavi e i testi dei JSON di `salvataggi/` che sono proprio un nome di file, i dubbi, le cartelle
+dell'impaginazione (i testi misurati restano anche sotto il nome di prima, per ⌘Z), lo stato delle compilazioni, e butta
+ciò che la lezione da sola aveva compilato; «Rinomina» di una lezione passa di lì. Gli editor salvano prima
+(`aboutToRenameFiles`), poi schede, revisioni, albero e modo a mano seguono (`filesRenamed`). Il PDF del documento ha i
+nomi di prima finché non si ricompila: i salti li traducono (`m_inPdf`, in `build/nomi-nel-pdf.json`). Un dubbio nuovo
+ha un nome che nessun file di dubbi usa. Il modello può mettere un argomento nuovo dopo un altro nuovo (`after`
 «new:<titolo>»): stanno nello stesso gruppo, in ordine. `\lezione` stampa solo la data, se c'è
 (`Project::packageText`), e il compito dell'agente dice «Crea l'argomento». L'agente riceve una copia leggibile di `.docx`, `.odt`, `.doc`, `.rtf` (markdown con tabelle, formule e figure,
 letto con pandoc), HEIC e TIFF (`newlesson::forAgent`); la conversione vede le figure di un documento e le include
