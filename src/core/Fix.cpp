@@ -25,6 +25,25 @@ using RE = QRegularExpression;
 namespace tx::fix {
 
 namespace {
+
+// Una tabella (`tabular`) che tocca le righe first..last (da 0): dalla riga che la apre a quella che la chiude, la più
+// vicina che comincia prima della fine; {-1, -1} se non c'è. TeX la dice come un disegno: una riga senza parole
+std::pair<int, int> tableAround(const QStringList &lines, int first, int last)
+{
+    static const RE begin(R"(^\s*\\begin\{tabular\})");
+    for (int i = qMin(int(lines.size()) - 1, last); i >= qMax(0, first - 12); --i) {
+        if (!begin.match(lines[i]).hasMatch())
+            continue;
+        int depth = 0;
+        for (int k = i; k < lines.size(); ++k) {
+            depth += environmentBalance(uncommented(lines[k]), {"tabular"});
+            if (depth <= 0)
+                return k >= first ? std::pair{i, k} : std::pair{-1, -1};
+        }
+        return {-1, -1};
+    }
+    return {-1, -1};
+}
 struct Measure {
     int errors = 0, rows = 0;
     QList<Issue> issues;                               // quelli della lezione
@@ -264,8 +283,11 @@ Result lesson(const Project &project, const Settings &settings, Model &model, co
         for (const Issue &issue : std::as_const(current.issues)) {
             if (issue.kind != Issue::WideLine || !issue.text.isEmpty())   // la riga di un disegno non ha parole nel log
                 continue;
-            // TeX dà la riga dove comincia o dove finisce il paragrafo del disegno: anche quella prima e quella dopo
-            const auto span = figures::drawingAround(lines, issue.line - 1, issue.lastLine + 1);
+            // TeX dà la riga dove comincia o dove finisce il paragrafo del disegno: anche quella prima e quella dopo. Una
+            // tabella troppo larga si riduce allo stesso modo
+            auto span = figures::drawingAround(lines, issue.line - 1, issue.lastLine + 1);
+            if (span.first < 0)
+                span = tableAround(lines, issue.line - 1, issue.lastLine - 1);
             if (span.first < 0 || !lines[span.first].trimmed().startsWith("\\begin{")
                 || !lines[span.second].trimmed().startsWith("\\end{") || wrap.match(lines[span.first]).hasMatch()
                 || (span.first > 0 && wrap.match(lines[span.first - 1]).hasMatch()))
@@ -287,12 +309,13 @@ Result lesson(const Project &project, const Settings &settings, Model &model, co
         };
         const int before = current.rows;
         const QString what = QStringLiteral("Riduco alla larghezza della colonna %1");
-        if (!spans.isEmpty() && !attempt(project, file, fitted(lines.join('\n'), spans), current, control, what.arg(words::plural(int(spans.size()), "disegno", "disegni")))
+        if (!spans.isEmpty() && !attempt(project, file, fitted(lines.join('\n'), spans), current, control,
+                                         what.arg(words::plural(int(spans.size()), "disegno o tabella", "disegni o tabelle")))
             && spans.size() > 1) {
             std::sort(spans.begin(), spans.end(), std::greater<>());   // dal basso: quelli sopra restano dove sono
             for (const auto &span : std::as_const(spans))
                 attempt(project, file, fitted(files::read(path), {span}), current, control,
-                        what.arg(QStringLiteral("il disegno della riga %1").arg(span.first + 1)));
+                        what.arg(QStringLiteral("ciò che comincia alla riga %1").arg(span.first + 1)));
         }
         result.byMoves += before - current.rows;
         // ridotto a meno di tre quarti le scritte vengono piccole: si dice quali, da ridisegnare più stretti

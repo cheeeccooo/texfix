@@ -1024,7 +1024,10 @@ private slots:
         const QString wide = "\\section{A}\nPrima.\n\n" + picture(30) + "\nIn mezzo.\n\n" + picture(4) + "\nDopo.\n\n"
                              + "\\noindent\n\\begin{tikzpicture}\n    \\draw (0,0) rectangle (25,1);\n\\end{tikzpicture}\n\\par Testo\\hbox{" + QString("x").repeated(150) + "}\n";
         files::write(p.path("src/src1.tex"), wide);
-        files::write(p.path("src/src2.tex"), "\\section{B}\n" + picture(28) + "\nFine.\n\n" + picture(13) + "\nE poi.\n");
+        // una tabella appena più larga della colonna (come in arg19 del progetto vero): si riduce come un disegno
+        const QString table = "\\begin{center}\n    \\setlength{\\tabcolsep}{3pt}\n    \\begin{tabular}{@{}lp{4.5cm}p{4.5cm}p{4.5cm}@{}}\n"
+                              "        A & b & c & d \\\\\n    \\end{tabular}\n\\end{center}\n";
+        files::write(p.path("src/src2.tex"), "\\section{B}\n" + picture(28) + "\nFine.\n\n" + picture(13) + "\nE poi.\n\n" + table + "\nIn fondo.\n");
         JobControl control;
         qputenv("TEXFIX_CLAUDE", "/usr/bin/false");                                     // il modello non serve
         Model model("veloce", root, &control);
@@ -1040,6 +1043,7 @@ private slots:
         QVERIFY2(r[0].small[0].startsWith("src1.tex riga "), qPrintable(r[0].small.join(", ")));
         QCOMPARE(r[1].small.size(), 1);
         QVERIFY2(r[1].small[0].startsWith("src2.tex riga 3 ("), qPrintable(r[1].small.join(", ")));
+        QVERIFY(files::read(p.path("src/src2.tex")).contains("{% larghezza della colonna\n    \\begin{tabular}"));
         QVERIFY(Compiler::counts().first - before.first <= 6);   // per lezione: la misura, i disegni, la prova sul testo
         const QString text = files::read(p.path("src/src1.tex"));
         QCOMPARE(text.count("\\resizebox{\\linewidth}{!}{% larghezza della colonna\n"), 2);

@@ -177,6 +177,11 @@ I progetti delle versioni di prima non si aprono più.
         scorreva fino al prossimo; le frecce e le altre decisioni saltavano. Ora ogni passo scorre fino all'elemento e lo
         mette in cima; un argomento si apre sul primo elemento da rivedere; se si è scorso sopra l'elemento evidenziato, ↓
         porta a lui. Provato con i gesti sul progetto finto (`../prova-frecce`).
+      - [x] **«Risolvi tutto» non sistemava una tabella troppo larga** (09/12/2026, `arg19` riga 838: la tabella delle
+        architetture di ADC, 3 pt oltre la colonna). Per TeX una tabella è come un disegno, una riga senza parole: il
+        modello non la riceve e la riduzione era solo per i disegni. Ora anche una `tabular` troppo larga si riduce alla
+        larghezza della colonna, con la stessa regola (`tableAround` in `core/Fix`); se la riduzione è forte lo si dice come
+        per i disegni. Su una copia del progetto vero: 4 s, nessun modello, la riga pulita. Prova `fixWideDrawings`.
 
 ## Idee da valutare (brainstorm del 03/12/2026)
 
