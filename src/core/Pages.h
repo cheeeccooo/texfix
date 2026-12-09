@@ -38,6 +38,9 @@ struct Pages {
     static bool encrypted(const QString &pdf);
     // Quante pagine ha, senza renderla (per la stima del costo); per il testo le righe.
     static int size(const QString &source);
+    // Il testo di ogni pagina di un PDF (QtPdf, senza disegnarle); vuoto per una pagina senza testo (una scansione), nessuna
+    // pagina se il PDF non si apre.
+    static QStringList pageTexts(const QString &pdf);
 };
 
 }

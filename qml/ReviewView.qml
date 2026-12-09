@@ -211,14 +211,14 @@ Rectangle {
                     font.pixelSize: Theme.smallSize
                 }
             }
+            // corretto a mano: il prima e il dopo (la risposta del modello sta a destra, sotto le scelte)
             ColumnLayout {
                 Layout.fillWidth: true
-                visible: row.pending === true
+                visible: row.pending === true && row.how !== "modello"
                 spacing: 2
                 TxLabel {
                     Layout.fillWidth: true
-                    text: row.how === "modello" ? "Il modello: " + (row.why || "")
-                          : (row.before || []).length + (row.after || []).length === 0 ? "Correggi il passo nella lezione e salva: qui compare il prima e il dopo." : "Corretto da te:"
+                    text: (row.before || []).length + (row.after || []).length === 0 ? "Correggi il passo nella lezione e salva: qui compare il prima e il dopo." : "Corretto da te:"
                     color: Theme.textMuted
                     wrapMode: Text.WordWrap
                     elide: Text.ElideNone
@@ -248,7 +248,7 @@ Rectangle {
                 Layout.fillWidth: true
                 TxLabel {
                     Layout.fillWidth: true
-                    text: (row.source || "") + (row.page > 0 ? ", pagina " + row.page : "") + ""
+                    text: (row.source || "") + (row.page > 0 ? ", pagina " + row.page : row.near > 0 ? ", la pagina più vicina al passo: " + row.near : "")
                     color: Theme.textFaint
                     font.pixelSize: Theme.smallSize
                 }
@@ -282,7 +282,7 @@ Rectangle {
                     verticalAlignment: Image.AlignTop
                     asynchronous: true
                     retainWhileLoading: true
-                    source: row.sourcePath ? "image://pdf/0/" + (Math.max(1, row.page) - 1) + "/1400/" + encodeURIComponent(row.sourcePath) : ""
+                    source: row.sourcePath ? "image://pdf/0/" + (Math.max(1, row.page > 0 ? row.page : row.near || 1) - 1) + "/1400/" + encodeURIComponent(row.sourcePath) : ""
                 }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: pageBox.big = !pageBox.big }
                 ToolTip.visible: pageHover.hovered
@@ -302,6 +302,26 @@ Rectangle {
             TxChoice { visible: row.pending === true; text: "Conferma  (A)"; tone: Theme.good; onClicked: { const r = row; Workspace.confirmDoubt(r.lesson, r.id); deck.next(r) } }
             TxChoice { visible: row.pending === true && row.how === "corretta"; text: "Modifica ancora"; tone: Theme.warn; onClicked: root.lineAsked(row.lesson, Math.max(1, row.line)) }
             TxChoice { visible: row.pending === true; text: "Riapri"; tone: Theme.idle; onClicked: { deck.hold(row); Workspace.reopenDoubt(row.lesson, row.id, row.how === "modello") } }
+            // la risposta del modello, nel suo riquadro, leggibile
+            Rectangle {
+                visible: row.pending === true && row.how === "modello" && (row.why || "") !== ""
+                Layout.fillWidth: true
+                implicitHeight: answer.implicitHeight + 2 * Theme.gap
+                radius: Theme.radius
+                color: Theme.surface
+                border.width: 1
+                border.color: Theme.border
+                ColumnLayout {
+                    id: answer
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: Theme.gap
+                    spacing: 6
+                    TxLabel { Layout.fillWidth: true; text: "Il modello"; color: Theme.textFaint; font.pixelSize: Theme.smallSize }
+                    TxRendered { text: row.why || ""; zoom: 0.56 }
+                }
+            }
             // le letture, com'è nel PDF: la prima è com'è scritto
             TxLabel { visible: row.pending !== true; Layout.fillWidth: true; text: "Le letture"; color: Theme.textFaint; font.pixelSize: Theme.smallSize }
             Repeater {

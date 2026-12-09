@@ -20,6 +20,8 @@ struct Doubt {
     QString id, lesson;                    // «src4-d2», «src/src4.tex»
     QString what, latex, source;           // la domanda; il passo com'è scritto ora; il nome della fonte
     int page = 0;
+    int near = 0;                          // senza pagina (un dubbio su tutta la fonte): la pagina più vicina al passo, se
+                                           // il modello l'ha cercata
     QList<Reading> readings;               // la prima è quella scritta dal modello
     bool open = true;                      // ancora da decidere (anche se aspetta solo la conferma)
     bool pending = false;                  // corretto a mano o dal modello: aspetta la conferma

@@ -123,6 +123,14 @@ I progetti delle versioni di prima non si aprono più.
         la riga di `\]`). Ora quattro varianti provate insieme, una compilazione per variante per tutte le carte, e un
         secondo giro con la riga che TeX non riusciva a comporre con ogni variante. Sulla copia 4 su 4 in 48 s, 0,10 $.
         Prova `fixRowsTogether`.
+      - [x] **«Fai decidere al modello tutti i dubbi»: il modello diceva di non aver potuto leggere la fonte** (09/12/2026,
+        i 9 dubbi di `arg5` su ciò che la versione nuova di `labss2.pdf` non ha più): un dubbio senza pagina non mandava
+        niente della fonte. Ora il testo delle tre pagine più vicine al passo (`Pages::pageTexts`, `closestPages`), la più
+        vicina nella scheda; la risposta del modello a destra sotto le scelte, in un riquadro. Sulla copia 8 dubbi su 9 ora
+        citano le pagine 39–46 della versione nuova (0,30 $ circa). Prova `decideWholeSource`.
+      - [ ] **Un dubbio il cui passo è cambiato dopo** (per esempio «Risolvi tutto» che riduce un disegno dentro il passo)
+        non si trova più: «Decidi tu» risponde «Non trovo il passo nel testo una volta sola». Il dubbio dovrebbe seguire il
+        passo (come `figures` fa con le figure) o dire nella scheda che il passo è cambiato.
       - [ ] **Dopo «Risolvi tutto» sul progetto vero, ricontrollare a occhio i disegni ridotti di più** (fino a circa il
         65%: `arg9`, `arg10`, `arg16`): se le scritte sono troppo piccole, quei disegni vanno ridisegnati più stretti
         («Ridisegna»), non ridotti. E impaginare di nuovo le lezioni toccate: i disegni più piccoli cambiano le pagine.

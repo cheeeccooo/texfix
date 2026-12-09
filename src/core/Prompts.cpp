@@ -289,10 +289,10 @@ QString styleDescription(const QStringList &roles)
 QString decide(const Settings &settings)
 {
     return QStringLiteral(
-               "You settle one doubt left while turning lecture notes (Italian) into LaTeX: an uncertain reading. Look at the source and at the "
-               "mathematics around the passage, and decide what is written. Return only a JSON object: {\"latex\": \"<the excerpt as it should be "
-               "written: one of the candidate readings, another one if none fits, or exactly the current one if it is already right>\", "
-               "\"why\": \"<Italian, one short sentence: what you saw that decides it>\"}. Change nothing but the uncertain symbols.")
+               R"(You settle one doubt left in LaTeX lecture notes (Italian). The doubt says what is to be decided; the candidate readings are the possible answers, the first one being what is written now.
+- An uncertain reading (a symbol, a word, a value): look at the page of the source and at the mathematics around the passage, and decide what is written. Change nothing but the uncertain symbols.
+- A passage that the new version of its source no longer has: you get the text of the pages of the new version closest to it. Keep it (the current text) if the new version still says the same thing, elsewhere or in other words, or if the passage also comes from another source (its marker lines `% @…` name them); choose the reading that removes it if the new version drops it or says otherwise.
+Return only a JSON object: {"latex": "<the excerpt as it should be written: one of the candidate readings copied exactly, another one if none fits, or exactly the current one if it is already right>", "why": "<Italian, one or two short sentences: what you saw in the source that decides it, with its page>"}.)")
            + "\nEDITORIAL RULES (the rules of this course win over everything else)\n\n" + rules::forPrompt({"notazione"}, settings.profile);
 }
 

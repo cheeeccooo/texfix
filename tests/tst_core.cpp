@@ -3589,6 +3589,45 @@ private slots:
         QCOMPARE(files::read(p.path(lesson)), tex);
     }
 
+    // Un dubbio su tutta la fonte (ciò che la versione nuova di un PDF non ha più): il modello riceve il testo delle pagine
+    // più vicine al passo, e la più vicina resta nel dubbio per la scheda. Prima non riceveva niente, e diceva di non
+    // aver potuto leggere la fonte.
+    void decideWholeSource()
+    {
+        QTemporaryDir dir;
+        const Project p(dir.path());
+        const QString lesson = "src/src1.tex";
+        const QString passage = "\\subsection{Bode di una cascata}\nIl diagramma di Bode della cascata si ottiene sommando i guadagni in decibel.";
+        files::write(p.path(lesson), "\\section{S}\n" + passage + "\n");
+        files::write(dir.filePath("s.tex"), "\\documentclass{article}\\begin{document}Indice generale e introduzione.\\newpage "
+                                            "Per una cascata di stadi disaccoppiati i guadagni in decibel si sommano: il diagramma di Bode complessivo.\\newpage "
+                                            "Amplificatore operazionale ideale.\\end{document}\n");
+        QVERIFY(tools::run("pdflatex", {"-interaction=nonstopmode", "s.tex"}, dir.path(), 60000).ok);
+        QDir().mkpath(p.path("fonti/usate"));
+        QVERIFY(QFile::copy(dir.filePath("s.pdf"), p.path("fonti/usate/nuova.pdf")));
+        QCOMPARE(Pages::pageTexts(p.path("fonti/usate/nuova.pdf")).size(), 3);
+        QCOMPARE(review::flag(p, lesson, "«Bode di una cascata» non è più nella versione nuova di nuova.pdf: lo togli dalla lezione?", "nuova.pdf",
+                              passage, "Lo tengo", {review::Reading{"Lo tolgo", "% Tolto."}}), QString());
+        const QString id = review::doubts(p, lesson).first().id;
+        const QJsonObject line{{"type", "result"}, {"result", R"({"latex": "% Tolto.", "why": "A pagina 2 lo dice già."})"}, {"total_cost_usd", 0.01}};
+        files::writeBytes(dir.filePath("r.json"), QJsonDocument(line).toJson(QJsonDocument::Compact) + '\n');
+        files::write(dir.filePath("claude"), QString("#!/bin/sh\ncat > '%1/richiesta'\ncat '%1/r.json'\n").arg(dir.path()));
+        QFile(dir.filePath("claude")).setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        qputenv("TEXFIX_CLAUDE", dir.filePath("claude").toUtf8());
+        JobControl control;
+        Model model("veloce", dir.path(), &control);
+        QCOMPARE(review::decide(p, Settings(), model, lesson, id), QString());
+        qunsetenv("TEXFIX_CLAUDE");
+        const QString asked = files::read(dir.filePath("richiesta"));
+        QVERIFY(asked.contains("Page 2 of nuova.pdf"));
+        QVERIFY(asked.contains("guadagni in decibel si sommano"));
+        QVERIFY(!asked.contains("Page 3 of"));                                         // niente in comune con il passo
+        const review::Doubt d = review::doubts(p, lesson).first();
+        QCOMPARE(d.near, 2);
+        QCOMPARE(d.how, "modello");
+        QCOMPARE(files::read(p.path(lesson)), "\\section{S}\n% Tolto.\n");
+    }
+
     // I tag di provenienza: le fonti con la loro sigla, e dove cade nel PDF ogni blocco che ne ha una.
     void provenanceTags()
     {

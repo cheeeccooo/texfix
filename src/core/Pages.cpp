@@ -10,6 +10,7 @@
 #include <QPainter>
 #include <QPageSize>
 #include <QPdfDocument>
+#include <QPdfSelection>
 #include <QPdfWriter>
 #include <QRegularExpression>
 
@@ -226,6 +227,18 @@ int Pages::size(const QString &source)
     if (IMAGES.contains(ext))
         return 1;
     return int(files::read(source).count('\n')) + 1;
+}
+
+
+QStringList Pages::pageTexts(const QString &pdf)
+{
+    QPdfDocument document;
+    if (document.load(pdf) != QPdfDocument::Error::None)
+        return {};
+    QStringList out;
+    for (int i = 0; i < document.pageCount(); ++i)
+        out << document.getAllText(i).text();
+    return out;
 }
 
 }

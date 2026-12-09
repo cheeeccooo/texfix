@@ -119,7 +119,7 @@ QVariantList Workspace::reviewItems(const QString &section, bool summary, const 
                                 {"figure", d.code ? figures::drawingAt(m_project, d.lesson, d.line, false) : QString()},
                                 {"figures", d.code && d.parts.isEmpty() ? drawnReadings(d) : QStringList()},
                                 {"pending", d.pending}, {"why", d.why}, {"before", change.before}, {"after", change.after},
-                                {"page", d.page}, {"source", d.source}, {"piece", course::pieceAt(lesson.pieces, d.line)},
+                                {"page", d.page}, {"near", d.near}, {"source", d.source}, {"piece", course::pieceAt(lesson.pieces, d.line)},
                                 {"sourcePath", d.source.endsWith(".pdf", Qt::CaseInsensitive) ? sourcePath(d.source) : QString()}};
         }
         for (const review::Declared &d : lesson.declared)
@@ -841,10 +841,15 @@ void Workspace::decideDoubts(const QString &lesson, const QStringList &ids)
         return say(QStringLiteral("C'è già un lavoro in corso."));
     if (limited(QStringLiteral("Il modello decide i dubbi"), [this, lesson, ids] { decideDoubts(lesson, ids); }, "dubbi:" + lesson))
         return;
+    // tutti: quelli ancora da decidere; se non ce n'è, quelli che ha deciso il modello e aspettano la conferma (si rifanno)
     QStringList todo = ids;
+    const QList<review::Doubt> all = todo.isEmpty() ? review::doubts(m_project, lesson) : QList<review::Doubt>{};
+    for (const review::Doubt &d : all)
+        if (d.open && !d.pending)
+            todo << d.id;
     if (todo.isEmpty())
-        for (const review::Doubt &d : review::doubts(m_project, lesson))
-            if (d.open && !d.pending)
+        for (const review::Doubt &d : all)
+            if (d.pending && d.how == "modello")
                 todo << d.id;
     if (todo.isEmpty())
         return say(QStringLiteral("Non ci sono dubbi da far decidere."));
@@ -865,11 +870,14 @@ void Workspace::decideDoubts(const QString &lesson, const QStringList &ids)
             }
         });
         const double cost = model.cost();
+        QStringList unique = failed;                   // il perché, una volta sola
+        unique.removeDuplicates();
+        const QString reasons = unique.join(' ');
         return std::function<void()>([=, this] {
             jobDone(QStringLiteral("Dubbi decisi dal modello"),
                     stopped + QStringLiteral("Il modello ha deciso %1: aspettano la tua conferma. Costo: %2 $.%3")
                                   .arg(plural(done, "dubbio", "dubbi"), words::dollars(cost),
-                                       failed.isEmpty() ? QString() : QStringLiteral(" Non decisi: %1.").arg(failed.size())));
+                                       failed.isEmpty() ? QString() : QStringLiteral(" Non decisi: %1. %2").arg(failed.size()).arg(reasons)));
         });
     });
 }

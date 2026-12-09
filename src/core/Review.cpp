@@ -23,6 +23,8 @@
 #include <QRegularExpression>
 #include <QSet>
 
+#include <cmath>
+
 namespace tx::review {
 
 namespace {
@@ -102,6 +104,7 @@ QList<Doubt> doubts(const Project &project, const QString &lesson)
         d.latex = o.value("ora").toString(o.value("latex").toString());
         d.source = o.value("source").toString();
         d.page = o.value("page").toInt();
+        d.near = o.value("vicina").toInt();
         for (const QJsonValue &r : o.value("readings").toArray())
             d.readings << Reading{r.toObject().value("text").toString(), r.toObject().value("latex").toString()};
         d.open = o.value("stato").toString("aperto") != "deciso";
@@ -347,6 +350,41 @@ namespace tx::review {
 
 namespace {
 QString snapshotPath(const Project &project, const QString &id) { return project.path("salvataggi/dubbi/prima/" + id + ".tex"); }
+
+// Le pagine di una fonte più vicine a un passo: quelle che hanno più parole sue, pesate per quanto sono rare nella fonte
+// (una parola che sta in ogni pagina non dice niente). Le parole di almeno cinque lettere, fuori dai comandi LaTeX.
+QList<int> closestPages(const QStringList &pages, const QString &passage, int count)
+{
+    static const QRegularExpression command(R"(\\[A-Za-z]+|%[^\n]*)"), word(R"(\p{L}{5,})", QRegularExpression::UseUnicodePropertiesOption);
+    auto wordsOf = [](const QString &text) {
+        QSet<QString> out;
+        for (auto it = word.globalMatch(text); it.hasNext();)
+            out.insert(it.next().captured(0).toLower());
+        return out;
+    };
+    const QSet<QString> wanted = wordsOf(QString(passage).remove(command));
+    QList<QSet<QString>> words;
+    QHash<QString, int> frequency;                     // in quante pagine sta una parola del passo
+    for (const QString &page : pages) {
+        words << wordsOf(page);
+        for (const QString &w : wanted)
+            frequency[w] += words.last().contains(w);
+    }
+    QList<std::pair<double, int>> scored;
+    for (qsizetype i = 0; i < words.size(); ++i) {
+        double score = 0;
+        for (const QString &w : wanted)
+            if (words[i].contains(w))
+                score += std::log(double(pages.size() + 1) / frequency.value(w));
+        if (score > 0)
+            scored << std::pair{-score, int(i)};
+    }
+    std::sort(scored.begin(), scored.end());
+    QList<int> out;
+    for (qsizetype i = 0; i < qMin<qsizetype>(count, scored.size()); ++i)
+        out << scored[i].second;
+    return out;
+}
 }
 
 QString startCorrection(const Project &project, const QString &lesson, const QString &id)
@@ -406,11 +444,21 @@ QString decide(const Project &project, const Settings &settings, Model &model, c
             doubt = d;
     if (doubt.id.isEmpty())
         return QStringLiteral("Questo dubbio non c'è più.");
-    // la fonte: la pagina in immagine, o il testo
+    // la fonte: la pagina in immagine, o il testo. Un dubbio senza pagina è su tutta la fonte (ciò che la sua versione
+    // nuova non ha più): di un PDF le pagine più vicine al passo, in testo, senza disegnarle tutte
     QStringList parts;
+    int near = 0;
     const QString found = sources::find(project, doubt.source);
     const QString source = found.isEmpty() ? QString() : project.path(found);
-    if (!source.isEmpty()) {
+    if (!source.isEmpty() && doubt.page <= 0 && source.endsWith(".pdf", Qt::CaseInsensitive)) {
+        const QStringList texts = Pages::pageTexts(source);
+        const QList<int> best = closestPages(texts, doubt.latex + "\n" + doubt.what, 3);
+        for (int p : best)
+            parts << QStringLiteral("Page %1 of %2 (its text):\n%3").arg(p + 1).arg(doubt.source, texts[p].left(6000));
+        near = best.isEmpty() ? 0 : best.first() + 1;
+        if (best.isEmpty())
+            parts << QStringLiteral("%1 has no text to read (a scan): decide from the passage alone, and say so.").arg(doubt.source);
+    } else if (!source.isEmpty()) {
         try {
             const Pages pages = Pages::read(source, project.path("build/lavori/dubbi/" + doubt.source));
             if (pages.isText)
@@ -442,6 +490,8 @@ QString decide(const Project &project, const Settings &settings, Model &model, c
         o["stato"] = "da_confermare";              // la lettura è scritta, ma il dubbio aspetta la conferma
         o["come"] = "modello";
         o["perche"] = wanted == now ? QStringLiteral("Nessuna modifica. %1").arg(why) : why;
+        if (near > 0)
+            o["vicina"] = near;
         o.remove("scelta");
         return {};
     });
