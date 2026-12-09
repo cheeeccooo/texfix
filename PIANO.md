@@ -137,7 +137,10 @@ I progetti delle versioni di prima non si aprono più.
         nel thread della finestra e rileggeva tutta la revisione, anche mentre si scorreva. Ora l'albero si legge in un
         thread (`refreshTreeLater`), e la rilettura aspetta che la lista sia ferma e, mentre un lavoro scrive, si fa al più
         ogni due secondi (`TxReloader.still`, `TxScroll.scrolling`). Scorrendo Rivedi dubbi durante un'impaginazione i
-        blocchi oltre 100 ms sono passati da 78 (28 s) a 7 (circa 1 s).
+        blocchi oltre 100 ms sono passati da 78 (28 s) a 7 (circa 1 s). Poi il pannello del PDF, stretto a niente dalla
+        revisione a tutta finestra, rifaceva di continuo le sue pagine (un quinto del tempo della finestra), e l'albero si
+        leggeva ancora nel thread della finestra a ogni compilazione e decisione: ora 3 blocchi di 120–180 ms in un minuto.
+        Nelle revisioni il titolo dell'argomento ha davanti il suo numero nel documento.
       - [x] **Rivedi impaginazione: dopo un «Accetta» mosse già decise tornavano «cambiata» e si rifacevano** (09/12/2026).
         Una figura scelta in Rivedi figure o un dubbio deciso cambiavano la lezione, e tutte le mosse sotto il punto
         cambiato, anche accettate, erano da rifare; lo si vedeva alla prima rilettura, dopo un «Accetta». Ora la zona

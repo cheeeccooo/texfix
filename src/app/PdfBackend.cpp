@@ -35,11 +35,14 @@ void PdfBackend::reload()
     m_document.close();
     if (!m_source.isEmpty() && QFileInfo::exists(m_source))
         m_document.load(m_source);
+    m_sizes.clear();                                   // le misure si leggono una volta: chiederle a ogni pagina rifatta costava
+    for (int page = 0; page < m_document.pageCount(); ++page)
+        m_sizes << m_document.pagePointSize(page);
     m_revision = ++g_revision;
     emit reloaded();
 }
 
-QSizeF PdfBackend::pageSize(int page) const { return m_document.pagePointSize(page); }
+QSizeF PdfBackend::pageSize(int page) const { return m_sizes.value(page); }
 
 QString PdfBackend::pageUrl(int page, int widthPx) const
 {

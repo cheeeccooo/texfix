@@ -56,7 +56,31 @@ Rectangle {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         cacheBuffer: 1200
-        model: backend.pageCount
+        // stretta a niente (una revisione a tutta finestra) non tiene pagine: prima le rifaceva di continuo, e scorrere la
+        // revisione scattava. Si ricorda dove era, e ci torna quando si riapre
+        readonly property bool roomy: width > 40 && height > 40
+        property int keptPage: 0
+        property real keptInside: 0                    // quanto della pagina in alto era già passato
+        model: roomy ? backend.pageCount : 0
+        onContentYChanged: {
+            if (!roomy || count === 0)
+                return
+            const i = indexAt(width / 2, contentY + 1)
+            const item = i >= 0 ? itemAtIndex(i) : null
+            if (item) {
+                keptPage = i
+                keptInside = item.height > 0 ? (contentY - item.y) / item.height : 0
+            }
+        }
+        onRoomyChanged: if (roomy) Qt.callLater(() => {
+            if (pages.keptPage <= 0 && pages.keptInside <= 0)
+                return
+            const inside = pages.keptInside
+            pages.positionViewAtIndex(pages.keptPage, ListView.Beginning)
+            const item = pages.itemAtIndex(pages.keptPage)
+            if (item)
+                pages.contentY = item.y + inside * item.height
+        })
         ScrollBar.vertical: ScrollBar { parent: root; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }
         delegate: Rectangle {
             id: page

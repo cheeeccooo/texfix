@@ -331,7 +331,7 @@ void Workspace::open(const QString &path)
         m_pdf = Compiler::pdfOf(m_project, {});
     loadRun();                                         // un lavoro di «Avvia» non archiviato: la sua finestra lo mostra
     remember(m_project.root());
-    refreshTree();
+    refreshTreeNow();
     emit projectChanged();
     emit pdfChanged();
     if (strays > 0)
@@ -704,7 +704,11 @@ void Workspace::applyTree(const Tree &tree)
     watch();
 }
 
-void Workspace::refreshTree()
+// L'albero si legge in un thread (refreshTreeLater): leggerlo nel thread della finestra la fermava fino a 200 ms, a ogni
+// decisione e a ogni compilazione. Subito solo dove ciò che segue lo legge (aprire un progetto, la fine di un turno).
+void Workspace::refreshTree() { refreshTreeLater(); }
+
+void Workspace::refreshTreeNow()
 {
     if (!hasProject())
         return;
@@ -749,6 +753,10 @@ void Workspace::refreshLesson(const QString &file)
 {
     if (!hasProject())
         return;
+    if (m_treeRunning) {                               // un albero letto prima della decisione non deve rimettere la riga
+        ++m_treeGeneration;                            // com'era: lo si butta e se ne legge un altro
+        m_treeAgain = true;
+    }
     for (qsizetype i = 0; i < m_lessons.size(); ++i) {
         QVariantMap old = m_lessons[i].toMap();
         if (old.value("file").toString() != file)
@@ -1353,7 +1361,7 @@ void Workspace::agentTurnDone()
     checkpoint(QStringLiteral("Agente"));
     styleFileChanged();                                // se l'agente ha toccato lo stile, la descrizione lo segue
     loadSettings();
-    refreshTree();
+    refreshTreeNow();
     emit filesChanged();
     for (const QVariant &job : std::as_const(m_jobs)) {
         const QVariantMap now = job.toMap();

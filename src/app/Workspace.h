@@ -132,6 +132,7 @@ public:
     double jobProgress() const { return m_jobProgress; }
     QString jobLabel() const { return m_jobLabel; }
     bool busy() const { return compiling() || jobRunning() || m_agentRunning; }
+    bool readingTree() const { return m_treeRunning; }   // per le prove senza mani: la foto dopo l'albero
     bool resumable() const;
     QVariantList recentJobs() const { return m_recent; }
     QString pausedUntil() const;
@@ -613,6 +614,7 @@ private:
     static Tree collectTree(const TreeInput &in);
     void applyTree(const Tree &tree);
     void refreshTreeLater();
+    void refreshTreeNow();
     bool m_treeRunning = false, m_treeAgain = false;
     quint64 m_treeGeneration = 0;
     static QVariantMap lessonRow(const TreeInput &in, const tx::Lesson &lesson, const QString &text, const QVariantList &sources, LessonCounts &counts);

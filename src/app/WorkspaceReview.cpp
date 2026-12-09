@@ -95,6 +95,17 @@ QStringList Workspace::drawnReadings(const review::Doubt &d, bool make) const
     return out;
 }
 
+namespace {
+// Il titolo di un argomento nelle revisioni, con il suo numero nel documento (quello della sua sezione nel PDF, l'ordine
+// di main.tex): «3 · Filtri attivi».
+QString numbered(const QStringList &order, const QString &file, const QString &title)
+{
+    const QString name = title.isEmpty() ? QFileInfo(file).completeBaseName() : title;
+    const qsizetype at = order.indexOf(file);
+    return at < 0 ? name : QStringLiteral("%1 · %2").arg(at + 1).arg(name);
+}
+}
+
 QVariantList Workspace::reviewItems(const QString &section, bool summary, const QString &only) const
 {
     QVariantList out;
@@ -105,6 +116,7 @@ QVariantList Workspace::reviewItems(const QString &section, bool summary, const 
         const QString found = sources::find(m_project, name);
         return found.isEmpty() ? QString() : m_project.path(found);
     };
+    const QStringList order = m_project.inputs();
     for (const review::Shown &lesson : review::shown(m_project, m_settings, section, summary, only)) {
         QVariantList rows;
         int open = lesson.open;
@@ -138,7 +150,7 @@ QVariantList Workspace::reviewItems(const QString &section, bool summary, const 
             }
         if (rows.isEmpty())
             continue;
-        out << QVariantMap{{"type", "lesson"}, {"lesson", lesson.lesson.file}, {"open", open}, {"title", lesson.lesson.title}};
+        out << QVariantMap{{"type", "lesson"}, {"lesson", lesson.lesson.file}, {"open", open}, {"title", numbered(order, lesson.lesson.file, lesson.lesson.title)}};
         out += rows;
     }
     return out;
@@ -215,11 +227,12 @@ QVariantList Workspace::figureItems(const QString &only) const
         return out;
     const QSet<QString> drawing = drawingFigures() ? m_figureQueue.drawing() : QSet<QString>();   // in coda o a metà
     QString current;
+    const QStringList order = m_project.inputs();
     for (const figures::Placed &at : figures::placed(m_project, only)) {
         const figures::Figure &f = at.figure;
         if (at.lesson != current) {                    // una riga per la lezione, prima delle sue figure
             current = at.lesson;
-            out << QVariantMap{{"type", "lesson"}, {"lesson", at.lesson}, {"title", Project::lessonOf(at.lesson, read(at.lesson)).title}};
+            out << QVariantMap{{"type", "lesson"}, {"lesson", at.lesson}, {"title", numbered(order, at.lesson, Project::lessonOf(at.lesson, read(at.lesson)).title)}};
         }
         // di che cosa si tratta: la didascalia, o ciò che ne ha detto la conversione
         const QString caption = figures::caption(m_project, m_style, f.id, at.lesson);
@@ -654,6 +667,7 @@ QVariantList Workspace::layoutItems(const QString &only) const
     QVariantList out;
     if (!hasProject())
         return out;
+    const QStringList order = m_project.inputs();
     for (const Lesson &lesson : m_project.lessons()) {
         if (!only.isEmpty() && lesson.file != only)        // una lezione sola: dopo una decisione
             continue;
@@ -663,7 +677,7 @@ QVariantList Workspace::layoutItems(const QString &only) const
         if (moves.isEmpty() && !todo)
             continue;
         out << QVariantMap{{"type", "lesson"}, {"lesson", lesson.file},
-                           {"title", lesson.title}};
+                           {"title", numbered(order, lesson.file, lesson.title)}};
         if (todo)
             out << QVariantMap{{"type", "todo"}, {"lesson", lesson.file}, {"fresh", !layout::known(m_project, lesson.file)}};
         // la lezione è cambiata da quando è stata misurata: le mosse dal punto cambiato in giù guardavano una pagina che non

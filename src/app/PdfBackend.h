@@ -1,4 +1,5 @@
 #pragma once
+#include <QList>
 #include <QMutex>
 #include <QObject>
 #include <QPdfDocument>
@@ -41,6 +42,7 @@ private:
     QString m_source;
     QPdfDocument m_document;
     QPdfLinkModel m_links;
+    QList<QSizeF> m_sizes;                             // le misure delle pagine, in punti
     int m_revision = 0;
 };
 
