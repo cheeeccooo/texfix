@@ -39,6 +39,41 @@ Q_IMPORT_QML_PLUGIN(TexfixStylePlugin)    // lo stile dei controlli (qml/style)
 
 namespace {
 
+// Il trackpad (Mac): in un gesto la lista somma lo spostamento dall'inizio, anche quello oltre il bordo, dove resta ferma;
+// e un gesto nuovo cominciato mentre lo slancio di prima non è finito arriva come il suo seguito. Arrivati in cima o in
+// fondo e tornati indietro, la lista non si muoveva finché la somma non rientrava. Quando la direzione si inverte il gesto
+// riparte da dove è la lista (ScrollBegin), per tutte le liste.
+class TrackpadReversal : public QObject
+{
+public:
+    using QObject::QObject;
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() != QEvent::Wheel || !qobject_cast<QQuickWindow *>(watched))
+            return false;
+        const auto *wheel = static_cast<QWheelEvent *>(event);
+        const QPoint delta = wheel->pixelDelta();
+        const bool going = wheel->phase() == Qt::ScrollUpdate || wheel->phase() == Qt::ScrollMomentum;
+        const bool reversed = going && (qint64(delta.y()) * m_last.y() < 0 || qint64(delta.x()) * m_last.x() < 0);
+        if (delta.x() != 0)
+            m_last.setX(delta.x());
+        if (delta.y() != 0)
+            m_last.setY(delta.y());
+        if (!reversed)
+            return false;
+        QWheelEvent begin(wheel->position(), wheel->globalPosition(), delta, wheel->angleDelta(), wheel->buttons(), wheel->modifiers(),
+                          Qt::ScrollBegin, wheel->inverted(), wheel->source(), wheel->pointingDevice());
+        begin.setTimestamp(wheel->timestamp());
+        QCoreApplication::sendEvent(watched, &begin);
+        return true;
+    }
+
+private:
+    QPoint m_last;                                     // l'ultimo spostamento non nullo, per asse
+};
+
 QString serverName()
 {
 #if defined(Q_OS_UNIX)
@@ -149,6 +184,23 @@ void runHandsFree(QQuickWindow *window, QStringList gestures, const QString &pho
                 QCoreApplication::sendEvent(window, &wheel);
                 return;
             }
+            if (gesture.startsWith("trackpad ")) {     // un gesto del trackpad nel punto X Y: gli spostamenti in punti, separati da
+                // virgole (negativi: in giù), uno per evento, tutti nello stesso gesto come quando lo slancio non è finito
+                const QPointF at(gesture.section(' ', 1, 1).toDouble(), gesture.section(' ', 2, 2).toDouble());
+                const QStringList deltas = gesture.section(' ', 3, 3).split(',');
+                ulong time = 1000;
+                for (qsizetype i = 0; i < deltas.size(); ++i) {
+                    const int d = deltas[i].toInt();
+                    QWheelEvent wheel(at, window->mapToGlobal(at), QPoint(0, d), QPoint(0, d * 3), Qt::NoButton, Qt::NoModifier,
+                                      i == 0 ? Qt::ScrollBegin : Qt::ScrollUpdate, false, Qt::MouseEventSynthesizedBySystem);
+                    wheel.setTimestamp(time += 16);
+                    QCoreApplication::sendEvent(window, &wheel);
+                }
+                QWheelEvent end(at, window->mapToGlobal(at), QPoint(), QPoint(), Qt::NoButton, Qt::NoModifier, Qt::ScrollEnd, false, Qt::MouseEventSynthesizedBySystem);
+                end.setTimestamp(time += 16);
+                QCoreApplication::sendEvent(window, &end);
+                return;
+            }
             emit Workspace::instance()->gesture(gesture.section(' ', 0, 0), gesture.section(' ', 1));
             return;
         }
@@ -207,6 +259,7 @@ int main(int argc, char *argv[])
         }
     }
     QGuiApplication app(argc, argv);
+    app.installEventFilter(new TrackpadReversal(&app));
     QCoreApplication::setOrganizationName("Texfix");
     QCoreApplication::setOrganizationDomain("texfix.checco.it");
     QCoreApplication::setApplicationName("Texfix (nuovo)");

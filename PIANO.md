@@ -169,6 +169,10 @@ I progetti delle versioni di prima non si aprono più.
         (`build/nomi-nel-pdf.json`). Un file chiamato a modo suo dall'utente resta com'è. Sulla copia del progetto vero
         (`../prova-rinumera`): 10 file rinominati, registri identici a prima con i nomi nuovi. Gli esiti dei lavori
         passati (`salvataggi/esiti/*.md`) restano con i nomi di allora. Prova `renumberTopics`.
+      - [x] **Col trackpad, in cima o in fondo e poi indietro, la lista restava ferma** (09/12/2026): `Flickable` somma lo
+        spostamento di tutto il gesto, anche oltre il bordo, e un gesto nuovo durante lo slancio di prima arriva come il
+        suo seguito: tornando indietro bisognava prima «restituire» ciò che era andato oltre. Ora all'inversione il gesto
+        riparte da dove è la lista (`TrackpadReversal`, per tutte le liste). Provato con il gesto `trackpad`.
 
 ## Idee da valutare (brainstorm del 03/12/2026)
 
