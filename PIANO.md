@@ -117,6 +117,12 @@ I progetti delle versioni di prima non si aprono più.
         tutti quelli di una lezione in una compilazione, e le lezioni vanno insieme. Su una copia: 19 avvisi in 33 s, 22
         compilazioni, 0 $; restano 4 righe troppo vuote, per il modello. Nel pannello degli avvisi «più» e non «pi�»
         (`texlog::read`). Prova `fixWideDrawings`, misura `texfix_bench --sistema`.
+      - [x] **Le righe troppo vuote restavano** (09/12/2026, 4 su 4 dopo tre «Risolvi tutto»): il modello riscriveva alla
+        cieca, con tre varianti e un giro solo se il primo serviva; il titolo di `\paragraph{…}` da solo sulla sua riga non
+        era nella carta (e la riga vuota era proprio quella del titolo); il testo dopo una formula non aveva carta (TeX dice
+        la riga di `\]`). Ora quattro varianti provate insieme, una compilazione per variante per tutte le carte, e un
+        secondo giro con la riga che TeX non riusciva a comporre con ogni variante. Sulla copia 4 su 4 in 48 s, 0,10 $.
+        Prova `fixRowsTogether`.
       - [ ] **Dopo «Risolvi tutto» sul progetto vero, ricontrollare a occhio i disegni ridotti di più** (fino a circa il
         65%: `arg9`, `arg10`, `arg16`): se le scritte sono troppo piccole, quei disegni vanno ridisegnati più stretti
         («Ridisegna»), non ridotti. E impaginare di nuovo le lezioni toccate: i disegni più piccoli cambiano le pagine.

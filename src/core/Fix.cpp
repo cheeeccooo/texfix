@@ -16,6 +16,9 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
+#include <QSet>
+
+#include <tuple>
 
 using RE = QRegularExpression;
 
@@ -60,6 +63,14 @@ bool head(const QString &line)
 bool titled(const QString &line)
 {
     static const RE re(R"(^\s*\\begin\{[^}]+\}\[[^\]]*\p{L})", RE::UseUnicodePropertiesOption);
+    return re.match(line).hasMatch();
+}
+
+// Il titolo di un paragrafo da solo sulla sua riga, `\paragraph{Titolo.}`: nel PDF sta in neretto all'inizio della prima
+// riga del testo che segue, ed è suo.
+bool runIn(const QString &line)
+{
+    static const RE re(R"(^\s*\\(sub)?paragraph\*?\{.*\}\s*(%.*)?$)");
     return re.match(line).hasMatch();
 }
 
@@ -152,6 +163,9 @@ std::pair<int, int> paragraph(const QStringList &allLines, int first, int last)
     if (!titled(lines[a - 1]))
         while (a <= b && pure(a))                       // l'avviso può cominciare su una riga di struttura
             ++a;
+    // il testo dopo una formula in display continua il paragrafo, e TeX lo fa cominciare alla riga che la chiude
+    if (a > b && a <= lines.size() && close.match(allLines[b - 1]).hasMatch() && !pure(a))
+        b = a;
     if (a > b)
         return {0, 0};
     for (int i = a + 1; i <= b; ++i)                    // TeX chiude il paragrafo alla voce dopo: lì finisce
@@ -164,7 +178,7 @@ std::pair<int, int> paragraph(const QStringList &allLines, int first, int last)
     if (!head(lines[a - 1]) && !titled(lines[a - 1])) {
         while (a > 1 && !blocks::endsParagraph(lines[a - 2]))
             --a;
-        if (a > 1 && head(lines[a - 2]))                // la riga della voce, o del titolo del paragrafo, è sua
+        if (a > 1 && (head(lines[a - 2]) || runIn(lines[a - 2])))   // la riga della voce, o del titolo del paragrafo, è sua
             --a;
     }
     while (b < lines.size() && !blocks::endsParagraph(lines[b]))
@@ -357,7 +371,10 @@ Result lesson(const Project &project, const Settings &settings, Model &model, co
         }
     }
 
-    // poi il modello: il paragrafo riscritto in più varianti, la prima che toglie l'avviso resta
+    // poi il modello: il paragrafo riscritto in più varianti. Le righe di un paragrafo dipendono solo dal suo testo: in una
+    // compilazione si prova una variante di ogni carta, e per ognuna resta la prima che lascia pulito il suo paragrafo. Al
+    // secondo giro il modello vede che cosa TeX ha fatto delle varianti che non sono bastate (la riga che non riempiva)
+    QHash<QString, QStringList> tried;                 // il testo vecchio di una carta → le varianti provate, con l'esito
     for (int round = 0; round < 2 && current.errors == 0 && current.rows > 0; ++round) {
         const QStringList lines = files::read(path).split('\n');
         QStringList cards;
@@ -371,34 +388,118 @@ Result lesson(const Project &project, const Settings &settings, Model &model, co
             if (!span.first || seen.contains(span))
                 continue;
             seen << span;
-            cards << QStringLiteral("Card %1 (%2: %3)\nriga: %4\nsrc:\n```latex\n%5\n```")
-                         .arg(cards.size() + 1).arg(issue.kind == Issue::WideLine ? "Overfull" : "Underfull", issue.amount, issue.text,
-                                                    lines.mid(span.first - 1, span.second - span.first + 1).join('\n'));
+            const QString src = lines.mid(span.first - 1, span.second - span.first + 1).join('\n');
+            QString card = QStringLiteral("Card %1 (%2: %3)\nriga: %4\nsrc:\n```latex\n%5\n```")
+                               .arg(cards.size() + 1).arg(issue.kind == Issue::WideLine ? "Overfull" : "Underfull", issue.amount, issue.text, src);
+            for (auto it = tried.cbegin(); it != tried.cend(); ++it)
+                if (src.contains(it.key().trimmed()))
+                    card += "\nAlready tried for this card, and the line TeX still could not set in each:\n" + it.value().join('\n');
+            cards << card;
         }
         if (cards.isEmpty())
             break;
-        const int before = current.rows;
+        struct Proposal {
+            QString old;
+            QStringList variants;
+            bool solved = false;
+        };
+        QList<Proposal> proposals;
         try {
-            const QJsonArray proposals = Model::json(model.ask(round ? "fix3" : "fix2", prompts::fixRows(settings), {cards.join("\n\n")},
-                                                               QFileInfo(file).completeBaseName() + " righe")).toArray();
-            for (const QJsonValue &p : proposals) {
-                const QString old = p.toObject().value("old").toString();
-                for (const QJsonValue &variant : p.toObject().value("new").toArray()) {
-                    const QString text = files::read(path);
-                    if (old.isEmpty() || blocks::carriesMarks(old) || text.count(old) != 1)   // anche un segno di figura
-                        break;
-                    if (attempt(project, file, QString(text).replace(old, variant.toString()), current, control,
-                                QStringLiteral("Provo una riscrittura del modello (riga %1)").arg(text.left(text.indexOf(old)).count('\n') + 1)))
-                        break;
-                }
+            const QJsonArray answer = Model::json(model.ask(round ? "fix3" : "fix2", prompts::fixRows(settings), {cards.join("\n\n")},
+                                                            QFileInfo(file).completeBaseName() + " righe")).toArray();
+            const QString text = files::read(path);
+            for (const QJsonValue &p : answer) {
+                Proposal proposal{p.toObject().value("old").toString(), {}};
+                for (const QJsonValue &v : p.toObject().value("new").toArray())
+                    if (v.toString() != proposal.old && !v.toString().isEmpty())
+                        proposal.variants << v.toString();
+                // il testo vecchio una volta sola, senza marcatori né segni di figura
+                if (!proposal.old.isEmpty() && !blocks::carriesMarks(proposal.old) && text.count(proposal.old) == 1 && !proposal.variants.isEmpty())
+                    proposals << proposal;
             }
         } catch (const std::exception &) {
             rethrowStops();
             break;
         }
+        const int before = current.rows;
+        for (int k = 0; k < 6 && current.errors == 0 && current.rows > 0; ++k) {
+            // la variante k di ogni carta ancora aperta, tutte insieme; dove cade ognuna (righe da 1)
+            const QString text = files::read(path);
+            QList<std::tuple<qsizetype, int, int>> placed;   // la carta, la prima e l'ultima riga della variante
+            QList<std::pair<qsizetype, qsizetype>> order;    // dove sta il testo vecchio, la carta
+            for (qsizetype c = 0; c < proposals.size(); ++c)
+                if (!proposals[c].solved && k < proposals[c].variants.size() && text.count(proposals[c].old) == 1)
+                    order << std::pair{text.indexOf(proposals[c].old), c};
+            if (order.isEmpty())
+                break;
+            std::sort(order.begin(), order.end());
+            auto compose = [&](const QSet<qsizetype> &which) {
+                QString out;
+                qsizetype at = 0;
+                for (const auto &[start, c] : std::as_const(order)) {
+                    out += text.mid(at, start - at);
+                    const QString &piece = which.contains(c) ? proposals[c].variants[k] : proposals[c].old;
+                    const int first = int(out.count('\n')) + 1;
+                    out += piece;
+                    if (which.contains(c))
+                        placed << std::tuple{c, first, int(out.count('\n')) + 1};
+                    at = start + proposals[c].old.size();
+                }
+                return out + text.mid(at);
+            };
+            QSet<qsizetype> all;
+            for (const auto &[start, c] : std::as_const(order))
+                all.insert(c);
+            const QString trial = compose(all);
+            const QList<std::tuple<qsizetype, int, int>> spans = placed;
+            Measure now;
+            {
+                Step step(control, QStringLiteral("Provo %1 del modello").arg(words::plural(int(all.size()), "riscrittura", "riscritture")), true);
+                files::write(path, trial);
+                try {
+                    now = measure(project, file, control);
+                } catch (...) {
+                    files::write(path, text);
+                    throw;
+                }
+                files::write(path, text);
+                step.done(said(now));
+            }
+            // un avviso è di una variante se il suo paragrafo comincia lì (o alla chiusura della formula appena prima,
+            // dove TeX fa ricominciare il paragrafo dopo un display)
+            const QStringList trialLines = trial.split('\n');
+            static const RE closeDisplay = snippets::displayEdge(false);
+            QSet<qsizetype> winners;
+            bool unplaced = false;                     // un errore senza riga: non si sa di quale variante
+            for (const Issue &issue : std::as_const(now.issues))
+                unplaced = unplaced || (issue.kind == Issue::Error && issue.line == 0);
+            for (const auto &[c, s, e] : spans) {
+                QStringList left;
+                for (const Issue &issue : std::as_const(now.issues))
+                    if ((issue.line >= s && issue.line <= e)
+                        || (issue.line == s - 1 && s > 1 && closeDisplay.match(trialLines[s - 2]).hasMatch()))
+                        left << (issue.kind == Issue::Error ? QStringLiteral("error: %1").arg(issue.text)
+                                                            : QStringLiteral("%1 (%2): %3").arg(issue.kind == Issue::WideLine ? "Overfull" : "Underfull", issue.amount, issue.text));
+                if (left.isEmpty() && !unplaced)
+                    winners.insert(c);
+                else
+                    tried[proposals[c].old] << QStringLiteral("- variant: %1\n  TeX: %2").arg(proposals[c].variants[k], left.isEmpty() ? QStringLiteral("an error") : left.join("; "));
+            }
+            if (winners.isEmpty())
+                continue;
+            for (qsizetype c : std::as_const(winners))
+                proposals[c].solved = true;
+            placed.clear();
+            if (winners == all && now.better(current)) {   // la prova è già la lezione con le varianti buone
+                files::write(path, trial);
+                current = now;
+            } else if (!attempt(project, file, compose(winners), current, control,
+                                QStringLiteral("Tengo %1 del modello").arg(words::plural(int(winners.size()), "riscrittura", "riscritture")))) {
+                for (qsizetype c : std::as_const(winners))
+                    proposals[c].solved = false;
+            }
+        }
         result.byModel += before - current.rows;
-        if (current.rows == before)
-            break;
     }
     result.errorsAfter = current.errors;
     result.rowsAfter = current.rows;

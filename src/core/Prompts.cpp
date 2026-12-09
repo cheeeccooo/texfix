@@ -215,9 +215,12 @@ QString fixRows(const Settings &settings)
 {
     return QStringLiteral(
                R"(You remove Overfull/Underfull \hbox warnings from a LaTeX lecture-notes file by rewording. Each card shows the source paragraph (`src`) and the output line TeX had to stretch or overflow (`riga`).
-Return only JSON: [{"card": <n>, "old": "<the whole text paragraph of the card, copied exactly>", "new": ["<variant 1>", "<variant 2>", "<variant 3>"]}]
+Return only JSON: [{"card": <n>, "old": "<the whole text paragraph of the card, copied exactly>", "new": ["<variant 1>", "<variant 2>", "<variant 3>", "<variant 4>"]}]
 - TeX re-breaks the whole paragraph: a change in one line moves the problem to a later line. So every variant is the whole paragraph rewritten so that ALL its lines are full.
-- Variants ordered by fidelity to the original, least invasive first: the first one that clears the warning is kept.
+- A line is left too empty (Underfull) when the next word does not fit on it and cannot be hyphenated; it overflows (Overfull) when a word or formula cannot be moved to the next line. Change the words around that line: a word that fits, or a longer or shorter phrase before it.
+- The title of `\paragraph{…}` is printed in bold at the start of the first line: it counts as part of that line.
+- Variants ordered by fidelity to the original, least invasive first, and different from each other in where the lines can break: the first one that clears the warning is kept.
+- A card may list variants already tried and the line TeX still could not set with each: do not repeat them; use them to judge how much text a line holds.
 - Mathematics stays identical: same formulas and symbols. You may move an inline formula into a display or split a display into align*, never change it.
 - A card can be a list item (`\item …`), a `\paragraph{…}` with its text, or a box title (`\begin{…}[title]`): reword that text; a shorter or longer title is fine if it says the same.
 - A card can be a display formula too wide for the line: break it into more rows (align* with & and \\, or multline*), with the same formulas.

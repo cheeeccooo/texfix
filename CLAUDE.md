@@ -26,7 +26,7 @@ tools/nuova-prova.sh [cartella]   # ricrea il progetto di prova (../prova-texfix
 tools/piano.sh [--apri]           # build/piano.html, la vista di PIANO.md: da fare in cima, fatto in fondo e sbiadito
 build/texfix_bench --impagina CARTELLA [LEZIONE…]   # impagina da capo una copia di prova: tempo, compilazioni, SyncTeX
 build/texfix_bench --figure CARTELLA                # rifà le rese delle figure di una copia di prova
-build/texfix_bench --sistema CARTELLA [LEZIONE…]    # «Risolvi tutto» su una copia di prova: tempo, compilazioni, costo
+build/texfix_bench --sistema CARTELLA [LEZIONE…]    # «Risolvi tutto» su una copia di prova: tempo, compilazioni, costo; i passi, le chiamate in build/lavori/sistema
 build/texfix_bench --progetto CARTELLA              # un progetto finto (30 lezioni) per provare le revisioni
 build/Texfix.app/Contents/MacOS/Texfix <cartella> --foto f.png [--gesti "apri src/src1.tex 12; compila"] [--dimensione 1000x620]
 build/Texfix.app/Contents/MacOS/Texfix --strumenti-progetto <cartella>   # gli strumenti dell'agente di un lavoro (li lancia `claude`)

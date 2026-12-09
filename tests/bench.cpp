@@ -7,7 +7,8 @@
 //   build/texfix_bench --impagina CARTELLA [LEZIONE…]   impagina da capo le lezioni di un progetto (una copia di prova!)
 //                                                    e dice quanto ci mette: tempo, compilazioni, domande a SyncTeX
 //   build/texfix_bench --sistema CARTELLA [LEZIONE…]   «Risolvi tutto» sulle lezioni (una copia!), con il modello di
-//                                                    TEXFIX_CLAUDE: tempo, compilazioni, costo, avvisi prima e dopo
+//                                                    TEXFIX_CLAUDE: tempo, compilazioni, costo, avvisi prima e dopo;
+//                                                    i passi sull'errore standard, le chiamate in build/lavori/sistema
 //   build/texfix_bench --figure CARTELLA      rifà le rese di tutte le figure di un progetto (una copia!), come «Preparo le
 //                                             figure», e dice quanto ci mette
 #include "core/Blocks.h"
@@ -193,11 +194,19 @@ int main(int argc, char **argv)
         if (lessons.isEmpty())
             for (const Lesson &l : p.lessons())
                 lessons << l.file;
-        Model model(settings.quality, p.root(), nullptr);
+        JobControl control;
+        control.records = p.root() + "/build/lavori/sistema";
+        QDir().mkpath(control.records);
+        control.onLog = [](const QString &line) { QTextStream(stderr) << line << "\n"; };
+        control.onEvent = [](const QJsonObject &e) {
+            if (e.value("tipo").toString() == "passo" && e.contains("esito"))
+                QTextStream(stderr) << "  " << e.value("cantiere").toString() << ": " << e.value("testo").toString() << ": " << e.value("esito").toString() << "\n";
+        };
+        Model model(settings.quality, p.root(), &control);
         QElapsedTimer all;
         all.start();
         const auto [asked, made] = Compiler::counts();
-        const QList<fix::Result> results = fix::lessons(p, settings, model, lessons, nullptr);
+        const QList<fix::Result> results = fix::lessons(p, settings, model, lessons, &control);
         const auto [asked2, made2] = Compiler::counts();
         int rows = 0, left = 0, errors = 0, errorsLeft = 0;
         for (qsizetype i = 0; i < results.size(); ++i) {

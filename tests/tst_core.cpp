@@ -578,6 +578,13 @@ private slots:
         QCOMPARE(fix::paragraph(more, 10, 12), (std::pair<int, int>{10, 11}));         // il titolo del riquadro
         QCOMPARE(fix::paragraph(more, 11, 11), (std::pair<int, int>{11, 11}));         // il corpo, senza il titolo
         QCOMPARE(fix::paragraph(more, 13, 14), (std::pair<int, int>{14, 14}));         // \begin senza titolo: struttura
+        // il testo dopo una formula: TeX dice la riga che la chiude (e, se il paragrafo finisce dopo la lezione, una riga
+        // di un altro file, più piccola); il titolo di un paragrafo da solo sulla sua riga è della prima riga del testo
+        const QStringList after{"Prima:", "\\[", "x", "\\]", "dopo la formula", "continua.", "", "\\paragraph{Titolo.}", "Testo del", "paragrafo."};
+        QCOMPARE(fix::paragraph(after, 4, 4), (std::pair<int, int>{5, 6}));
+        QCOMPARE(fix::paragraph(after, 4, 2), (std::pair<int, int>{5, 6}));
+        QCOMPARE(fix::paragraph(after, 8, 9), (std::pair<int, int>{8, 10}));
+        QCOMPARE(fix::paragraph(after, 10, 10), (std::pair<int, int>{8, 10}));
         if (!hasLatexmk())
             QSKIP("latexmk non c'è");
 
@@ -613,6 +620,58 @@ private slots:
         // i marcatori restano, la variante che peggiorava non è rimasta
         QCOMPARE(files::read(p.path("src/src1.tex")), "\\section{S}\n% @L1.1\nTesto qui.\n\n% @L1.2\nUna riga che ci sta.\n");
         QCOMPARE(model.calls().size(), 2);
+    }
+
+    // Le riscritture del modello si provano insieme, una variante di ogni carta per compilazione; quelle che non bastano
+    // tornano al modello al secondo giro con la riga che TeX non riusciva a comporre.
+    void fixRowsTogether()
+    {
+        if (!hasLatexmk())
+            QSKIP("latexmk non c'è");
+        QTemporaryDir dir;
+        const QString root = dir.filePath("prova");
+        QCOMPARE(Project::create(root), QString());
+        const Project p(root);
+        QString main = files::read(p.path("main.tex"));
+        files::write(p.path("main.tex"), main.replace("\\end{document}", "\\input{src/src1.tex}\n\\end{document}"));
+        const QString a = "Primoparagrafochenonsipuospezzareinnessunmodoperchenonhaspazienemmenounoequindiescedalmargine",
+                      b = "Secondoparagrafochenonsipuospezzareinnessunmodoperchenonhaspazienemmenounoequindiescedalmargine",
+                      c = "Terzoparagrafochenonsipuospezzareinnessunmodoperchenonhaspazienemmenounoequindiescedalmargine";
+        files::write(p.path("src/src1.tex"), "\\section{S}\n% @L1.1\n" + a + "\n\n% @L1.2\n" + b + "\n\n% @L1.3\n" + c + "\n");
+        auto reply = [&](const char *name, const QJsonArray &answer) {
+            const QJsonObject line{{"type", "result"}, {"result", QString::fromUtf8(QJsonDocument(answer).toJson())}, {"total_cost_usd", 0.1}};
+            files::writeBytes(dir.filePath(name), QJsonDocument(line).toJson(QJsonDocument::Compact) + '\n');
+        };
+        // primo giro: la prima carta alla prima variante, la seconda alla seconda, la terza mai
+        reply("giro1.json", {QJsonObject{{"card", 1}, {"old", a}, {"new", QJsonArray{"Il primo ci sta.", "Non serve."}}},
+                             QJsonObject{{"card", 2}, {"old", b}, {"new", QJsonArray{b + " " + b, "Il secondo ci sta."}}},
+                             QJsonObject{{"card", 3}, {"old", c}, {"new", QJsonArray{c + "x", c + "y"}}}});
+        reply("giro2.json", {QJsonObject{{"card", 1}, {"old", c}, {"new", QJsonArray{"Il terzo ci sta."}}}});
+        files::write(dir.filePath("claude"), QString("#!/bin/sh\ninput=$(cat)\ncase \"$input\" in *'Already tried'*) printf '%s' \"$input\" > '%1/visto.txt'; cat '%1/giro2.json';;\n"
+                                                     "  *) cat '%1/giro1.json';; esac\n").arg(dir.path()));
+        QFile(dir.filePath("claude")).setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        qputenv("TEXFIX_CLAUDE", dir.filePath("claude").toUtf8());
+
+        JobControl control;
+        Model model("veloce", root, &control);
+        const auto [asked, made] = Compiler::counts();
+        const fix::Result r = fix::lesson(p, Settings(), model, "src/src1.tex", &control);
+        const auto [asked2, made2] = Compiler::counts();
+        qunsetenv("TEXFIX_CLAUDE");
+        QCOMPARE(r.failure, QString());
+        QVERIFY(r.rowsBefore >= 3);                   // una parola che esce dal margine può dare anche una riga vuota
+        QCOMPARE(r.rowsAfter, 0);
+        QCOMPARE(r.byModel, r.rowsBefore);
+        QCOMPARE(files::read(p.path("src/src1.tex")),
+                 "\\section{S}\n% @L1.1\nIl primo ci sta.\n\n% @L1.2\nIl secondo ci sta.\n\n% @L1.3\nIl terzo ci sta.\n");
+        QCOMPARE(model.calls().size(), 2);
+        // il secondo giro ha visto le varianti provate della terza carta, con la riga che TeX non componeva
+        const QString seen = files::read(dir.filePath("visto.txt"));
+        QVERIFY(seen.contains(c + "y"));
+        QVERIFY(seen.contains("Overfull ("));
+        QVERIFY(!seen.contains("Card 2"));
+        // la misura, una prova per variante (tre carte insieme), una per tenere quelle buone: non una per carta e variante
+        QVERIFY2(asked2 - asked <= 7, qPrintable(QString::number(asked2 - asked)));
     }
 
     // I pezzi dei pannelli Rivedi: la prosa del modello resa LaTeX, e il testo spezzato in parole, formule, elenchi,
