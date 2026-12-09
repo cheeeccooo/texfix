@@ -149,15 +149,17 @@ I progetti delle versioni di prima non si aprono più.
         `layout::lesson` interrotta lasciava le sue righe nella lezione senza il registro (in `arg5` e `arg19` tre a capo
         che la revisione non mostrava): ora torna com'era se non arriva in fondo, e toglie le righe senza mossa
         (`dropOrphans`). Prova `layoutLesson`.
-      - [ ] **Un a capo accettato dopo una zona cambiata resta anche se ora lascia più vuoto**: il teorema comincia sempre
-        in cima a una colonna, ma se sopra è sparito molto testo il vuoto prima di lui è cresciuto. Rimisurarlo nella
-        rimpaginazione e riaprire la mossa («da rivedere») se il vuoto è cresciuto di molto.
-      - [ ] **Sul progetto vero, «Impagina di nuovo» su `arg5`, `arg18` e `arg19`** (cambiate da figure e dubbi): toglie
-        gli a capo senza mossa di `arg5` e `arg19`. I testi misurati di prima non hanno le mosse: la prima volta queste
-        lezioni si rifanno ancora dal punto cambiato in giù.
-      - [ ] **Dopo «Risolvi tutto» sul progetto vero, ricontrollare a occhio i disegni ridotti di più** (fino a circa il
-        65%: `arg9`, `arg10`, `arg16`): se le scritte sono troppo piccole, quei disegni vanno ridisegnati più stretti
-        («Ridisegna»), non ridotti. E impaginare di nuovo le lezioni toccate: i disegni più piccoli cambiano le pagine.
+      - [x] **Un a capo accettato dopo una zona cambiata restava anche se ora lasciava più vuoto** (09/12/2026): nella
+        rimpaginazione si rimisura il vuoto prima dell'a capo dove finisce la zona; se supera il 25% ed è cresciuto di
+        più di 10 punti, la mossa torna «da rivedere» e dice di quanto (`holeBefore`). Prova `layoutLesson`.
+      - [x] **Sul progetto vero, «Impagina di nuovo» su `arg5`, `arg18` e `arg19`**: provata su una copia
+        (`../prova-vero-impagina`): 63 s, nessun modello; gli a capo senza mossa di `arg5` e `arg19` tornano mosse da
+        rivedere (`arg5` 4 righe e 4 mosse, `arg19` 8 e 8). Sul progetto vero lo fa l'utente con «Impagina ciò che è nuovo».
+      - [x] **I disegni ridotti di più, guardati** (09/12/2026, sul PDF del progetto vero, senza toccarlo): troppo piccoli
+        FIG 9.1, 10.2, 10.3 (il peggiore), 16.6 e 16.8; bene 10.1, 10.11, 10.12, 10.13, 16.5, 16.7, 16.12. Da ridisegnare
+        più stretti con «Ridisegna» (il modello, sul progetto vero: lo fa l'utente). D'ora in poi «Risolvi tutto» dice da
+        sé quali disegni ha ridotto a meno di tre quarti (`fix::Result::small`; la larghezza della colonna nel log, da
+        `texfix.sty`). Prova `fixWideDrawings`.
 
 ## Idee da valutare (brainstorm del 03/12/2026)
 

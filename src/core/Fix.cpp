@@ -260,16 +260,20 @@ Result lesson(const Project &project, const Settings &settings, Model &model, co
         static const RE wrap(R"(\\(resizebox|scalebox|adjustbox)(?![A-Za-z]))");
         const QStringList lines = files::read(path).split('\n');
         QList<std::pair<int, int>> spans;
+        QHash<int, double> over;                       // di quanto sporge ogni disegno (dalla sua prima riga), in punti
         for (const Issue &issue : std::as_const(current.issues)) {
             if (issue.kind != Issue::WideLine || !issue.text.isEmpty())   // la riga di un disegno non ha parole nel log
                 continue;
             // TeX dà la riga dove comincia o dove finisce il paragrafo del disegno: anche quella prima e quella dopo
             const auto span = figures::drawingAround(lines, issue.line - 1, issue.lastLine + 1);
-            if (span.first < 0 || spans.contains(span) || !lines[span.first].trimmed().startsWith("\\begin{")
+            if (span.first < 0 || !lines[span.first].trimmed().startsWith("\\begin{")
                 || !lines[span.second].trimmed().startsWith("\\end{") || wrap.match(lines[span.first]).hasMatch()
                 || (span.first > 0 && wrap.match(lines[span.first - 1]).hasMatch()))
                 continue;
-            spans << span;
+            static const RE wide(R"(([\d.]+)pt too wide)");
+            over[span.first] = qMax(over.value(span.first), wide.match(issue.amount).captured(1).toDouble());
+            if (!spans.contains(span))
+                spans << span;
         }
         auto fitted = [&](const QString &text, const QList<std::pair<int, int>> &which) {
             QStringList changed = text.split('\n');
@@ -291,6 +295,21 @@ Result lesson(const Project &project, const Settings &settings, Model &model, co
                         what.arg(QStringLiteral("il disegno della riga %1").arg(span.first + 1)));
         }
         result.byMoves += before - current.rows;
+        // ridotto a meno di tre quarti le scritte vengono piccole: si dice quali, da ridisegnare più stretti
+        static const RE column(R"(TEXFIX pagina: .*colonna ([\d.]+)pt)");
+        const double width = column.match(files::read(Compiler::pdfOf(project, file).chopped(4) + ".log")).captured(1).toDouble();
+        const QStringList now = files::read(path).split('\n');
+        QList<std::pair<int, int>> topDown = spans;
+        std::sort(topDown.begin(), topDown.end());
+        int shift = 0;                                 // ogni riduzione sopra aggiunge due righe (quella che apre, quella che chiude)
+        for (const auto &[a, b] : std::as_const(topDown)) {
+            const double scale = width > 0 ? width / (width + over.value(a)) : 1;
+            const bool kept = a + shift < now.size() && now[a + shift].contains("larghezza della colonna");   // la riduzione è rimasta
+            if (scale < 0.75 && kept)
+                result.small << QStringLiteral("%1 riga %2 (%3%)").arg(QFileInfo(file).fileName()).arg(a + shift + 1).arg(qRound(scale * 100));
+            if (kept)
+                shift += 2;
+        }
     }
 
     // le righe: poi le formule in display troppo larghe, spezzate a un segno di relazione o a un +

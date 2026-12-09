@@ -1669,9 +1669,25 @@ namespace {
 struct Zone {
     QStringList moves;                                 // le mosse da rifare
     QStringList blocks;                                // i blocchi della zona: lì la lezione si riguarda
+    QString boundary;                                  // il blocco della mossa a capo dove la zona finisce: si rimisura il suo vuoto
 };
 Zone zoneOf(const Project &project, const QString &file);
 int dropOrphans(const Project &project, const QString &file);
+
+// Il vuoto che un a capo lascia in fondo alla colonna, nel PDF della lezione appena compilata: da dove finisce l'ultima
+// riga piena prima di lui. 0 se non si sa.
+double holeBefore(const Project &project, const Style &style, const QString &file, const Move &m)
+{
+    const QStringList lines = files::read(project.path(file)).split('\n');
+    const SignAt found = findSign(lines, m.block, m.sign, !m.after.isEmpty());
+    int last = found.sign - 1;
+    while (last >= 0 && lines[last].trimmed().isEmpty())
+        --last;
+    if (found.sign < 0 || last < 0)
+        return 0;
+    const Where w = whereEnds(project, geometryOf(project, style, file), file, last + 1);
+    return w.ok ? 1 - w.bottom : 0;
+}
 }
 
 Result lesson(const Project &project, const Style &style, const QString &file, JobControl *control)
@@ -1698,7 +1714,8 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
             saveRegistry(project, file, all);
         }
     } undo{project, file, path, files::read(path), registry(project).value(file).toObject()};
-    const QStringList changed = zoneOf(project, file).blocks;
+    const Zone zone = zoneOf(project, file);
+    const QStringList &changed = zone.blocks;
     dropChanged(project, file);                        // cambiata dall'ultima volta: ciò che sta nella zona cambiata si rifà
     dropOrphans(project, file);                        // le righe di un'impaginazione interrotta
     {   // i blocchi senza marcatore (lezioni scritte a mano, o portate da fuori) lo prendono ora: senza, non si misurano
@@ -1769,6 +1786,16 @@ Result lesson(const Project &project, const Style &style, const QString &file, J
                     control->check();
                 snap(project, style, file, m.block, "dopo");
             }
+            // l'a capo dove finisce la zona cambiata resta, ma il vuoto prima di lui è cambiato: se ora è troppo, e molto
+            // più di quando è stato deciso, la mossa torna da rivedere
+            for (Move &m : kept)
+                if (m.block == zone.boundary && !m.pending() && m.origin == "fatta")
+                    if (const double hole = holeBefore(project, style, file, m); hole > HOLE_OK && hole > m.hole + 0.10) {
+                        m.what = QStringLiteral("La lezione è cambiata sopra e ora l'a capo lascia più vuoto: %1% invece di %2%. Riguardala.")
+                                     .arg(qRound(hole * 100)).arg(qRound(m.hole * 100));
+                        m.hole = hole;
+                        m.state = m.origin;
+                    }
         }
     }
     for (Move &m : fresh)
@@ -2065,10 +2092,12 @@ Zone zoneOf(const Project &project, const QString &file)
     // il primo a capo di adesso dopo le righe diverse che c'era anche allora, allo stesso posto rispetto a ciò che segue
     // (uguale). Una riga tolta proprio lì potrebbe essere stata dopo l'a capo: allora non vale.
     const QList<int> at = plainIndex(lines);
-    qsizetype reset = now.size() + 1;
+    qsizetype reset = now.size() + 1, resetLine = -1;
     for (qsizetype k = 0; k < lines.size() && reset > now.size(); ++k)
-        if (freshStart(lines[k]) && (at[k] > end || (at[k] == end && end > first)) && breaksThen.contains(now.size() - at[k]))
+        if (freshStart(lines[k]) && (at[k] > end || (at[k] == end && end > first)) && breaksThen.contains(now.size() - at[k])) {
             reset = at[k];
+            resetLine = k;
+        }
     // il blocco che contiene la prima riga diversa, e dove comincia
     qsizetype start = 0;
     for (qsizetype i = 0; i < now.size() && i <= first; ++i)
@@ -2090,8 +2119,11 @@ Zone zoneOf(const Project &project, const QString &file)
         // un a capo che è nella lezione sta dove sta la sua riga; ogni altra mossa dove sta il suo blocco
         qsizetype where = markerAt.value(m.block);
         if (freshStart(m.sign) && !relocation(m.sign))
-            if (const SignAt found = findSign(lines, m.block, m.sign, !m.after.isEmpty()); found.sign >= 0)
+            if (const SignAt found = findSign(lines, m.block, m.sign, !m.after.isEmpty()); found.sign >= 0) {
                 where = at[found.sign];
+                if (found.sign == resetLine)
+                    zone.boundary = m.block;
+            }
         if (markerAt.value(m.block) >= start && where < reset)
             zone.moves << m.block;
     }

@@ -15,6 +15,7 @@ struct Result {
     int rowsBefore = 0, rowsAfter = 0;
     int byMoves = 0, byModel = 0;          // righe sistemate senza modello, e dal modello
     QString failure;                       // la lezione non si è potuta compilare
+    QStringList small;                     // i disegni ridotti alla colonna a meno di tre quarti: «arg10.tex riga 65 (62%)»
     bool changed() const { return errorsAfter != errorsBefore || rowsAfter != rowsBefore; }
 };
 

@@ -52,7 +52,7 @@ const char *const PACKAGE_TAIL = R"(
 % Impaginazione: un paragrafo non lascia una riga sola in fondo o in cima alla pagina, né prima di una formula
 \clubpenalty=10000 \widowpenalty=10000 \displaywidowpenalty=10000 \brokenpenalty=10000
 % (dove sta il testo nella pagina, scritto nel log: serve a misurare i vuoti)
-\AtBeginDocument{\typeout{TEXFIX pagina: alto \the\dimexpr 1in+\voffset+\topmargin+\headheight+\headsep\relax, testo \the\textheight}}
+\AtBeginDocument{\typeout{TEXFIX pagina: alto \the\dimexpr 1in+\voffset+\topmargin+\headheight+\headsep\relax, testo \the\textheight, colonna \the\columnwidth}}
 
 % Le righe fuori misura: ogni sforamento oltre mezzo punto è segnalato nel log
 \hfuzz=0.5pt

@@ -1024,7 +1024,7 @@ private slots:
         const QString wide = "\\section{A}\nPrima.\n\n" + picture(30) + "\nIn mezzo.\n\n" + picture(4) + "\nDopo.\n\n"
                              + "\\noindent\n\\begin{tikzpicture}\n    \\draw (0,0) rectangle (25,1);\n\\end{tikzpicture}\n\\par Testo\\hbox{" + QString("x").repeated(150) + "}\n";
         files::write(p.path("src/src1.tex"), wide);
-        files::write(p.path("src/src2.tex"), "\\section{B}\n" + picture(28) + "\nFine.\n");
+        files::write(p.path("src/src2.tex"), "\\section{B}\n" + picture(28) + "\nFine.\n\n" + picture(13) + "\nE poi.\n");
         JobControl control;
         qputenv("TEXFIX_CLAUDE", "/usr/bin/false");                                     // il modello non serve
         Model model("veloce", root, &control);
@@ -1035,6 +1035,11 @@ private slots:
         QCOMPARE(r[0].rowsBefore - r[0].rowsAfter, 2);  // la riga di testo resta (con la sua troppo vuota): non è un disegno
         QCOMPARE(r[0].byMoves, 2);
         QCOMPARE(r[1].rowsAfter, 0);
+        // ridotti a meno di tre quarti: si dicono (il disegno di 13 cm, appena più largo della colonna, no)
+        QCOMPARE(r[0].small.size(), 2);
+        QVERIFY2(r[0].small[0].startsWith("src1.tex riga "), qPrintable(r[0].small.join(", ")));
+        QCOMPARE(r[1].small.size(), 1);
+        QVERIFY2(r[1].small[0].startsWith("src2.tex riga 3 ("), qPrintable(r[1].small.join(", ")));
         QVERIFY(Compiler::counts().first - before.first <= 6);   // per lezione: la misura, i disegni, la prova sul testo
         const QString text = files::read(p.path("src/src1.tex"));
         QCOMPARE(text.count("\\resizebox{\\linewidth}{!}{% larghezza della colonna\n"), 2);
@@ -1637,6 +1642,19 @@ private slots:
             QCOMPARE(layout::lesson(p, style, "src/src1.tex").failure, QString());
             QCOMPARE(files::read(p.path("src/src1.tex")).count("% impaginazione"), 1);
             QCOMPARE(layout::moves(p, "src/src1.tex").value(0).state, "accettata");
+
+            // sopra sparisce molto testo: l'a capo resta, ma il vuoto che lascia è cresciuto e la mossa torna da rivedere
+            QString shorter = files::read(p.path("src/src1.tex"));
+            for (int i = 2; i <= 16; ++i)
+                shorter.replace(QStringLiteral("Riga %1 di testo.\n\n").arg(i), QString());
+            files::write(p.path("src/src1.tex"), shorter);
+            QVERIFY(layout::changedBlocks(p, "src/src1.tex").isEmpty());
+            QCOMPARE(layout::lesson(p, style, "src/src1.tex").failure, QString());
+            moves = layout::moves(p, "src/src1.tex");
+            QCOMPARE(moves.size(), 1);
+            QCOMPARE(moves[0].state, "fatta");
+            QVERIFY2(moves[0].what.contains("più vuoto"), qPrintable(moves[0].what));
+            QCOMPARE(files::read(p.path("src/src1.tex")).count("% impaginazione"), 1);
         }
 
         {   // la lezione cambia nel teorema, dopo il suo a capo: la mossa, anche accettata, guardava una pagina che non c'è

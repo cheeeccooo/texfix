@@ -506,6 +506,7 @@ void Workspace::fixAll(const QString &only, bool errorsOnly)
     startJob(QStringLiteral("Sistemo errori e righe"), [this, lessons, project = m_project, settings = m_settings](JobControl *control) {
         Model model(settings.quality, project.root(), control);
         int errors = 0, rows = 0, errorsLeft = 0, rowsLeft = 0;
+        QStringList small;
         // più lezioni insieme (fix::lessons); l'avanzamento a ogni lezione finita
         std::atomic<int> finished{0};
         const QString failure = eachOne(control, 1, [&](qsizetype) { return QStringLiteral("%1 lezioni insieme").arg(lessons.size()); }, [&](qsizetype) {
@@ -517,6 +518,7 @@ void Workspace::fixAll(const QString &only, bool errorsOnly)
                 rows += r.rowsBefore - r.rowsAfter;
                 errorsLeft += r.errorsAfter;
                 rowsLeft += r.rowsAfter;
+                small += r.small;
             }
         });
         const double cost = model.cost();
@@ -525,6 +527,8 @@ void Workspace::fixAll(const QString &only, bool errorsOnly)
             if (errorsLeft + rowsLeft > 0)
                 text += QStringLiteral("; restano %1 e %2").arg(plural(errorsLeft, "errore", "errori"), plural(rowsLeft, "riga", "righe"));
             text += QStringLiteral(". Costo: %1 $.").arg(words::dollars(cost));
+            if (!small.isEmpty())
+                text += QStringLiteral(" Ridotti molto, con le scritte piccole: %1. Conviene ridisegnarli più stretti («Ridisegna» in Rivedi figure).").arg(small.join(", "));
             jobDone(QStringLiteral("Errori e righe sistemati"), failure + text);
             m_compiler.compileDocument();
         });
