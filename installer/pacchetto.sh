@@ -63,6 +63,9 @@ dir=$(mktemp -d "$cache/texfix-setup.XXXXXX")
 trap 'rm -rf "$dir"' EXIT
 trap 'exit 1' HUP INT TERM
 sed '1,/^#ARCHIVIO$/d' "$0" | tar -xzf - -C "$dir"
+# Le librerie che ogni desktop ha non sono nel pacchetto: se ne manca una, dirlo invece di un errore incomprensibile
+missing=$(ldd "$dir/Texfix/bin/Texfix" "$dir"/Texfix/lib/*.so* "$dir/Texfix/plugins/platforms/libqxcb.so" 2>/dev/null | awk '/not found/ {print $1}' | sort -u | tr '\n' ' ')
+[ -z "$missing" ] || echo "A questo sistema mancano delle librerie: $missing" >&2
 r=0
 "$dir/Texfix/bin/Texfix" --setup "$@" || r=$?
 exit $r

@@ -157,7 +157,7 @@ jobs:
           installer/prova.sh
           if [ "$RUNNER_OS" = Linux ]; then
             docker run --rm -v "$PWD:/texfix" -w /texfix -e QT_QUICK_BACKEND=software ubuntu:24.04 bash -c '
-              { apt-get update && apt-get install -y libgl1 libegl1 libfontconfig1 libdbus-1-3 libglib2.0-0 fonts-dejavu-core; } >/dev/null 2>&1
+              { apt-get update && apt-get install -y libgl1 libegl1 libfontconfig1 libdbus-1-3 libglib2.0-0 libgssapi-krb5-2 fonts-dejavu-core; } >/dev/null 2>&1
               installer/prova.sh "poppler pandoc"'
           fi
       - name: Il Setup
