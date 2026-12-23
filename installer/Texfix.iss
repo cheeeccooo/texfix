@@ -159,7 +159,7 @@ begin
   for I := 0 to Lines.Count - 1 do begin
     Line := Lines[I];
     P := Pos('|', Line);
-    if P = 0 then Continue;
+    if (P = 0) or (Copy(Line, P + 2, 1) <> '|') or (Pos(Copy(Line, P + 1, 1), '01') = 0) then Continue;      { un errore di PowerShell non è un programma }
     Key := Copy(Line, 1, P - 1);
     Present := Copy(Line, P + 1, 1) = '1';
     Delete(Line, 1, P + 2);

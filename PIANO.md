@@ -190,6 +190,9 @@ I progetti delle versioni di prima non si aprono più.
       - [x] **I modelli nuovi arrivano da soli** (23/12/2026): Texfix chiede «opus», «sonnet», «haiku» senza versione, e Claude
         Code dà la più recente che conosce. La finestra del lavoro dice quale ha risposto («Opus 5.6»; prima Haiku risultava
         «Sonnet»). I costi veri erano già quelli detti da Claude; la stima parte da misure e si corregge a ogni lavoro.
+      - [x] **Il Setup di Windows con un TeX incompleto** (24/12/2026): se a TeX mancava anche un solo pacchetto, la pagina dei
+        programmi mostrava un pezzo di errore al posto di TeX, Poppler, pandoc e Claude Code. Ora l'elenco è sempre intero, e un
+        controllo che si rompe vale «manca». Lo prova la CI («I programmi che mancano»).
       - [ ] **Guardare il Setup su un Mac e su un Linux veri**: in CI si prova senza mani; la finestra, l'avviso di macOS sulla
         firma e l'installazione di TeX con la password vanno visti a mano.
 

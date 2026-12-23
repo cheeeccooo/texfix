@@ -125,6 +125,17 @@ jobs:
         run: |
           export TEXFIX_QT="$QT_ROOT_DIR"
           if [ "$RUNNER_OS" = Windows ]; then cmd //c '.\build.cmd debug'; else ./build.sh debug; fi
+      # L'elenco dei programmi per il Setup è completo anche con un TeX a cui mancano pacchetti: kpsewhich lascia righe vuote
+      - name: I programmi che mancano (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:USERPROFILE = "$env:RUNNER_TEMP\utente"      # programmi.ps1 cerca anche in .local\bin
+          New-Item -ItemType Directory -Force "$env:USERPROFILE\.local\bin" | Out-Null
+          Set-Content "$env:USERPROFILE\.local\bin\kpsewhich.cmd" "@echo c:/tex/amsthm.sty`r`n@echo.`r`n@echo c:/tex/tikz.sty"
+          $lines = @(powershell -NoProfile -ExecutionPolicy Bypass -File installer\programmi.ps1 -Elenca)
+          $lines
+          if ($lines.Count -ne 5 -or ($lines -notmatch '^[a-z]+\|[01]\|')) { throw 'elenco dei programmi sbagliato' }
       # Il Setup di Windows: creato, installato senza finestre in una cartella, aperto e disinstallato
       - name: Setup (Windows)
         if: runner.os == 'Windows'

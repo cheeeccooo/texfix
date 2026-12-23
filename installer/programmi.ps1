@@ -50,8 +50,9 @@ $TexFiles = [ordered]@{ 'amsthm.sty' = 'amscls'; 'amssymb.sty' = 'amsfonts'; 'ma
     'mylatexformat.ltx' = 'mylatexformat' }
 function Tex-Missing {
     $out = @()
-    # una domanda sola per tutti i file: kpsewhich risponde con i percorsi di quelli che trova
-    $found = if (Have kpsewhich) { @(cmd /c "kpsewhich $($TexFiles.Keys -join ' ') 2>nul" | ForEach-Object { Split-Path $_ -Leaf }) } else { @() }
+    # una domanda sola per tutti i file: kpsewhich risponde con i percorsi di quelli che trova,
+    # e può lasciare righe vuote per gli altri
+    $found = if (Have kpsewhich) { @(cmd /c "kpsewhich $($TexFiles.Keys -join ' ') 2>nul" | Where-Object { $_.Trim() } | ForEach-Object { Split-Path $_ -Leaf }) } else { @() }
     foreach ($f in $TexFiles.Keys) { if ($found -notcontains $f) { $out += $TexFiles[$f] } }
     if (-not (Have latexmk)) { $out += 'latexmk' }
     if (-not (Have synctex)) { $out += 'synctex' }
@@ -122,12 +123,15 @@ $Programs = [ordered]@{
     claude  = @{ Name = 'Claude Code (l''agente)'; Where = "$env:LOCALAPPDATA\Microsoft\WinGet\Packages"; Ok = { Have claude }; Install = { Winget 'Anthropic.ClaudeCode' } }
 }
 
+# Un controllo che si rompe vale «manca»: non deve fermare quelli che vengono dopo
+function Present($p) { try { [bool](& $p.Ok) } catch { $false } }
+
 if ($Elenca -or $Installa) {
     [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
     Refresh-Path
 }
 if ($Elenca) {
-    foreach ($key in $Programs.Keys) { [Console]::WriteLine("$key|$([int][bool](& $Programs[$key].Ok))|$($Programs[$key].Name)") }
+    foreach ($key in $Programs.Keys) { [Console]::WriteLine("$key|$([int](Present $Programs[$key]))|$($Programs[$key].Name)") }
 }
 if ($Installa) {
     $keys = @($Installa -split '[ ,]+' | Where-Object { $Programs.Contains($_) })
@@ -135,11 +139,11 @@ if ($Installa) {
     foreach ($key in $keys) {
         $p = $Programs[$key]
         $Share.Name = $p.Name
-        if (-not (& $p.Ok)) {
+        if (-not (Present $p)) {
             Tell 0 $p.Name
             try { & $p.Install } catch { [Console]::WriteLine("$_") }
             Refresh-Path
-            if (-not (& $p.Ok)) { [Console]::WriteLine("!!$($p.Name)") }
+            if (-not (Present $p)) { [Console]::WriteLine("!!$($p.Name)") }
         }
         $Share.Done++
         Tell 0 $p.Name
