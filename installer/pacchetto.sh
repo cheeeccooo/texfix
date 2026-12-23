@@ -37,9 +37,9 @@ else
     for d in xcbglintegrations wayland-shell-integration wayland-graphics-integration-client wayland-decoration-client; do
         [ -d "$qt/plugins/$d" ] && { mkdir -p "$dir/plugins/$d"; cp -n "$qt/plugins/$d"/*.so "$dir/plugins/$d/"; }
     done
-    # Le librerie di Qt di cui queste hanno bisogno, e quelle di xcb che spesso mancano. Finché non se ne aggiungono più
+    # Le librerie di Qt di cui queste hanno bisogno, e quelle di xcb e di OpenGL che un sistema può non avere. Finché non se ne aggiungono più
     mkdir -p "$dir/lib"
-    extra='/libxcb-(cursor|icccm|image|keysyms|render-util|util|xinerama|xkb)\.|/libxkbcommon'
+    extra='/libxcb-(cursor|icccm|image|keysyms|render-util|util|xinerama|xkb)\.|/libxkbcommon|/libOpenGL\.'
     while :; do
         before=$(ls "$dir/lib" | wc -l)
         while read -r lib; do
