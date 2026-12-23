@@ -6,15 +6,24 @@ com'è fatto il codice: [CLAUDE.md](CLAUDE.md).
 
 ## Installare
 
-Ogni installer dice prima che cosa c'è già, che cosa installerebbe e dove; tocca qualcosa solo dopo la conferma. Si può
-rilanciare quando si vuole, e annota in `.installati` ciò che ha messo, così la disinstallazione toglie solo quello.
+**Windows**: scarica `Texfix-Setup.exe` dalle [Release](https://github.com/cheeeccooo/texfix/releases/latest) e aprilo.
+Chiede dove installare, se mettere l'icona sul desktop e nel menu Start, e quali installare dei programmi che mancano (TeX,
+Poppler, pandoc, Git, Claude Code). Per aggiornare si apre il Setup nuovo: trova Texfix e propone di aggiornarlo o di
+disinstallarlo. Il Setup non è firmato: Windows può avvisare che l'editore è sconosciuto. Il resto di questa sezione è per
+macOS, Linux e chi compila Texfix da sé.
 
-| | macOS | Linux | Windows |
+Ogni installer dice prima che cosa c'è già, che cosa installerebbe e dove; tocca qualcosa solo dopo la conferma. Si può
+rilanciare quando si vuole, e su macOS e Linux annota in `.installati` ciò che ha messo, così la disinstallazione toglie solo quello.
+
+| | macOS | Linux | Windows, da compilare |
 |---|---|---|---|
-| Installare | `./install.sh` | `./install.sh` | doppio clic su `install.bat` |
-| Aprire | `./avvia.sh [cartella]` | `./avvia.sh [cartella]` | doppio clic su `avvia.bat` |
-| Aggiornare | `./update.sh` | `./update.sh` | `update.bat` |
-| Disinstallare | `./uninstall.sh` | `./uninstall.sh` | `uninstall.bat` |
+| Installare | `./install.sh` | `./install.sh` | doppio clic su `install.cmd` |
+| Aprire | `./avvia.sh [cartella]` | `./avvia.sh [cartella]` | doppio clic su `avvia.cmd` |
+| Aggiornare | `./update.sh` | `./update.sh` | `git pull`, poi `avvia.cmd` |
+| Disinstallare | `./uninstall.sh` | `./uninstall.sh` | si cancella la cartella |
+
+L'installer compila due versioni, Release (quella da usare) e Debug (per chi sviluppa): su ogni sistema il programma sta in
+`build/Release` e `build/Debug`. `avvia` apre la Release, `./avvia.sh debug` o `avvia.cmd debug` l'altra.
 
 Che cosa serve, e da dove arriva se manca:
 
@@ -33,9 +42,18 @@ serve solo a questo.
 
 Dopo l'installazione, se non l'hai mai fatto, apri un terminale e lancia `claude` una volta per il login.
 
+## Dove stanno i dati
+
+Il lavoro sta nella cartella di ogni progetto: il documento, le fonti e `salvataggi/`, ciò che Texfix ricorda. La libreria
+di stili e profili sta nella cartella che il sistema dà al programma, `Texfix/Texfix (nuovo)` dentro `%APPDATA%` su Windows,
+`~/Library/Application Support` su macOS, `~/.local/share` su Linux. Le preferenze sono lì su Windows (`preferenze.ini`), dove
+le vuole il sistema altrove. Aggiornare o ricompilare Texfix non tocca niente di questo.
+
 ## Per chi sviluppa
 
-`./build.sh` compila (macOS e Linux), `./build.sh prove` lancia le prove del motore. Come è fatto il codice e come
+`./build.sh` (macOS e Linux) o `build.cmd` (Windows) compila la versione Release, con `debug` quella Debug; con `prove`
+lancia le prove del motore. `build.cmd setup` crea `build\Texfix-Setup.exe`
+(vuole Inno Setup); un tag `vX.Y.Z` con la versione di `CMakeLists.txt` lo pubblica nelle Release. Come è fatto il codice e come
 ci si lavora: [CLAUDE.md](CLAUDE.md), con il dettaglio in [docs/](docs/); il lavoro in corso: [PIANO.md](PIANO.md). La CI
 ([.github/workflows/build.yml](.github/workflows/build.yml)) compila e prova su macOS, Linux e Windows a ogni push, prova
 gli installer rispondendo «no» e apre il programma senza mani su un progetto nuovo: la foto è fra i risultati.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installer di Texfix per macOS e Linux. Controlla che cosa c'è già (anche installato a mano o con un altro
 # gestore di pacchetti), dice che cosa installerebbe e dove, e solo dopo la conferma installa ciò che manca,
-# compila il programma e lancia le prove. Si può rilanciare quante volte si vuole.
+# compila il programma (Release e Debug, in build/) e lancia le prove. Si può rilanciare quante volte si vuole.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -261,7 +261,7 @@ install_all() {
     case "$(uname -s)" in
         Darwin) install_macos ;;
         Linux) install_linux ;;
-        *) echo "Sistema non supportato da questo script: su Windows usa install.bat"; exit 1 ;;
+        *) echo "Sistema non supportato da questo script: su Windows usa install.cmd"; exit 1 ;;
     esac
     if ! have claude; then
         REC="claude $HOME/.local/bin/claude" step "Claude Code (installer ufficiale)" "$HOME/.local/bin/claude" bash -c 'curl -fsSL https://claude.ai/install.sh | bash'
@@ -275,8 +275,8 @@ show_status
 say "Che cosa farei"
 install_all
 [ "$steps" = 0 ] && echo "  Non manca niente: non installo nulla."
-echo "  $((steps + 1)). Compilo Texfix e lancio le prove del motore (qualche minuto)"
-printf '     \033[2min: %s/build\033[0m\n' "$PWD"
+echo "  $((steps + 1)). Compilo Texfix, Release e Debug, e lancio le prove del motore (qualche minuto)"
+printf '     \033[2min: %s/build/Release e %s/build/Debug\033[0m\n' "$PWD" "$PWD"
 
 printf '\nProcedo? [s/N] '
 answer=""
@@ -289,12 +289,20 @@ esac
 plan=0
 install_all
 
-say "Compilo Texfix"
-# Qt appena arrivato: la configurazione di prima puntava altrove
-if [ -n "$(local_qt)" ] && [ -f build/CMakeCache.txt ] && ! grep -q "$TOOLS/qt" build/CMakeCache.txt; then rm -f build/CMakeCache.txt; fi
-./build.sh
+# Prima c'era una sola cartella di lavoro di CMake, direttamente in build/: via tutto quello che non è
+# build/cmake, build/Release e build/Debug
+if [ -f build/CMakeCache.txt ]; then
+    find build -mindepth 1 -maxdepth 1 ! -name cmake ! -name Release ! -name Debug -exec rm -rf {} +
+fi
+for config in Release Debug; do
+    say "Compilo Texfix ($config)"
+    # Qt appena arrivato: la configurazione di prima puntava altrove
+    cache=build/cmake/$config/CMakeCache.txt
+    if [ -n "$(local_qt)" ] && [ -f "$cache" ] && ! grep -q "$TOOLS/qt" "$cache"; then rm -f "$cache"; fi
+    ./build.sh "$config"
+done
 say "Le prove del motore"
-build/texfix_tests -silent || echo "Qualche prova non è passata: il programma si apre lo stesso, ma dimmelo."
+build/Release/texfix_tests -silent || echo "Qualche prova non è passata: il programma si apre lo stesso, ma dimmelo."
 
 say "Riepilogo"
 show_status

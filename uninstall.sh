@@ -17,7 +17,7 @@ size() { du -shc "$@" 2>/dev/null | tail -n 1 | awk '{print $1}' || true; }
 SUDO=""
 [ "$(id -u)" -ne 0 ] && SUDO="sudo"
 
-if pgrep -f "build/Texfix" >/dev/null 2>&1; then
+if pgrep -f "build/(Release|Debug)/Texfix" >/dev/null 2>&1; then
     echo "Texfix è aperto: chiudilo e rilancia ./uninstall.sh"
     exit 1
 fi

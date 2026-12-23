@@ -17,20 +17,29 @@ Questi file descrivono il codice com'è: si aggiornano insieme al codice.
 ## Comandi
 
 ```sh
-./build.sh                    # configura (la prima volta) e compila in build/, al massimo 4 processi (macOS, Linux)
-./build.sh prove              # compila e lancia le prove del motore (build/texfix_tests)
-./build.sh misure [--scrivi]  # i tempi di ciò che l'interfaccia rifà spesso, contro tests/misure.txt (in RelWithDebInfo)
+./build.sh [release|debug]    # configura (la prima volta) e compila, al massimo 4 processi; senza dire quale: release
+./build.sh [debug] prove      # compila e lancia le prove del motore
+./build.sh misure [--scrivi]  # i tempi di ciò che l'interfaccia rifà spesso, contro tests/misure.txt (solo in release)
 ./build.sh avvia [cartella]   # compila e apre il programma
-./install.sh | install.bat    # installa ciò che manca (dice prima che cosa), compila, prova; poi avvia, update, uninstall
+./install.sh                  # installa ciò che manca (dice prima che cosa), compila release e debug, prova
 tools/nuova-prova.sh [cartella]   # ricrea il progetto di prova (../prova-texfix-nuovo) con lo stile styles
 tools/piano.sh [--apri]           # build/piano.html, la vista di PIANO.md: da fare in cima, fatto in fondo e sbiadito
-build/texfix_bench --impagina CARTELLA [LEZIONE…]   # impagina da capo una copia di prova: tempo, compilazioni, SyncTeX
-build/texfix_bench --figure CARTELLA                # rifà le rese delle figure di una copia di prova
-build/texfix_bench --sistema CARTELLA [LEZIONE…]    # «Risolvi tutto» su una copia di prova: tempo, compilazioni, costo; i passi, le chiamate in build/lavori/sistema
-build/texfix_bench --progetto CARTELLA              # un progetto finto (30 lezioni) per provare le revisioni
-build/Texfix.app/Contents/MacOS/Texfix <cartella> --foto f.png [--gesti "apri src/src1.tex 12; compila"] [--dimensione 1000x620]
-build/Texfix.app/Contents/MacOS/Texfix --strumenti-progetto <cartella>   # gli strumenti dell'agente di un lavoro (li lancia `claude`)
+build/Release/texfix_bench --impagina CARTELLA [LEZIONE…]   # impagina da capo una copia di prova: tempo, compilazioni, SyncTeX
+build/Release/texfix_bench --figure CARTELLA                # rifà le rese delle figure di una copia di prova
+build/Release/texfix_bench --sistema CARTELLA [LEZIONE…]    # «Risolvi tutto» su una copia di prova: tempo, compilazioni, costo; i passi, le chiamate in build/lavori/sistema
+build/Release/texfix_bench --progetto CARTELLA              # un progetto finto (30 lezioni) per provare le revisioni
+build/Release/Texfix.app/Contents/MacOS/Texfix <cartella> --foto f.png [--gesti "apri src/src1.tex 12; compila"] [--dimensione 1000x620]
+build/Release/Texfix.app/Contents/MacOS/Texfix --strumenti-progetto <cartella>   # gli strumenti dell'agente di un lavoro (li lancia `claude`)
 ```
+
+Gli script della radice: `build`, `install`, `avvia` sono in coppia, `.sh` (macOS, Linux) e `.cmd` (Windows), con gli stessi
+argomenti; `update.sh` e `uninstall.sh` solo per macOS e Linux. Su Windows chi usa Texfix lo installa, aggiorna e disinstalla con
+`Texfix-Setup.exe` (`installer/Texfix.iss`, creato da `build.cmd setup` con Inno Setup, in CI a ogni push; un tag `vX.Y.Z`
+lo pubblica nelle Release); `install.cmd` prepara solo chi sviluppa. Quali programmi esterni servono su Windows e come si
+installano lo dice `installer/programmi.ps1`, per tutti e due. Il compilato, uguale sui tre sistemi: `build/Release/` e `build/Debug/` hanno il programma
+(`Texfix.app`, `Texfix.exe` con accanto le librerie di Qt, `Texfix`), `texfix_tests` e `texfix_bench`;
+`build/cmake/Release` e `build/cmake/Debug` sono le cartelle di lavoro di CMake. Su Windows `build.cmd` carica da sé
+l'ambiente di MSVC e compila con Ninja, che arriva con i Build Tools.
 
 Dipendenze: Qt 6.8+ con QtPdf e Qt Quick, CMake (la prima volta scarica MicroTeX, tinyxml2 e `synctex_parser`), TeX
 (latexmk, pdflatex, synctex, `mylatexformat`), Poppler, pandoc, git, claude; sul Mac `brew install cmake qtbase
@@ -38,7 +47,8 @@ qtdeclarative qtwebengine poppler pandoc` e MacTeX. Niente Python nel programma;
 scaricare Qt (aqtinstall, in `.strumenti/`) dove non c'è un pacchetto: Windows e le distribuzioni Linux vecchie.
 
 Le variabili d'ambiente: `TEXFIX_CLAUDE=<programma>` (un finto modello), `TEXFIX_PREFERENZE=<file>` e
-`TEXFIX_DATI=<cartella>` (preferenze e dati separati, per le prove), `TEXFIX_TEMA=chiaro|scuro`,
+`TEXFIX_DATI=<cartella>` (preferenze e dati separati, per le prove; senza, su Windows le preferenze sono `preferenze.ini`
+nella cartella dei dati, `%APPDATA%\Texfix\Texfix (nuovo)`, non nel registro), `TEXFIX_TEMA=chiaro|scuro`,
 `TEXFIX_RETE=assente|presente`; per confrontare con la via lenta `TEXFIX_COMPILA=latexmk`, `TEXFIX_FORMATO=no`,
 `TEXFIX_DISEGNI=no`, `TEXFIX_SYNCTEX=programma`.
 
@@ -50,7 +60,8 @@ Ciò che cambia da un sistema all'altro sta in `core/Tools` (processi, PATH, imm
 `Workspace::revealFile`, nel nome del canale locale (`main.cpp`), in `Theme::keys` (le scorciatoie scritte «⌘» sul Mac,
 «Ctrl+» altrove; nel codice sono `Ctrl`, che Qt fa diventare ⌘ sul Mac) e, per MSVC, in `cmake/synctex_msvc.h`. Su
 Windows uno script senza estensione (i finti modelli delle prove) lo esegue lo `sh` di Git. Gli installer seguono quelli
-di Studify: piano, conferma, `.installati` per la disinstallazione.
+di Studify: piano, conferma, `.installati` per la disinstallazione. Con `TEXFIX_NO_PAUSE` (o `CI`) i `.cmd` non aspettano un
+tasto alla fine; `TEXFIX_QT` indica una Qt già scaricata.
 
 ## Architettura
 
@@ -134,7 +145,7 @@ Un dato, una fonte: numero, data e titolo di una lezione si leggono dal suo `.te
 
 ## Regole per chi sviluppa
 
-- `build/texfix_tests` deve passare per intero. Le prove lavorano in cartelle temporanee, senza modello.
+- `./build.sh prove` deve passare per intero. Le prove lavorano in cartelle temporanee, senza modello.
 - Mai provare su un documento vero: le prove con il modello vero solo in cartelle di prova (`../prova-…`), con la stima
   del costo detta prima. Le prove dell'interfaccia usano `TEXFIX_PREFERENZE` e `TEXFIX_DATI`.
 - Interfaccia, commenti e documenti in italiano, senza gergo (SPEC §1: mai seed, hbox, overfull, profilo, ramo, root,

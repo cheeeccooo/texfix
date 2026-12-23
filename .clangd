@@ -1,0 +1,3 @@
+# clangd legge come si compila ogni file da qui (lo scrivono build.sh e build.cmd)
+CompileFlags:
+  CompilationDatabase: build/cmake/Release

@@ -1,15 +1,15 @@
 // Le misure: quanto costa ciò che l'interfaccia rifà spesso, su un progetto finto ma grande (30 lezioni di 400 righe,
 // con dubbi, aggiunte, figure e mosse). I tempi non devono peggiorare: `texfix_bench` li confronta con quelli di
 // riferimento in tests/misure.txt ed esce con 1 se uno supera il doppio del riferimento più 5 ms.
-//   build/texfix_bench            misura e confronta
-//   build/texfix_bench --scrivi   misura e riscrive i tempi di riferimento
-//   build/texfix_bench --progetto CARTELLA   scrive lì il progetto finto ed esce (per provare le revisioni con i gesti)
-//   build/texfix_bench --impagina CARTELLA [LEZIONE…]   impagina da capo le lezioni di un progetto (una copia di prova!)
+//   build/Release/texfix_bench            misura e confronta
+//   build/Release/texfix_bench --scrivi   misura e riscrive i tempi di riferimento
+//   build/Release/texfix_bench --progetto CARTELLA   scrive lì il progetto finto ed esce (per provare le revisioni con i gesti)
+//   build/Release/texfix_bench --impagina CARTELLA [LEZIONE…]   impagina da capo le lezioni di un progetto (una copia di prova!)
 //                                                    e dice quanto ci mette: tempo, compilazioni, domande a SyncTeX
-//   build/texfix_bench --sistema CARTELLA [LEZIONE…]   «Risolvi tutto» sulle lezioni (una copia!), con il modello di
+//   build/Release/texfix_bench --sistema CARTELLA [LEZIONE…]   «Risolvi tutto» sulle lezioni (una copia!), con il modello di
 //                                                    TEXFIX_CLAUDE: tempo, compilazioni, costo, avvisi prima e dopo;
 //                                                    i passi sull'errore standard, le chiamate in build/lavori/sistema
-//   build/texfix_bench --figure CARTELLA      rifà le rese di tutte le figure di un progetto (una copia!), come «Preparo le
+//   build/Release/texfix_bench --figure CARTELLA      rifà le rese di tutte le figure di un progetto (una copia!), come «Preparo le
 //                                             figure», e dice quanto ci mette
 #include "core/Blocks.h"
 #include <QSet>

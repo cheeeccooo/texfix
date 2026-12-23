@@ -4,6 +4,12 @@ project(Texfix VERSION 0.1.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release)
+endif()
+# Programma, prove e misure vanno in build/Release e build/Debug, qualunque sia la cartella di lavoro di CMake (quelle di
+# build.sh e build.cmd sono build/cmake/Release e build/cmake/Debug).
+set(TEXFIX_OUTPUT_DIR "${CMAKE_SOURCE_DIR}/build/$<CONFIG>")
 if(MSVC)
     # i sorgenti sono in UTF-8 (testi in italiano, «», ·); __cplusplus vero; niente min/max di windows.h
     add_compile_options(/utf-8 /Zc:__cplusplus /permissive- /bigobj)
@@ -145,7 +151,6 @@ qt_add_executable(texfix MACOSX_BUNDLE
 qt_add_qml_module(texfix
     URI Texfix
     VERSION 1.0
-    # non in build/Texfix: su Linux lì va il programma
     OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/qml/Texfix
     QML_FILES
         qml/Main.qml
@@ -212,10 +217,18 @@ else()
 endif()
 set_target_properties(texfix PROPERTIES
     OUTPUT_NAME "Texfix"
+    RUNTIME_OUTPUT_DIRECTORY "${TEXFIX_OUTPUT_DIR}"
     MACOSX_BUNDLE_BUNDLE_NAME "Texfix"
     MACOSX_BUNDLE_GUI_IDENTIFIER "it.checco.texfix.nuovo"
     MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
 )
+# Su Windows le librerie di Qt vanno accanto al programma: così si apre con un doppio clic, e prove e misure (nella stessa
+# cartella) le trovano. qoffscreen serve alle prove senza schermo.
+if(WIN32)
+    add_custom_command(TARGET texfix POST_BUILD COMMAND $<TARGET_FILE:Qt6::windeployqt> $<IF:$<CONFIG:Debug>,--debug,--release>
+        --qmldir ${CMAKE_SOURCE_DIR}/qml --no-translations --no-compiler-runtime --include-plugins qoffscreen --verbose 0
+        $<TARGET_FILE:texfix>)
+endif()
 endif()
 
 # Le prove del motore: senza finestre e senza modello.
@@ -230,4 +243,4 @@ qt_add_executable(texfix_bench tests/bench.cpp)
 target_link_libraries(texfix_bench PRIVATE texfix_core)
 target_compile_definitions(texfix_bench PRIVATE TEXFIX_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 # su Windows qt_add_executable fa un programma a finestre, senza console: prove e misure scrivono sulla console
-set_target_properties(texfix_tests texfix_bench PROPERTIES WIN32_EXECUTABLE FALSE)
+set_target_properties(texfix_tests texfix_bench PROPERTIES WIN32_EXECUTABLE FALSE RUNTIME_OUTPUT_DIRECTORY "${TEXFIX_OUTPUT_DIR}")

@@ -49,7 +49,7 @@ if [ "$ahead" != 0 ]; then
     echo "Uniscili a mano con 'git pull' e poi lancia ./install.sh"
     exit 1
 fi
-if pgrep -f "build/Texfix" >/dev/null 2>&1; then
+if pgrep -f "build/(Release|Debug)/Texfix" >/dev/null 2>&1; then
     echo
     echo "Texfix è aperto: chiudilo e rilancia ./update.sh"
     exit 1

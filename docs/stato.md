@@ -263,5 +263,5 @@ riquadri, stesso numero di definizioni e di figure; la nuova dà titoli alle sez
 un'osservazione che la vecchia lasciava in prosa, e non va a capo nel sorgente. Simili, non uguali.
 
 **§5 Prove.** `./build.sh prove` (99 prove del motore), `./build.sh misure` (i tempi di ciò che l'interfaccia rifà
-spesso, contro `tests/misure.txt`; `--scrivi` li riscrive; valgono solo con `build/` in RelWithDebInfo, e `build.sh misure` la riconfigura se un editor l'ha messa in Debug). Dei riferimenti della vecchia app sono portate le formule in display vere (`tests/dati/display.json`), per la mossa
+spesso, contro `tests/misure.txt`; `--scrivi` li riscrive; valgono solo in release, l'unica con cui `build.sh misure` le fa). Dei riferimenti della vecchia app sono portate le formule in display vere (`tests/dati/display.json`), per la mossa
 sulle formule; il resto dipende da prompt e stile, che qui sono cambiati per scelta.

@@ -23,6 +23,9 @@
 #include <QQuickWindow>
 #include <QTimer>
 #include <QTest>
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
 
 #if defined(Q_OS_UNIX)
 #include <unistd.h>
@@ -279,6 +282,9 @@ int main(int argc, char *argv[])
     const QString photo = parser.value("foto");
     if (photo.isEmpty() && handedToRunningApp(folder))
         return 0;
+#ifdef Q_OS_WIN
+    CreateMutexW(nullptr, FALSE, L"Texfix-aperto");   // il Setup (installer/Texfix.iss) sa così che Texfix è aperto; si chiude con lui
+#endif
 
     QQuickStyle::setStyle("TexfixStyle");          // menu e suggerimenti di Texfix; il resto è Basic
     QQmlApplicationEngine engine;
