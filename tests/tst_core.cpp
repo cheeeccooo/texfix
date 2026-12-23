@@ -4574,10 +4574,18 @@ private slots:
     // più forte, il resto quello di mezzo.
     void modelChoice()
     {
-        QCOMPARE(Model::modelFor("bilanciata", "verifytex"), QString("claude-haiku-5-5"));
-        QCOMPARE(Model::modelFor("massima", "verifytex"), QString("claude-opus-5-5"));
-        QCOMPARE(Model::modelFor("bilanciata", "verify"), QString("claude-sonnet-5-5"));
-        QCOMPARE(Model::modelFor("bilanciata", "map"), QString("claude-opus-5-5"));
+        QCOMPARE(Model::modelFor("bilanciata", "verifytex"), QString("haiku"));
+        QCOMPARE(Model::modelFor("massima", "verifytex"), QString("opus"));
+        QCOMPARE(Model::modelFor("bilanciata", "verify"), QString("sonnet"));
+        QCOMPARE(Model::modelFor("bilanciata", "map"), QString("opus"));
+        // la versione la sceglie Claude Code: Texfix la legge da ciò che risponde
+        Model::Lines read;
+        read.feed("{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"s\",\"model\":\"claude-opus-5-6\"}\n");
+        QCOMPARE(read.model, QString("claude-opus-5-6"));
+        QCOMPARE(Model::nameOf(read.model), QString("Opus 5.6"));
+        QCOMPARE(Model::nameOf("claude-haiku-4-5-20251001"), QString("Haiku 4.5"));
+        QCOMPARE(Model::nameOf("claude-sonnet-6"), QString("Sonnet 6"));
+        QCOMPARE(Model::nameOf("sonnet"), QString("Sonnet"));
         QCOMPARE(Model::roleOf("verifytex", "x"), Model::roleOf("verify", "x"));
     }
 

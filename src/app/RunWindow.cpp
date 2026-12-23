@@ -200,7 +200,7 @@ void RunWindow::event(const QJsonObject &e)
         call["role"] = Model::roleOf(stage, tag);
         call["what"] = Model::whatOf(stage, tag);
         call["tag"] = tag;
-        call["model"] = e.value("modello").toString().contains("opus") ? QStringLiteral("Opus") : QStringLiteral("Sonnet");
+        call["model"] = Model::nameOf(e.value("modello").toString());
         const QString effort = e.value("impegno").toString();
         call["effort"] = effort == "low" ? QStringLiteral("basso") : effort == "medium" ? QStringLiteral("medio") : effort == "high" ? QStringLiteral("alto") : effort;
         call["state"] = e.value("stato").toString();

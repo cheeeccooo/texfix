@@ -50,6 +50,7 @@ public:
     double cost() const;
 
     static QString modelFor(const QString &quality, const QString &stage);
+    static QString nameOf(const QString &model);           // per chi legge: «claude-opus-5-6» → «Opus 5.6»
     static QString effortFor(const QString &quality, const QString &stage);
     // le fasi per chi guarda un lavoro: il ruolo di una chiamata («Trascrizione», «Errori e righe») e su che cosa lavora
     // («blocco 3», «figura 2»), dalla fase e dall'etichetta. Le fasi sono queste: outline, transcribe, verify, figure, fix,
@@ -70,6 +71,7 @@ public:
     // vuole di più (il flusso dell'agente, il testo della chat).
     struct Lines {
         QString session;                   // la conversazione, appena il CLI la dice
+        QString model;                     // il modello che risponde, con la versione (si chiede solo la famiglia)
         QJsonObject result;                // la riga del risultato, se è arrivata
         QByteArray pending;                // ciò che non è ancora una riga intera
         QList<QJsonObject> feed(const QByteArray &bytes);

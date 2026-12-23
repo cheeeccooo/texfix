@@ -43,9 +43,11 @@ struct Slot {                                          // un posto fra le chiama
     }
 };
 
-const char *const SONNET = "claude-sonnet-5-5";
-const char *const OPUS = "claude-opus-5-5";
-const char *const HAIKU = "claude-haiku-5-5";
+// Senza versione: è Claude Code a dare la più recente di ogni famiglia, e Texfix segue i modelli nuovi da sé. Quale ha
+// risposto davvero lo dice il CLI (Lines::model) e lo tiene il registro della chiamata.
+const char *const SONNET = "sonnet";
+const char *const OPUS = "opus";
+const char *const HAIKU = "haiku";
 
 }
 
@@ -70,6 +72,8 @@ QList<QJsonObject> Model::Lines::feed(const QByteArray &bytes)
         usage::record(line);                           // la barra dell'utilizzo
         if (const QString said = line.value("session_id").toString(); !said.isEmpty())
             session = said;
+        if (line.value("type").toString() == "system" && line.value("subtype").toString() == "init" && line.contains("model"))
+            model = line.value("model").toString();
         if (line.value("type").toString() == "result")
             result = line;
         out << line;
@@ -250,6 +254,16 @@ QString Model::modelFor(const QString &quality, const QString &stage)
     return SONNET;
 }
 
+QString Model::nameOf(const QString &model)
+{
+    static const QRegularExpression parts("(opus|sonnet|haiku|fable)((?:-\\d{1,2}(?!\\d))*)");
+    const QRegularExpressionMatch m = parts.match(model);
+    if (!m.hasMatch())
+        return model;
+    const QString family = m.captured(1), version = m.captured(2).mid(1).replace('-', '.');
+    return family.left(1).toUpper() + family.mid(1) + (version.isEmpty() ? QString() : " " + version);
+}
+
 QString Model::effortFor(const QString &quality, const QString &stage)
 {
     if (quality == "veloce")
@@ -323,7 +337,8 @@ QJsonValue Model::json(const QString &text)
 
 QString Model::ask(const QString &stage, const QString &system, const QStringList &parts, const QString &tag)
 {
-    const QString model = modelFor(m_quality, stage), effort = effortFor(m_quality, stage);
+    QString model = modelFor(m_quality, stage);        // dalla prima risposta, quello che ha risposto davvero
+    const QString effort = effortFor(m_quality, stage);
     QJsonArray content, recorded;
     for (const QString &part : parts) {
         if (part.endsWith(".png") && !part.contains('\n')) {
@@ -353,6 +368,7 @@ QString Model::ask(const QString &stage, const QString &system, const QStringLis
         if (!m_control)
             return;
         QJsonObject e = event;
+        e["modello"] = model;
         e["stato"] = state;
         for (auto it = extra.begin(); it != extra.end(); ++it)
             e[it.key()] = it.value();
@@ -407,6 +423,8 @@ QString Model::ask(const QString &stage, const QString &system, const QStringLis
         Lines read;
         read.feed(process.readAllStandardOutput() + '\n');
         result = read.result;
+        if (!read.model.isEmpty())
+            model = read.model;
         got = !result.isEmpty();
         const QString text = read.text();
         const QStringList errors = QString::fromUtf8(process.readAllStandardError()).trimmed().split('\n', Qt::SkipEmptyParts);

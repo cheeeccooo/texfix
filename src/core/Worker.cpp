@@ -151,6 +151,7 @@ Result run(const Project &project, const Settings &settings, const Style &style,
                             {"modello", model}, {"impegno", effort}, {"inizio", double(QDateTime::currentMSecsSinceEpoch())}};
     const QString record = control && !control->records.isEmpty() ? QStringLiteral("%1/%2.json").arg(control->records).arg(id) : QString();
     QJsonArray stream;
+    QString answering = model;                         // quello che risponde davvero, quando il CLI lo dice
     QElapsedTimer timer;
     timer.start();
     auto report = [&](const QString &state, const QJsonObject &extra = {}) {
@@ -158,6 +159,7 @@ Result run(const Project &project, const Settings &settings, const Style &style,
             return;
         QJsonObject e = event;
         e["stato"] = state;
+        e["modello"] = answering;
         e["secondi"] = timer.elapsed() / 1000.0;
         e["costo"] = out.cost;
         for (auto it = extra.begin(); it != extra.end(); ++it)
@@ -211,6 +213,8 @@ Result run(const Project &project, const Settings &settings, const Style &style,
                     out.session = read.session;        // la conversazione c'è: da qui una pausa la tiene
                     report(QStringLiteral("in_corso"), {{"sessione", out.session}});
                 }
+                if (!read.model.isEmpty())
+                    answering = read.model;
                 result = read.result;
                 for (const QJsonValue &said : lines(line, project.root(), &names)) {
                     stream.append(said);

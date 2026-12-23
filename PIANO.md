@@ -187,6 +187,9 @@ I progetti delle versioni di prima non si aprono più.
         pagine: dove, icone, programmi che mancano con percentuale e tempo, aggiorna, ripara, disinstalla. Un tag li pubblica
         nelle Release. Le preferenze stanno in `preferenze.ini` fra i dati di Texfix su ogni sistema, e quelle di prima ci
         passano da sé. Via `update.sh` e `uninstall.sh`. Prova `installsItself`; il Setup lo prova la CI (`installer/prova.sh`).
+      - [x] **I modelli nuovi arrivano da soli** (23/12/2026): Texfix chiede «opus», «sonnet», «haiku» senza versione, e Claude
+        Code dà la più recente che conosce. La finestra del lavoro dice quale ha risposto («Opus 5.6»; prima Haiku risultava
+        «Sonnet»). I costi veri erano già quelli detti da Claude; la stima parte da misure e si corregge a ogni lavoro.
       - [ ] **Guardare il Setup su un Mac e su un Linux veri**: in CI si prova senza mani; la finestra, l'avviso di macOS sulla
         firma e l'installazione di TeX con la password vanno visti a mano.
 
