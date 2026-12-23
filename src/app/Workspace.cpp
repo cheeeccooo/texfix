@@ -142,13 +142,22 @@ Workspace *Workspace::create(QQmlEngine *, QJSEngine *)
 QSettings Workspace::settings()
 {
     QString file = qEnvironmentVariable("TEXFIX_PREFERENZE");
-#ifdef Q_OS_WIN
-    if (file.isEmpty())                            // non nel registro: accanto alla libreria, tutto in una cartella sola
+    if (file.isEmpty()) {                              // accanto alla libreria: tutto ciò che è di Texfix in una cartella sola
         file = files::dataDir() + "/preferenze.ini";
-#endif
-    if (file.isEmpty())
-        return QSettings();
-    return QSettings(file, QSettings::IniFormat);   // niente ?: : MSVC vuole copiare QSettings, che non si copia
+        static const bool imported = [&file] {         // la prima volta, quelle che stavano dove le vuole il sistema
+            QSettings before;
+            before.setFallbacksEnabled(false);         // sul Mac ci sarebbero anche quelle di tutti i programmi
+            const QStringList keys = before.allKeys();
+            if (QFileInfo::exists(file) || qEnvironmentVariableIsSet("TEXFIX_DATI") || keys.isEmpty())
+                return false;
+            QSettings now(file, QSettings::IniFormat);
+            for (const QString &key : keys)
+                now.setValue(key, before.value(key));
+            return true;
+        }();
+        Q_UNUSED(imported);
+    }
+    return QSettings(file, QSettings::IniFormat);
 }
 
 QString Workspace::localPath(const QUrl &url) { return url.isLocalFile() ? url.toLocalFile() : url.toString(); }
