@@ -6,21 +6,31 @@ com'è fatto il codice: [CLAUDE.md](CLAUDE.md).
 
 ## Installare
 
-**Windows**: scarica `Texfix-Setup.exe` dalle [Release](https://github.com/cheeeccooo/texfix/releases/latest) e aprilo.
-Chiede dove installare, se mettere l'icona sul desktop e nel menu Start, e quali installare dei programmi che mancano (TeX,
-Poppler, pandoc, Git, Claude Code). Per aggiornare si apre il Setup nuovo: trova Texfix e propone di aggiornarlo o di
-disinstallarlo. Il Setup non è firmato: Windows può avvisare che l'editore è sconosciuto. Il resto di questa sezione è per
-macOS, Linux e chi compila Texfix da sé.
+Dalle [Release](https://github.com/cheeeccooo/texfix/releases/latest) si scarica il Setup del proprio sistema:
 
-Ogni installer dice prima che cosa c'è già, che cosa installerebbe e dove; tocca qualcosa solo dopo la conferma. Si può
-rilanciare quando si vuole, e su macOS e Linux annota in `.installati` ciò che ha messo, così la disinstallazione toglie solo quello.
+- **Windows**: `Texfix-Setup.exe`, doppio clic;
+- **macOS** 14 o successivo: `Texfix-Setup.dmg`, doppio clic e poi «Installa Texfix»;
+- **Linux** x86_64: `Texfix-Setup.run`, da un terminale: `sh Texfix-Setup.run`.
 
-| | macOS | Linux | Windows, da compilare |
-|---|---|---|---|
-| Installare | `./install.sh` | `./install.sh` | doppio clic su `install.cmd` |
-| Aprire | `./avvia.sh [cartella]` | `./avvia.sh [cartella]` | doppio clic su `avvia.cmd` |
-| Aggiornare | `./update.sh` | `./update.sh` | `git pull`, poi `avvia.cmd` |
-| Disinstallare | `./uninstall.sh` | `./uninstall.sh` | si cancella la cartella |
+Chiede dove installare, se mettere l'icona sul desktop e nel menu, e quali installare dei programmi che mancano (TeX, Poppler,
+pandoc, Git, Claude Code). Se Texfix c'è già propone di aggiornarlo, ripararlo o disinstallarlo: per aggiornare si apre il
+Setup nuovo. Progetti e preferenze restano dove sono; disinstallando si può scegliere di cancellare anche le preferenze. I
+Setup non sono firmati: su Windows «Ulteriori informazioni» e poi «Esegui comunque», su macOS Impostazioni di Sistema,
+«Privacy e sicurezza», «Apri comunque».
+
+Dopo l'installazione, se non l'hai mai fatto, apri un terminale e lancia `claude` una volta per il login.
+
+## Compilare da sé
+
+`install` dice prima che cosa c'è già, che cosa installerebbe e dove; tocca qualcosa solo dopo la conferma. Si può rilanciare
+quando si vuole.
+
+| | macOS e Linux | Windows |
+|---|---|---|
+| Preparare | `./install.sh` | doppio clic su `install.cmd` |
+| Aprire | `./avvia.sh [cartella]` | doppio clic su `avvia.cmd` |
+| Aggiornare | `git pull`, poi `./avvia.sh` | `git pull`, poi `avvia.cmd` |
+| Togliere | si cancella la cartella | si cancella la cartella |
 
 L'installer compila due versioni, Release (quella da usare) e Debug (per chi sviluppa): su ogni sistema il programma sta in
 `build/Release` e `build/Debug`. `avvia` apre la Release, `./avvia.sh debug` o `avvia.cmd debug` l'altra.
@@ -40,20 +50,18 @@ Qt non ha un pacchetto per Windows né per le distribuzioni Linux più vecchie: 
 con [aqtinstall](https://github.com/miurahr/aqtinstall), che gira in un ambiente Python suo dentro `.strumenti/`. Python
 serve solo a questo.
 
-Dopo l'installazione, se non l'hai mai fatto, apri un terminale e lancia `claude` una volta per il login.
-
 ## Dove stanno i dati
 
 Il lavoro sta nella cartella di ogni progetto: il documento, le fonti e `salvataggi/`, ciò che Texfix ricorda. La libreria
-di stili e profili sta nella cartella che il sistema dà al programma, `Texfix/Texfix (nuovo)` dentro `%APPDATA%` su Windows,
-`~/Library/Application Support` su macOS, `~/.local/share` su Linux. Le preferenze sono lì su Windows (`preferenze.ini`), dove
-le vuole il sistema altrove. Aggiornare o ricompilare Texfix non tocca niente di questo.
+di stili e profili e le preferenze (`preferenze.ini`) stanno nella cartella che il sistema dà al programma,
+`Texfix/Texfix (nuovo)` dentro `%APPDATA%` su Windows, `~/Library/Application Support` su macOS, `~/.local/share` su Linux.
+Aggiornare o ricompilare Texfix non tocca niente di questo.
 
 ## Per chi sviluppa
 
 `./build.sh` (macOS e Linux) o `build.cmd` (Windows) compila la versione Release, con `debug` quella Debug; con `prove`
-lancia le prove del motore. `build.cmd setup` crea `build\Texfix-Setup.exe`
-(vuole Inno Setup); un tag `vX.Y.Z` con la versione di `CMakeLists.txt` lo pubblica nelle Release. Come è fatto il codice e come
+lancia le prove del motore, con `setup` crea il Setup del sistema in cui si è, in `build/` (su Windows vuole Inno Setup). Un tag
+`vX.Y.Z` con la versione di `CMakeLists.txt` pubblica i tre Setup nelle Release. Come è fatto il codice e come
 ci si lavora: [CLAUDE.md](CLAUDE.md), con il dettaglio in [docs/](docs/); il lavoro in corso: [PIANO.md](PIANO.md). La CI
 ([.github/workflows/build.yml](.github/workflows/build.yml)) compila e prova su macOS, Linux e Windows a ogni push, prova
-gli installer rispondendo «no» e apre il programma senza mani su un progetto nuovo: la foto è fra i risultati.
+gli installer rispondendo «no», apre il programma senza mani su un progetto nuovo e prova il Setup: la foto è fra i risultati.

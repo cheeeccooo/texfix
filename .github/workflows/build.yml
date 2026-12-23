@@ -1,12 +1,10 @@
-# Compila e prova Texfix sui tre sistemi a ogni push e a ogni pull request: gli installer (che mostrano il piano e
-# rispondono no; con CI definita i .cmd non aspettano un tasto alla fine), il motore con le sue prove, e il programma
-# aperto senza mani su un progetto nuovo, con la foto. In Debug si compila soltanto.
+# Compila e prova Texfix sui tre sistemi a ogni push e a ogni pull request: gli installer di chi sviluppa (che mostrano il
+# piano e rispondono no; con CI definita i .cmd non aspettano un tasto alla fine), il motore con le sue prove, il programma
+# aperto senza mani su un progetto nuovo, con la foto, e il Setup: creato, installato, aperto e disinstallato. In Debug si
+# compila soltanto. Un tag vX.Y.Z pubblica i tre Setup nelle Release.
 name: build
 
 on: [push, pull_request, workflow_dispatch]
-
-permissions:
-  contents: write   # per pubblicare il Setup nelle Release
 
 env:
   QT_VERSION: 6.12.0
@@ -23,18 +21,24 @@ jobs:
             qt_arch: clang_64
             app: build/Release/Texfix.app/Contents/MacOS/Texfix
             tests: build/Release/texfix_tests
+            setup: build/Texfix-Setup.dmg
           - os: ubuntu-latest
             qt_arch: linux_gcc_64
             app: build/Release/Texfix
             tests: build/Release/texfix_tests
+            setup: build/Texfix-Setup.run
           - os: windows-latest
             qt_arch: win64_msvc2022_64
             app: build/Release/Texfix.exe
             tests: build/Release/texfix_tests.exe
+            setup: build/Texfix-Setup.exe
     runs-on: ${{ matrix.os }}
     env:
       QT_QPA_PLATFORM: offscreen
       QT_QUICK_BACKEND: software
+      # il Setup del Mac va sui processori Apple e Intel, dal macOS che chiede Qt
+      CMAKE_OSX_ARCHITECTURES: arm64;x86_64
+      MACOSX_DEPLOYMENT_TARGET: "14.0"
     steps:
       - uses: actions/checkout@v4
 
@@ -42,21 +46,6 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = Windows ]; then echo n | cmd //c '.\install.cmd'; else echo n | ./install.sh; fi
-      # L'aggiornamento vuole un branch che segue GitHub: con un tag o una pull request git non è su un branch, e lì
-      # si ferma apposta. Si prova solo quando si fa push su un branch
-      - name: Controllo dell'aggiornamento (risponde no)
-        if: runner.os != 'Windows' && github.event_name == 'push' && github.ref_type == 'branch'
-        shell: bash
-        run: |
-          git fetch --quiet --unshallow || true
-          git branch --set-upstream-to="origin/${GITHUB_REF_NAME}" || true
-          ./update.sh </dev/null
-      - name: Controllo della disinstallazione (risponde no)
-        if: runner.os != 'Windows'
-        shell: bash
-        run: |
-          ./uninstall.sh </dev/null
-
       - name: Qt
         uses: jurplel/install-qt-action@v4
         with:
@@ -87,7 +76,9 @@ jobs:
 
       - name: Poppler e pandoc (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y poppler-utils pandoc
+        run: >-
+          sudo apt-get update && sudo apt-get install -y poppler-utils pandoc patchelf libxcb-cursor0
+          libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-util1 libxcb-xinerama0 libxcb-xkb1 libxkbcommon-x11-0
       - name: Poppler e pandoc (macOS)
         if: runner.os == 'macOS'
         run: brew install poppler pandoc
@@ -106,7 +97,10 @@ jobs:
         shell: bash
         run: |
           export TEXFIX_QT="$QT_ROOT_DIR"
-          if [ "$RUNNER_OS" = Windows ]; then cmd //c '.\build.cmd release'; else ./build.sh release; fi
+          set -o pipefail
+          { if [ "$RUNNER_OS" = Windows ]; then cmd //c '.\build.cmd release'; else ./build.sh release; fi; } 2>&1 | tee compila.txt && exit
+          grep -E 'error|Error' compila.txt | head -n 8 | cut -c1-400 | sed 's/^/::error::/'
+          exit 1
       - name: Prove del motore
         shell: bash
         run: |
@@ -151,21 +145,27 @@ jobs:
           Start-Sleep 3
           if (-not (Test-Path foto-Setup.png)) { throw 'il programma installato non si apre' }
           if (Test-Path "$dir\Texfix.exe") { throw 'la disinstallazione ha lasciato il programma' }
+      # Quello di macOS e Linux: provato senza la Qt della CI, deve bastargli la sua. Su Linux anche in un sistema pulito,
+      # dove installa davvero un programma che manca
+      - name: Setup (macOS e Linux)
+        if: runner.os != 'Windows'
+        run: |
+          set -o pipefail
+          if ! ./build.sh setup 2>&1 | tee setup.txt; then tail -n 8 setup.txt | cut -c1-400 | sed 's/^/::error::/'; exit 1; fi
+          mv "$QT_ROOT_DIR" "$QT_ROOT_DIR.via"
+          trap 'mv "$QT_ROOT_DIR.via" "$QT_ROOT_DIR"' EXIT
+          installer/prova.sh
+          if [ "$RUNNER_OS" = Linux ]; then
+            docker run --rm -v "$PWD:/texfix" -w /texfix -e QT_QUICK_BACKEND=software ubuntu:24.04 bash -c '
+              { apt-get update && apt-get install -y libgl1 libegl1 libfontconfig1 libdbus-1-3 libglib2.0-0 fonts-dejavu-core; } >/dev/null 2>&1
+              installer/prova.sh "poppler pandoc"'
+          fi
       - name: Il Setup
-        if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
-          name: Texfix-Setup
-          path: build/Texfix-Setup.exe
-      # Un tag vX.Y.Z pubblica il Setup nelle Release; la versione è quella di CMakeLists.txt
-      - name: Release (solo con un tag)
-        if: runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          grep -q "^project(Texfix VERSION ${GITHUB_REF_NAME#v} " CMakeLists.txt || { echo "Il tag $GITHUB_REF_NAME non è la versione di CMakeLists.txt"; exit 1; }
-          gh release create "$GITHUB_REF_NAME" build/Texfix-Setup.exe --title "Texfix ${GITHUB_REF_NAME#v}" --generate-notes
+          name: Texfix-Setup-${{ runner.os }}
+          path: ${{ matrix.setup }}
+          if-no-files-found: error
       - name: La foto
         if: always()
         uses: actions/upload-artifact@v4
@@ -175,3 +175,24 @@ jobs:
             foto-*.png
             prove-*.txt
           if-no-files-found: ignore
+
+  # Con un tag vX.Y.Z, quando i tre sistemi sono a posto; la versione è quella di CMakeLists.txt
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Texfix-Setup-*
+          path: setup
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          grep -q "^project(Texfix VERSION ${GITHUB_REF_NAME#v} " CMakeLists.txt || { echo "::error::Il tag $GITHUB_REF_NAME non è la versione di CMakeLists.txt"; exit 1; }
+          gh release create "$GITHUB_REF_NAME" setup/Texfix-Setup.exe setup/Texfix-Setup.dmg setup/Texfix-Setup.run \
+            --title "Texfix ${GITHUB_REF_NAME#v}" --notes-file installer/novita.md

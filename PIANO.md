@@ -182,6 +182,13 @@ I progetti delle versioni di prima non si aprono più.
         modello non la riceve e la riduzione era solo per i disegni. Ora anche una `tabular` troppo larga si riduce alla
         larghezza della colonna, con la stessa regola (`tableAround` in `core/Fix`); se la riduzione è forte lo si dice come
         per i disegni. Su una copia del progetto vero: 4 s, nessun modello, la riga pulita. Prova `fixWideDrawings`.
+      - [x] **Un'icona, un Setup per ogni sistema, le preferenze in un posto solo** (23/12/2026). L'icona la disegna
+        `tools/icona.py`. Il Setup di Windows è di Inno Setup; su macOS (`.dmg`) e Linux (`.run`) è Texfix stesso, con le stesse
+        pagine: dove, icone, programmi che mancano con percentuale e tempo, aggiorna, ripara, disinstalla. Un tag li pubblica
+        nelle Release. Le preferenze stanno in `preferenze.ini` fra i dati di Texfix su ogni sistema, e quelle di prima ci
+        passano da sé. Via `update.sh` e `uninstall.sh`. Prova `installsItself`; il Setup lo prova la CI (`installer/prova.sh`).
+      - [ ] **Guardare il Setup su un Mac e su un Linux veri**: in CI si prova senza mani; la finestra, l'avviso di macOS sulla
+        firma e l'installazione di TeX con la password vanno visti a mano.
 
 ## Idee da valutare (brainstorm del 03/12/2026)
 

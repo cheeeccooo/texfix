@@ -1,4 +1,5 @@
 // Le prove del motore: senza finestre e senza modello. Ogni prova lavora in una cartella temporanea sua.
+#include "core/Install.h"
 #include "core/AgentTools.h"
 #include "core/Blocks.h"
 #include "core/Compiler.h"
@@ -92,6 +93,7 @@ class CoreTests : public QObject {
 
 private slots:
     void promptsCarryRules();
+    void installsItself();
     void initTestCase()
     {
         tools::adoptPath();
@@ -5102,6 +5104,59 @@ void CoreTests::promptsCarryRules()
     settings.profile.sections["figure"] = QStringLiteral("Le figure senza colori.");
     QVERIFY(prompts::figure(settings, style).contains("Le figure senza colori."));
     QVERIFY(prompts::figure(settings, style).contains("Mai il simbolo di Weierstrass."));
+}
+
+// Il Setup di macOS e Linux: mette, aggiorna, sposta e toglie solo ciò che è suo.
+void CoreTests::installsItself()
+{
+    QTemporaryDir dir;
+    const auto pack = [&](const QString &folder, const QString &text) {
+        QVERIFY(QDir().mkpath(QFileInfo(install::program(folder)).absolutePath() + "/microtex") && QDir().mkpath(folder + "/Contents"));
+        QVERIFY(files::write(install::program(folder), text));
+        QVERIFY(files::write(folder + "/Contents/Info.plist", "it.checco.texfix.nuovo"));
+    };
+    const QString source = dir.filePath("setup"), first = install::folderFor(dir.filePath("uno")), second = install::folderFor(dir.filePath("due"));
+    pack(source, "uno");
+#ifdef Q_OS_UNIX
+    QVERIFY(QFile::link("Contents", source + "/collegamento"));    // relativo, come nei framework
+#endif
+    QVERIFY(first != dir.filePath("uno") && install::folderFor(first) == first);
+    QVERIFY(install::installed().folder.isEmpty());
+
+    double part = 0;
+    install::Record record{first, "0.1.0", false, false};
+    QCOMPARE(install::install(source, record, [&](double p) { QVERIFY(p >= part); part = p; }), QString());
+    QCOMPARE(part, 1.0);
+    QCOMPARE(files::read(install::program(first)), QStringLiteral("uno"));
+#ifdef Q_OS_UNIX
+    QCOMPARE(QFileInfo(first + "/collegamento").readSymLink(), QStringLiteral("Contents"));
+#endif
+    QCOMPARE(install::installed().version, QStringLiteral("0.1.0"));
+
+    // riparata: anche senza il programma è lei; i file di prima non restano
+    QVERIFY(QFile::remove(install::program(first)) && files::write(first + "/vecchio", "x"));
+    QCOMPARE(install::install(source, record, {}), QString());
+    QVERIFY(QFileInfo::exists(install::program(first)) && !QFileInfo::exists(first + "/vecchio"));
+    QCOMPARE(QDir(dir.filePath("uno")).entryList(QDir::AllEntries | QDir::NoDotAndDotDot).size(), 1);
+
+    // aggiornata altrove: la prima se ne va
+    pack(source, "due");
+    record = {second, "0.2.0", false, false};
+    QCOMPARE(install::install(source, record, {}), QString());
+    QVERIFY(!QFileInfo::exists(first));
+    QCOMPARE(files::read(install::program(second)), QStringLiteral("due"));
+
+    // una cartella d'altri non si tocca
+    const QString other = install::folderFor(dir.filePath("altri"));
+    QVERIFY(QDir().mkpath(other) && files::write(other + "/tesi.tex", "x"));
+    QVERIFY(!install::install(source, {other, "0.2.0", false, false}, {}).isEmpty());
+    QVERIFY(QFileInfo::exists(other + "/tesi.tex"));
+    QVERIFY(!install::install(second, record, {}).isEmpty());      // su se stessa
+
+    QCOMPARE(install::uninstall(false), QString());
+    QVERIFY(!QFileInfo::exists(second) && QFileInfo::exists(m_data.path()));
+    QVERIFY(!install::uninstall(false).isEmpty());
+    QCOMPARE(install::inWords(62), QStringLiteral("manca circa 1 minuto"));
 }
 
 QTEST_GUILESS_MAIN(CoreTests)

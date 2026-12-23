@@ -23,6 +23,7 @@ qt_standard_project_setup(REQUIRES 6.8)
 qt_add_library(texfix_core STATIC
     src/core/Files.cpp
     src/core/Tools.cpp
+    src/core/Install.cpp
     src/core/Snippets.cpp
     src/core/Project.cpp
     src/core/TexLog.cpp
@@ -154,6 +155,7 @@ qt_add_qml_module(texfix
     OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/qml/Texfix
     QML_FILES
         qml/Main.qml
+        qml/SetupWindow.qml
         qml/Welcome.qml
         qml/ProjectView.qml
         qml/ProjectPanel.qml
@@ -194,6 +196,7 @@ qt_add_qml_module(texfix
         qml/MarkdownView.qml
     SOURCES
         src/app/Theme.h src/app/Theme.cpp
+        src/app/Setup.h src/app/Setup.cpp
         src/app/Workspace.h src/app/Workspace.cpp src/app/WorkspaceRun.cpp src/app/RunWindow.h src/app/RunWindow.cpp src/app/WorkspaceReview.cpp
         src/app/EditorBackend.h src/app/EditorBackend.cpp
         src/app/LatexHighlighter.h src/app/LatexHighlighter.cpp
@@ -204,6 +207,15 @@ qt_add_qml_module(texfix
         src/app/LatexText.h src/app/LatexText.cpp
 )
 target_include_directories(texfix PRIVATE src src/app)
+target_compile_definitions(texfix PRIVATE TEXFIX_VERSION="${PROJECT_VERSION}")
+# L'icona (tools/icona.py la disegna): nella finestra, nel programma di Windows, nel pacchetto del Mac
+qt_add_resources(texfix "icone" PREFIX "/" FILES icone/texfix.png installer/programmi.sh)
+if(WIN32)
+    target_sources(texfix PRIVATE icone/texfix.rc)
+elseif(APPLE)
+    target_sources(texfix PRIVATE icone/texfix.icns)
+    set_source_files_properties(icone/texfix.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+endif()
 target_link_libraries(texfix PRIVATE texfix_core texfix_styleplugin Qt6::Test Qt6::Network Qt6::Concurrent Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Pdf microtex)
 # le risorse di MicroTeX: nel pacchetto sul Mac (Contents/Resources/microtex), accanto al programma altrove; se mancano,
 # quelle scaricate
@@ -221,6 +233,8 @@ set_target_properties(texfix PROPERTIES
     MACOSX_BUNDLE_BUNDLE_NAME "Texfix"
     MACOSX_BUNDLE_GUI_IDENTIFIER "it.checco.texfix.nuovo"
     MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+    MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+    MACOSX_BUNDLE_ICON_FILE texfix.icns
 )
 # Su Windows le librerie di Qt vanno accanto al programma: così si apre con un doppio clic, e prove e misure (nella stessa
 # cartella) le trovano. qoffscreen serve alle prove senza schermo.
@@ -228,6 +242,17 @@ if(WIN32)
     add_custom_command(TARGET texfix POST_BUILD COMMAND $<TARGET_FILE:Qt6::windeployqt> $<IF:$<CONFIG:Debug>,--debug,--release>
         --qmldir ${CMAKE_SOURCE_DIR}/qml --no-translations --no-compiler-runtime --include-plugins qoffscreen --verbose 0
         $<TARGET_FILE:texfix>)
+else()
+    # Il pacchetto che va in giro da solo, con le librerie di Qt: «cmake --install», per installer/pacchetto.sh
+    include(GNUInstallDirs)
+    install(TARGETS texfix COMPONENT pacchetto BUNDLE DESTINATION . RUNTIME DESTINATION bin)
+    if(NOT APPLE)
+        set_target_properties(texfix PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
+        install(DIRECTORY ${microtex_SOURCE_DIR}/res/ DESTINATION bin/microtex COMPONENT pacchetto)
+        install(FILES icone/texfix.png DESTINATION share COMPONENT pacchetto)
+    endif()
+    qt_generate_deploy_qml_app_script(TARGET texfix OUTPUT_SCRIPT deploy_script NO_UNSUPPORTED_PLATFORM_ERROR)
+    install(SCRIPT ${deploy_script} COMPONENT pacchetto)
 endif()
 endif()
 

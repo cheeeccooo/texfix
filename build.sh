@@ -3,6 +3,7 @@
 #   ./build.sh [release|debug]                   compila (se non dici quale: release)
 #   ./build.sh [release|debug] prove [prova…]    compila e lancia le prove del motore
 #   ./build.sh misure [--scrivi]                 compila e misura i tempi di ciò che l'interfaccia rifà spesso
+#   ./build.sh setup                             compila e crea il Setup: build/Texfix-Setup.dmg, o .run su Linux
 #   ./build.sh [release|debug] avvia [cartella]  compila e apre il programma
 # Il programma finisce in build/Release o build/Debug, le cartelle di lavoro di CMake in build/cmake.
 set -e
@@ -14,8 +15,9 @@ case "$1" in
 esac
 case "$1" in
     "" | prove | avvia) ;;
+    setup) [ "$config" = Release ] || { echo "Il Setup si fa solo in release: ./build.sh setup"; exit 1; } ;;
     misure) [ "$config" = Release ] || { echo "Le misure valgono solo in release: ./build.sh misure"; exit 1; } ;;
-    *) echo "Non conosco «$1»: ./build.sh [release|debug] [prove|misure|avvia]"; exit 1 ;;
+    *) echo "Non conosco «$1»: ./build.sh [release|debug] [prove|misure|setup|avvia]"; exit 1 ;;
 esac
 tree=build/cmake/$config
 out=build/$config
@@ -38,6 +40,7 @@ JOBS="${TEXFIX_JOBS:-$([ "$cpus" -gt 4 ] && echo 4 || echo "$cpus")}"
 cmake --build "$tree" --parallel "$JOBS"
 case "$1" in
     prove) shift; exec "$out/texfix_tests" "$@" ;;
+    setup) exec installer/pacchetto.sh ;;
     misure) shift; exec "$out/texfix_bench" "$@" ;;
     avvia)
         shift

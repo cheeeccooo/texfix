@@ -26,6 +26,7 @@ MinVersion=10.0.17763
 ; il nome che Texfix tiene finché è aperto (main.cpp): così non si aggiorna e non si disinstalla mentre ci si lavora
 AppMutex=Texfix-aperto
 WizardStyle=modern
+SetupIconFile=icone\texfix.ico
 Compression=lzma2/max
 SolidCompression=yes
 SourceDir=..

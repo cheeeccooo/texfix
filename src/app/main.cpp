@@ -1,10 +1,12 @@
 // Texfix: una finestra sola in Qt Quick sul motore (src/core), chiamato direttamente.
 //   Texfix [cartella]                                apre il progetto (senza: la pagina di benvenuto)
 //   Texfix --strumenti-progetto <cartella>          gli strumenti dell'agente di un lavoro (li lancia il CLI `claude`)
+//   Texfix --setup                                  l'installazione, su macOS e Linux (Setup::runSilently: senza finestre)
 //   Texfix [cartella] --foto f.png [--gesti "…"] [--dimensione LxA]
 //                                                    prova senza mani: esegue i gesti, fotografa la finestra ed esce
 #include "Chat.h"
 #include "PdfBackend.h"
+#include "Setup.h"
 #include "Theme.h"
 #include "Workspace.h"
 #include "core/AgentTools.h"
@@ -13,6 +15,7 @@
 #include <QCommandLineParser>
 #include <QDir>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QMouseEvent>
@@ -25,10 +28,6 @@
 #include <QTest>
 #ifdef Q_OS_WIN
 #include <windows.h>
-#endif
-
-#if defined(Q_OS_UNIX)
-#include <unistd.h>
 #endif
 
 Q_IMPORT_QML_PLUGIN(TexfixStylePlugin)    // lo stile dei controlli (qml/style)
@@ -77,20 +76,11 @@ private:
     QPoint m_last;                                     // l'ultimo spostamento non nullo, per asse
 };
 
-QString serverName()
-{
-#if defined(Q_OS_UNIX)
-    return QStringLiteral("texfix-nuovo-%1").arg(::getuid());
-#else
-    return QStringLiteral("texfix-nuovo-%1").arg(qEnvironmentVariable("USERNAME"));
-#endif
-}
-
 // Un'istanza sola: se Texfix è già aperto gli passa la cartella e torna true.
 bool handedToRunningApp(const QString &folder)
 {
     QLocalSocket socket;
-    socket.connectToServer(serverName());
+    socket.connectToServer(Setup::serverName());
     if (!socket.waitForConnected(300))
         return false;
     socket.write(folder.toUtf8());
@@ -101,7 +91,7 @@ bool handedToRunningApp(const QString &folder)
 
 void listenForRequests(QQuickWindow *window)
 {
-    QLocalServer::removeServer(serverName());           // quello rimasto da una chiusura sbagliata
+    QLocalServer::removeServer(Setup::serverName());           // quello rimasto da una chiusura sbagliata
     auto *server = new QLocalServer(window);
     QObject::connect(server, &QLocalServer::newConnection, window, [server, window] {
         QLocalSocket *socket = server->nextPendingConnection();
@@ -117,7 +107,7 @@ void listenForRequests(QQuickWindow *window)
             window->requestActivate();
         });
     });
-    server->listen(serverName());
+    server->listen(Setup::serverName());
 }
 
 // La prova senza mani: un gesto alla volta, ognuno quando il programma è fermo; poi la foto.
@@ -261,26 +251,41 @@ int main(int argc, char *argv[])
             return tx::agent::serve(QString::fromUtf8(argv[i + 1]));
         }
     }
+    const auto identify = [] {
+        QCoreApplication::setOrganizationName("Texfix");
+        QCoreApplication::setOrganizationDomain("texfix.checco.it");
+        QCoreApplication::setApplicationName("Texfix (nuovo)");
+        tx::tools::adoptPath();
+    };
+    for (int i = 1; i < argc; ++i)
+        if (QByteArray(argv[i]) == "--senza-finestre") {
+            QCoreApplication setup(argc, argv);
+            identify();
+            return Setup::runSilently(setup.arguments());
+        }
     QGuiApplication app(argc, argv);
+#ifndef Q_OS_MACOS
+    app.setWindowIcon(QIcon(":/icone/texfix.png"));        // sul Mac l'icona è quella del pacchetto
+    QGuiApplication::setDesktopFileName("it.checco.texfix");   // Linux: la voce del menu che ha l'icona (core/Install)
+#endif
     app.installEventFilter(new TrackpadReversal(&app));
-    QCoreApplication::setOrganizationName("Texfix");
-    QCoreApplication::setOrganizationDomain("texfix.checco.it");
-    QCoreApplication::setApplicationName("Texfix (nuovo)");
-    tx::tools::adoptPath();
+    identify();
 #ifdef Q_OS_UNIX
     quitOnSignals(app);
 #endif
 
     QCommandLineParser parser;
     parser.addPositionalArgument("cartella", "Il progetto da aprire.");
-    parser.addOptions({{"foto", "Fotografa la finestra ed esce.", "file"},
+    parser.addOptions({{"setup", "Installa, aggiorna o disinstalla Texfix (macOS e Linux)."},
+                       {"foto", "Fotografa la finestra ed esce.", "file"},
                        {"gesti", "Gesti da eseguire prima della foto, separati da «;».", "gesti"},
                        {"dimensione", "La misura della finestra, LxA.", "LxA"}});
     parser.addHelpOption();
     parser.process(app);
     const QString folder = parser.positionalArguments().isEmpty() ? QString() : QDir(parser.positionalArguments().first()).absolutePath();
     const QString photo = parser.value("foto");
-    if (photo.isEmpty() && handedToRunningApp(folder))
+    const bool setup = Setup::asked(app.arguments());
+    if (!setup && photo.isEmpty() && handedToRunningApp(folder))
         return 0;
 #ifdef Q_OS_WIN
     CreateMutexW(nullptr, FALSE, L"Texfix-aperto");   // il Setup (installer/Texfix.iss) sa così che Texfix è aperto; si chiude con lui
@@ -290,7 +295,7 @@ int main(int argc, char *argv[])
     QQmlApplicationEngine engine;
     engine.addImageProvider("pdf", new PdfPages);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
-    engine.loadFromModule("Texfix", "Main");
+    engine.loadFromModule("Texfix", setup ? "SetupWindow" : "Main");
     auto *window = engine.rootObjects().isEmpty() ? nullptr : qobject_cast<QQuickWindow *>(engine.rootObjects().first());
     if (!window)
         return 1;
@@ -304,9 +309,9 @@ int main(int argc, char *argv[])
         else if (!answer.isEmpty())
             emit Workspace::instance()->noticeAsked(answer);
     }
-    if (photo.isEmpty())
+    if (photo.isEmpty() && !setup)
         listenForRequests(window);
-    else
+    else if (!photo.isEmpty())
         runHandsFree(window, parser.value("gesti").split(';', Qt::SkipEmptyParts), photo);
     return app.exec();
 }

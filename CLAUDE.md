@@ -21,6 +21,8 @@ Questi file descrivono il codice com'è: si aggiornano insieme al codice.
 ./build.sh [debug] prove      # compila e lancia le prove del motore
 ./build.sh misure [--scrivi]  # i tempi di ciò che l'interfaccia rifà spesso, contro tests/misure.txt (solo in release)
 ./build.sh avvia [cartella]   # compila e apre il programma
+./build.sh setup              # il Setup di questo sistema: build/Texfix-Setup.dmg, .run (Linux), .exe (build.cmd setup)
+installer/prova.sh            # prova quel Setup senza mani (macOS, Linux): installa, apre, ripara, disinstalla
 ./install.sh                  # installa ciò che manca (dice prima che cosa), compila release e debug, prova
 tools/nuova-prova.sh [cartella]   # ricrea il progetto di prova (../prova-texfix-nuovo) con lo stile styles
 tools/piano.sh [--apri]           # build/piano.html, la vista di PIANO.md: da fare in cima, fatto in fondo e sbiadito
@@ -33,10 +35,13 @@ build/Release/Texfix.app/Contents/MacOS/Texfix --strumenti-progetto <cartella>  
 ```
 
 Gli script della radice: `build`, `install`, `avvia` sono in coppia, `.sh` (macOS, Linux) e `.cmd` (Windows), con gli stessi
-argomenti; `update.sh` e `uninstall.sh` solo per macOS e Linux. Su Windows chi usa Texfix lo installa, aggiorna e disinstalla con
-`Texfix-Setup.exe` (`installer/Texfix.iss`, creato da `build.cmd setup` con Inno Setup, in CI a ogni push; un tag `vX.Y.Z`
-lo pubblica nelle Release); `install.cmd` prepara solo chi sviluppa. Quali programmi esterni servono su Windows e come si
-installano lo dice `installer/programmi.ps1`, per tutti e due. Il compilato, uguale sui tre sistemi: `build/Release/` e `build/Debug/` hanno il programma
+argomenti, e servono a chi sviluppa. Chi usa Texfix lo installa, aggiorna, ripara e disinstalla con il Setup: su Windows
+`Texfix-Setup.exe` (`installer/Texfix.iss`, Inno Setup); su macOS e Linux è Texfix stesso aperto con `--setup`, o come
+«Installa Texfix.app», che si copia dove si sceglie (`app/Setup`, `core/Install`, `qml/SetupWindow.qml`), impacchettato da
+`installer/pacchetto.sh`. Le pagine e le scelte sono le stesse: chi ne cambia una cambia anche l'altra. La CI li crea e li prova
+a ogni push; un tag `vX.Y.Z` li pubblica nelle Release con le note di `installer/novita.md`. Quali programmi esterni servono e
+come si installano lo dicono `installer/programmi.ps1` e `installer/programmi.sh`, per il Setup e per `install`. L'icona la
+disegna `tools/icona.py` (i file in `icone/` si tengono in git). Il compilato, uguale sui tre sistemi: `build/Release/` e `build/Debug/` hanno il programma
 (`Texfix.app`, `Texfix.exe` con accanto le librerie di Qt, `Texfix`), `texfix_tests` e `texfix_bench`;
 `build/cmake/Release` e `build/cmake/Debug` sono le cartelle di lavoro di CMake. Su Windows `build.cmd` carica da sé
 l'ambiente di MSVC e compila con Ninja, che arriva con i Build Tools.
@@ -47,8 +52,8 @@ qtdeclarative qtwebengine poppler pandoc` e MacTeX. Niente Python nel programma;
 scaricare Qt (aqtinstall, in `.strumenti/`) dove non c'è un pacchetto: Windows e le distribuzioni Linux vecchie.
 
 Le variabili d'ambiente: `TEXFIX_CLAUDE=<programma>` (un finto modello), `TEXFIX_PREFERENZE=<file>` e
-`TEXFIX_DATI=<cartella>` (preferenze e dati separati, per le prove; senza, su Windows le preferenze sono `preferenze.ini`
-nella cartella dei dati, `%APPDATA%\Texfix\Texfix (nuovo)`, non nel registro), `TEXFIX_TEMA=chiaro|scuro`,
+`TEXFIX_DATI=<cartella>` (preferenze e dati separati, per le prove; senza, le preferenze sono `preferenze.ini` nella cartella dei dati, su ogni
+sistema; la prima volta ci si portano quelle che stavano dove le vuole il sistema), `TEXFIX_TEMA=chiaro|scuro`,
 `TEXFIX_RETE=assente|presente`; per confrontare con la via lenta `TEXFIX_COMPILA=latexmk`, `TEXFIX_FORMATO=no`,
 `TEXFIX_DISEGNI=no`, `TEXFIX_SYNCTEX=programma`.
 
@@ -57,10 +62,9 @@ nella cartella dei dati, `%APPDATA%\Texfix\Texfix (nuovo)`, non nel registro), `
 macOS, Linux e Windows, con una CI (`.github/workflows/build.yml`) che su tutti e tre compila con Qt 6.12, lancia le prove,
 prova gli installer rispondendo «no» e apre il programma senza mani su un progetto nuovo (`QT_QPA_PLATFORM=offscreen`).
 Ciò che cambia da un sistema all'altro sta in `core/Tools` (processi, PATH, immagini e documenti), in
-`Workspace::revealFile`, nel nome del canale locale (`main.cpp`), in `Theme::keys` (le scorciatoie scritte «⌘» sul Mac,
+`Workspace::revealFile`, nel nome del canale locale (`app/Setup`), in `core/Install`, in `Theme::keys` (le scorciatoie scritte «⌘» sul Mac,
 «Ctrl+» altrove; nel codice sono `Ctrl`, che Qt fa diventare ⌘ sul Mac) e, per MSVC, in `cmake/synctex_msvc.h`. Su
-Windows uno script senza estensione (i finti modelli delle prove) lo esegue lo `sh` di Git. Gli installer seguono quelli
-di Studify: piano, conferma, `.installati` per la disinstallazione. Con `TEXFIX_NO_PAUSE` (o `CI`) i `.cmd` non aspettano un
+Windows uno script senza estensione (i finti modelli delle prove) lo esegue lo `sh` di Git. Con `TEXFIX_NO_PAUSE` (o `CI`) i `.cmd` non aspettano un
 tasto alla fine; `TEXFIX_QT` indica una Qt già scaricata.
 
 ## Architettura
@@ -81,6 +85,7 @@ I moduli in una riga (il dettaglio in `docs/moduli.md`):
 |---|---|
 | `core/Files` | letture, scritture sicure, JSON letto e riscritto sotto un lucchetto (`updateObject`), `dataDir`, `sha1` |
 | `core/Tools` | PATH dei programmi esterni, processi e gruppi di processi, immagini e documenti per il modello |
+| `core/Install` | il Setup di macOS e Linux: copia Texfix dove si sceglie, le icone, `installazione.json`, disinstalla |
 | `core/Project` | il progetto su disco: crea, completa, la regola delle lezioni (`inputs`), il formato |
 | `core/TexLog` | gli avvisi di un `.log` |
 | `core/Compiler` | latexmk; una lezione da sola, anche per la via veloce (`pdflatex`, preambolo in un formato verificato, disegni composti una volta con `drawings.tex`); `compileSync` non ricompila ciò che non è cambiato |
@@ -115,6 +120,7 @@ I moduli in una riga (il dettaglio in `docs/moduli.md`):
 | `app/Workspace` | il progetto aperto per la finestra (`Workspace.cpp`, `WorkspaceReview.cpp`, `WorkspaceRun.cpp`); `app/RunWindow` la finestra del lavoro |
 | `app/Chat` | la chat con l'agente |
 | `app/Formulas`, `app/LatexText` | le formule disegnate con MicroTeX, prosa e formule insieme |
+| `app/Setup` | il Setup per la sua finestra (`SetupWindow.qml`) e senza finestre: scelte, avanzamento, programmi che mancano |
 | `app/Theme` | l'unico posto con colori e misure |
 | `app/EditorBackend`, `LatexHighlighter`, `LineGutter`, `PdfBackend` | editor e PDF |
 | `qml/` | le viste; `qml/style/` lo stile dei controlli |
