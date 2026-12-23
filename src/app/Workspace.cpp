@@ -141,7 +141,11 @@ Workspace *Workspace::create(QQmlEngine *, QJSEngine *)
 
 QSettings Workspace::settings()
 {
-    const QString file = qEnvironmentVariable("TEXFIX_PREFERENZE");
+    QString file = qEnvironmentVariable("TEXFIX_PREFERENZE");
+#ifdef Q_OS_WIN
+    if (file.isEmpty())                            // non nel registro: accanto alla libreria, tutto in una cartella sola
+        file = files::dataDir() + "/preferenze.ini";
+#endif
     if (file.isEmpty())
         return QSettings();
     return QSettings(file, QSettings::IniFormat);   // niente ?: : MSVC vuole copiare QSettings, che non si copia
