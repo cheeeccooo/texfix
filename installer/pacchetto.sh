@@ -17,7 +17,7 @@ if [ "$(uname -s)" = Darwin ]; then
     rm -rf "$stage/lib" "$stage/plugins" "$stage/qml"   # sul Mac sta tutto dentro l'app
     # la versione di macOS che serve: la più alta fra la nostra e quella di Qt
     min=$(otool -l "$app/Contents/MacOS/Texfix" "$app/Contents/Frameworks/QtCore.framework/QtCore" | awk '/ minos /{print $2}' | sort -V | tail -n 1)
-    /usr/libexec/PlistBuddy -c "Add :LSMinimumSystemVersion string $min" "$app/Contents/Info.plist"
+    plutil -replace LSMinimumSystemVersion -string "$min" "$app/Contents/Info.plist"
     # firmata senza un certificato: basta perché macOS la apra, ma la prima volta chiede conferma
     codesign --force --deep --sign - "$app"
     codesign --verify --deep --strict "$app"
@@ -37,7 +37,8 @@ else
     for d in xcbglintegrations wayland-shell-integration wayland-graphics-integration-client wayland-decoration-client; do
         [ -d "$qt/plugins/$d" ] && { mkdir -p "$dir/plugins/$d"; cp -n "$qt/plugins/$d"/*.so "$dir/plugins/$d/"; }
     done
-    # Le librerie di Qt di cui queste hanno bisogno, e quelle di xcb e di OpenGL che un sistema può non avere. Finché non se ne aggiungono più
+    # Le librerie di Qt di cui queste hanno bisogno, e quelle di xcb e di OpenGL che un sistema può non
+    # avere. Finché non se ne aggiungono più
     mkdir -p "$dir/lib"
     extra='/libxcb-(cursor|icccm|image|keysyms|render-util|util|xinerama|xkb)\.|/libxkbcommon|/libOpenGL\.'
     while :; do
